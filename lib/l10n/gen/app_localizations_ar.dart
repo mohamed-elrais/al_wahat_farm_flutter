@@ -662,10 +662,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get detailType => 'النوع';
 
   @override
-  String get detailTarget => 'الهدف';
+  String get detailTarget => 'المكان';
 
   @override
-  String get detailSchedule => 'الجدولة';
+  String get detailSchedule => 'الموعد';
 
   @override
   String get detailPriority => 'الأولوية';
@@ -2984,4 +2984,62 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get inventoryPhotoUploadFailed => 'تعذّر رفع الصورة. تحقّق من الاتصال وحاول مرة أخرى.';
+
+  @override
+  String get taskWhatToUse => 'ما الذي تستخدمه';
+
+  @override
+  String get taskProductUnknown => 'المنتج';
+
+  @override
+  String get taskStockShort => 'المخزون لا يكفي لهذه المهمة';
+
+  @override
+  String get taskFromSchedule => 'من الجدول';
+
+  @override
+  String get taskResultTitle => 'النتيجة';
+
+  @override
+  String get taskNoPhotos => 'لا توجد صور';
+
+  @override
+  String taskInStock(String quantity, String unit) {
+    return 'في المخزن: $quantity $unit';
+  }
+
+  @override
+  String taskUsedAmount(String quantity, String unit) {
+    return 'تم استخدام $quantity $unit';
+  }
+
+  @override
+  String taskShortBy(String quantity, String unit) {
+    return 'نقص $quantity $unit';
+  }
+
+  @override
+  String taskDoneBy(String name, String time) {
+    return 'أنجزها $name · $time';
+  }
+
+  @override
+  String taskApprovedBy(String name, String time) {
+    return 'اعتمدها $name · $time';
+  }
+
+  @override
+  String taskReturnedBy(String name, String time) {
+    return 'أعادها $name · $time';
+  }
+
+  @override
+  String taskCancelledBy(String name, String time) {
+    return 'ألغاها $name · $time';
+  }
+
+  @override
+  String taskAssignedTo(String names) {
+    return 'إلى: $names';
+  }
 }

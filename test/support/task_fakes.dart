@@ -242,6 +242,8 @@ class FakeTaskRepository implements TaskRepository {
             : TaskActivityAction.assigned,
         oldStatus: task.status,
         newStatus: nextStatus,
+        // As the database records it.
+        metadata: <String, Object?>{'assignee_profile_ids': profileIds},
       ),
     );
   }
@@ -387,6 +389,7 @@ class FakeTaskRepository implements TaskRepository {
     TaskStatus? oldStatus,
     TaskStatus? newStatus,
     String? note,
+    Map<String, Object?> metadata = const <String, Object?>{},
   }) =>
       TaskActivity(
         id: store.nextId('activity'),
@@ -396,7 +399,7 @@ class FakeTaskRepository implements TaskRepository {
         oldStatus: oldStatus,
         newStatus: newStatus,
         note: note,
-        metadata: const <String, Object?>{},
+        metadata: metadata,
         createdAt: store.now,
       );
 }

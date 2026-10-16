@@ -1278,13 +1278,13 @@ abstract class AppLocalizations {
   /// No description provided for @detailTarget.
   ///
   /// In en, this message translates to:
-  /// **'Target'**
+  /// **'Where'**
   String get detailTarget;
 
   /// No description provided for @detailSchedule.
   ///
   /// In en, this message translates to:
-  /// **'Schedule'**
+  /// **'When'**
   String get detailSchedule;
 
   /// No description provided for @detailPriority.
@@ -5252,6 +5252,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The photo could not be uploaded. Check your connection and try again.'**
   String get inventoryPhotoUploadFailed;
+
+  /// No description provided for @taskWhatToUse.
+  ///
+  /// In en, this message translates to:
+  /// **'What to use'**
+  String get taskWhatToUse;
+
+  /// No description provided for @taskProductUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Product'**
+  String get taskProductUnknown;
+
+  /// No description provided for @taskStockShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough in stock for this task'**
+  String get taskStockShort;
+
+  /// No description provided for @taskFromSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'From schedule'**
+  String get taskFromSchedule;
+
+  /// No description provided for @taskResultTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Result'**
+  String get taskResultTitle;
+
+  /// No description provided for @taskNoPhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'No photos'**
+  String get taskNoPhotos;
+
+  /// No description provided for @taskInStock.
+  ///
+  /// In en, this message translates to:
+  /// **'In stock: {quantity} {unit}'**
+  String taskInStock(String quantity, String unit);
+
+  /// No description provided for @taskUsedAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Used {quantity} {unit}'**
+  String taskUsedAmount(String quantity, String unit);
+
+  /// No description provided for @taskShortBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Short by {quantity} {unit}'**
+  String taskShortBy(String quantity, String unit);
+
+  /// No description provided for @taskDoneBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Done by {name} · {time}'**
+  String taskDoneBy(String name, String time);
+
+  /// No description provided for @taskApprovedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved by {name} · {time}'**
+  String taskApprovedBy(String name, String time);
+
+  /// No description provided for @taskReturnedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Returned by {name} · {time}'**
+  String taskReturnedBy(String name, String time);
+
+  /// No description provided for @taskCancelledBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled by {name} · {time}'**
+  String taskCancelledBy(String name, String time);
+
+  /// No description provided for @taskAssignedTo.
+  ///
+  /// In en, this message translates to:
+  /// **'To: {names}'**
+  String taskAssignedTo(String names);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

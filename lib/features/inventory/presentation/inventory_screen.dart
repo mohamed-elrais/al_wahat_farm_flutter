@@ -36,8 +36,10 @@ InventoryController? buildInventoryController(BuildContext context) {
   );
 }
 
+/// A quantity for the screen: at most 2 decimal places, trailing zeros
+/// dropped (26.435 -> "26.44", 3.0 -> "3"). Stored values keep 3.
 String formatQuantity(double value) {
-  final text = value.toStringAsFixed(3);
+  final text = value.toStringAsFixed(2);
   return text.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
 }
 

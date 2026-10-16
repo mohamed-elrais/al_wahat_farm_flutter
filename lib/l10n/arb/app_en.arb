@@ -295,8 +295,8 @@
   "taskDetailEyebrow": "Task detail",
   "backToTasks": "Back to tasks",
   "detailType": "Type",
-  "detailTarget": "Target",
-  "detailSchedule": "Schedule",
+  "detailTarget": "Where",
+  "detailSchedule": "When",
   "detailPriority": "Priority",
   "detailPlannedDuration": "Planned duration",
   "durationMinutes": "{minutes} minutes",
@@ -1291,5 +1291,96 @@
   "inventoryPhotoRemove": "Remove photo",
   "inventoryPhotoWillRemove": "The photo will be removed when you save.",
   "inventoryPhotoPrepareFailed": "That photo could not be prepared. Try another one.",
-  "inventoryPhotoUploadFailed": "The photo could not be uploaded. Check your connection and try again."
+  "inventoryPhotoUploadFailed": "The photo could not be uploaded. Check your connection and try again.",
+  "taskWhatToUse": "What to use",
+  "taskProductUnknown": "Product",
+  "taskStockShort": "Not enough in stock for this task",
+  "taskFromSchedule": "From schedule",
+  "taskResultTitle": "Result",
+  "taskNoPhotos": "No photos",
+  "taskInStock": "In stock: {quantity} {unit}",
+  "@taskInStock": {
+    "placeholders": {
+      "quantity": {
+        "type": "String"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "taskUsedAmount": "Used {quantity} {unit}",
+  "@taskUsedAmount": {
+    "placeholders": {
+      "quantity": {
+        "type": "String"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "taskShortBy": "Short by {quantity} {unit}",
+  "@taskShortBy": {
+    "placeholders": {
+      "quantity": {
+        "type": "String"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "taskDoneBy": "Done by {name} · {time}",
+  "@taskDoneBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "taskApprovedBy": "Approved by {name} · {time}",
+  "@taskApprovedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "taskReturnedBy": "Returned by {name} · {time}",
+  "@taskReturnedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "taskCancelledBy": "Cancelled by {name} · {time}",
+  "@taskCancelledBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "taskAssignedTo": "To: {names}",
+  "@taskAssignedTo": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  }
 }

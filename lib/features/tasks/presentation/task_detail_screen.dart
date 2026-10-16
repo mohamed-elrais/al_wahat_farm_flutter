@@ -10,6 +10,9 @@ import 'package:al_wahat_farm_flutter/core/app_services.dart';
 import 'package:al_wahat_farm_flutter/features/auth/presentation/authenticated_gate.dart';
 import 'package:al_wahat_farm_flutter/features/farm/domain/farm_hierarchy.dart';
 import 'package:al_wahat_farm_flutter/features/inventory/domain/inventory_models.dart';
+import 'package:al_wahat_farm_flutter/features/inventory/presentation/inventory_controller.dart';
+import 'package:al_wahat_farm_flutter/features/inventory/presentation/inventory_item_image.dart';
+import 'package:al_wahat_farm_flutter/features/inventory/presentation/inventory_screen.dart';
 import 'package:al_wahat_farm_flutter/features/issues/presentation/task_issue_work_card.dart';
 import 'package:al_wahat_farm_flutter/features/schedules/domain/schedule_models.dart';
 import 'package:al_wahat_farm_flutter/features/sync/presentation/sync_scope.dart';
@@ -40,6 +43,8 @@ class TaskDetailScreen extends StatefulWidget {
     this.farmId,
     this.assignableMembers,
     this.photoUrls,
+    this.inventoryController,
+    this.planTitle,
     super.key,
   });
 
@@ -57,6 +62,14 @@ class TaskDetailScreen extends StatefulWidget {
   /// when Supabase is not initialized, e.g. in widget tests).
   final TaskPhotoUrlProvider? photoUrls;
 
+  /// Loads the product the task uses (name, photo, stock); injectable for
+  /// tests. When null, the farm's inventory is loaded (cached offline).
+  final InventoryController? inventoryController;
+
+  /// The title of the schedule that created the task, shown to managers;
+  /// injectable for tests. When null, it is read from `operation_plans`.
+  final Future<String?> Function(String planId)? planTitle;
+
   @override
   State<TaskDetailScreen> createState() => _TaskDetailScreenState();
 }
@@ -69,6 +82,9 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   bool _issueWorkBlocksCompletion = false;
   TaskPhotoUrlProvider? _photoUrls;
   bool _photoUrlsResolved = false;
+  InventoryController? _inventory;
+  bool _ownsInventory = false;
+  final Map<String, Future<String?>> _planTitles = <String, Future<String?>>{};
 
   TaskPhotoUrlProvider? get _photoUrlProvider {
     if (!_photoUrlsResolved) {
@@ -110,7 +126,8 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
           _controller = TaskDetailController(
             repository: workspace.repository,
             evidencePicker: DeviceTaskEvidencePicker(),
-            evidenceStorage: R2TaskEvidenceStorage(PhotoApi.forSupabase(client)),
+            evidenceStorage:
+                R2TaskEvidenceStorage(PhotoApi.forSupabase(client)),
             taskId: widget.taskId,
             farmId: farmId,
             userId: userId,
@@ -124,9 +141,24 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
       _controller?.load();
     }
 
-    final role = _role;
+    if (_inventory == null) {
+      final injected = widget.inventoryController;
+      if (injected != null) {
+        _inventory = injected;
+      } else {
+        try {
+          _inventory = buildInventoryController(context);
+          _ownsInventory = _inventory != null;
+        } catch (_) {
+          _inventory = null; // Supabase not initialized (tests)
+        }
+      }
+      if (_inventory?.status == InventoryStatus.idle) _inventory?.load();
+    }
+
+    // Names for assignments, the result and the activity list, for every
+    // role (a failed load falls back to "Farm member").
     if (!_membersRequested &&
-        role?.canManageTasks == true &&
         widget.assignableMembers == null &&
         _workspace != null) {
       _membersRequested = true;
@@ -146,8 +178,30 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   @override
   void dispose() {
     if (_ownsController) _controller?.dispose();
+    if (_ownsInventory) _inventory?.dispose();
     super.dispose();
   }
+
+  List<TaskAssignee> get _members =>
+      widget.assignableMembers ??
+      _workspace?.assignableMembers ??
+      const <TaskAssignee>[];
+
+  Future<String?> _planTitleFor(String planId) =>
+      _planTitles.putIfAbsent(planId, () async {
+        try {
+          final lookup = widget.planTitle;
+          if (lookup != null) return await lookup(planId);
+          final row = await Supabase.instance.client
+              .from('operation_plans')
+              .select('title')
+              .eq('id', planId)
+              .maybeSingle();
+          return row?['title'] as String?;
+        } catch (_) {
+          return null;
+        }
+      });
 
   @override
   Widget build(BuildContext context) {
@@ -160,16 +214,16 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
       );
     }
     final workspace = _workspace;
+    final inventory = _inventory;
     return Scaffold(
       body: PaperBackground(
         child: ListenableBuilder(
-          listenable: controller,
-          builder: (context, _) => workspace == null
-              ? _buildBody(context, controller)
-              : ListenableBuilder(
-                  listenable: workspace,
-                  builder: (context, _) => _buildBody(context, controller),
-                ),
+          listenable: Listenable.merge(<Listenable>[
+            controller,
+            if (workspace != null) workspace,
+            if (inventory != null) inventory,
+          ]),
+          builder: (context, _) => _buildBody(context, controller),
         ),
       ),
     );
@@ -190,6 +244,9 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     }
     final task = details.task;
     final role = _role!;
+    final product = _TaskProduct.fromInstructions(task.instructions);
+    final planId = task.instructions['operation_plan_id'] as String?;
+    final actions = _actions(context, controller, task, role);
     return ListView(
       key: const Key('task-detail-list'),
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 110),
@@ -238,6 +295,17 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
           ),
         ],
         const SizedBox(height: 14),
+        if (product != null) ...<Widget>[
+          _ProductCard(
+            product: product,
+            item: product.itemId == null
+                ? null
+                : _inventory?.itemById(product.itemId!),
+            categoryCode: _categoryCode(product.itemId),
+            isOpen: !task.status.isClosed,
+          ),
+          const SizedBox(height: 12),
+        ],
         WahatCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -250,6 +318,14 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                   task.type.localizedLabel(context.l10n),
                   size: 24,
                 ),
+              ),
+              _DetailRow(
+                icon: Icons.event_outlined,
+                label: context.l10n.detailSchedule,
+                value: task.plannedDurationMinutes == null
+                    ? taskScheduleLabel(context.l10n, task)
+                    : '${taskScheduleLabel(context.l10n, task)} · '
+                        '${context.l10n.durationMinutes(task.plannedDurationMinutes!)}',
               ),
               _DetailRow(
                 icon: Icons.place_outlined,
@@ -293,28 +369,41 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                   ),
                 ),
               _DetailRow(
-                icon: Icons.event_outlined,
-                label: context.l10n.detailSchedule,
-                value: taskScheduleLabel(context.l10n, task),
-              ),
-              _DetailRow(
                 icon: Icons.priority_high,
                 label: context.l10n.detailPriority,
                 content: TaskPriorityLabel(task.priority, fontSize: 14),
               ),
-              if (task.plannedDurationMinutes != null)
-                _DetailRow(
-                  icon: Icons.timer_outlined,
-                  label: context.l10n.detailPlannedDuration,
-                  value: context.l10n.durationMinutes(
-                    task.plannedDurationMinutes!,
-                  ),
-                ),
-              if (_productLine(context, task.instructions) != null)
-                _DetailRow(
-                  icon: Icons.science_outlined,
-                  label: context.l10n.taskProductTitle,
-                  value: _productLine(context, task.instructions)!,
+              if (role.canManageTasks && planId != null)
+                FutureBuilder<String?>(
+                  future: _planTitleFor(planId),
+                  builder: (context, snapshot) {
+                    final title = snapshot.data;
+                    if (title == null) return const SizedBox.shrink();
+                    return InkWell(
+                      key: const Key('task-from-schedule'),
+                      onTap: () => context.go('/more/schedules/$planId'),
+                      borderRadius: BorderRadius.circular(10),
+                      child: _DetailRow(
+                        icon: Icons.event_repeat_outlined,
+                        label: context.l10n.taskFromSchedule,
+                        content: Row(
+                          children: <Widget>[
+                            Flexible(
+                              child: Text(
+                                title,
+                                style: const TextStyle(
+                                  color: AppColors.green,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            const Icon(Icons.chevron_right,
+                                size: 18, color: AppColors.green),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
                 ),
               if (task.description != null &&
                   task.description!.isNotEmpty) ...<Widget>[
@@ -327,7 +416,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
               // Only human-readable content: the free-text note plus any
               // custom keys. Machine metadata stamped by the schedule
               // generator (plan/run/target ids, dosing keys) is hidden —
-              // the dosing itself is already shown by the product row.
+              // the dosing itself is shown by the product card.
               if (_instructionNote(task.instructions) != null ||
                   _instructionExtras(task.instructions).isNotEmpty) ...<Widget>[
                 const Divider(height: 24),
@@ -364,12 +453,20 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
             ],
           ),
         ),
+        if (task.status.isClosed) ...<Widget>[
+          const SizedBox(height: 12),
+          _ResultCard(
+            task: task,
+            activity: details.activity,
+            members: _members,
+            product: product,
+            hasPhotos: details.photos.isNotEmpty,
+          ),
+        ],
         const SizedBox(height: 12),
         _AssignmentsCard(
           details: details,
-          members: widget.assignableMembers ??
-              _workspace?.assignableMembers ??
-              const <TaskAssignee>[],
+          members: _members,
           canEdit: role.canManageTasks && !task.status.isClosed,
           isLoading: _workspace?.membersLoading ?? false,
           onEdit: () => _editAssignments(controller, details),
@@ -383,76 +480,94 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
             }
           },
         ),
-        WahatCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Text(context.l10n.actionsTitle,
-                  style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: <Widget>[
-                  if (task.hasInspectionSetup && !task.status.isClosed)
-                    FilledButton.icon(
-                      key: const Key('open-inspection-runner-button'),
-                      onPressed: controller.isBusy
-                          ? null
-                          : () => context.go(
-                                '/tasks/${task.id}/inspection',
-                              ),
-                      icon: const Icon(Icons.route_outlined),
-                      label: Text(context.l10n.inspectionOpenRunner),
-                    ),
-                  if (task.type == TaskType.treeInspection &&
-                      !task.hasInspectionSetup &&
-                      role.canManageTasks)
-                    FilledButton.icon(
-                      key: const Key('create-valid-inspection-button'),
-                      onPressed: controller.isBusy
-                          ? null
-                          : () => context.go('/tasks/create-inspection'),
-                      icon: const Icon(Icons.assignment_add),
-                      label: Text(context.l10n.inspectionCreateTitle),
-                    ),
-                  if (!task.hasInspectionSetup && task.status.canStart)
-                    FilledButton.icon(
-                      key: const Key('task-start-button'),
-                      onPressed:
-                          controller.isBusy ? null : () => controller.start(),
-                      icon: const Icon(Icons.play_arrow),
-                      label: Text(context.l10n.startTask),
-                    ),
-                  if (!task.hasInspectionSetup && task.status.canComplete)
-                    FilledButton.icon(
-                      key: const Key('task-complete-button'),
-                      onPressed: controller.isBusy || _issueWorkBlocksCompletion
-                          ? null
-                          : () => _showCompleteSheet(controller),
-                      icon: const Icon(Icons.check_circle_outline),
-                      label: Text(context.l10n.completeAction),
-                    ),
-                  if (!task.status.isClosed)
-                    OutlinedButton.icon(
-                      key: const Key('task-add-evidence-button'),
-                      onPressed: controller.isBusy
-                          ? null
-                          : () => _showEvidenceSheet(controller),
-                      icon: const Icon(Icons.add_a_photo_outlined),
-                      label: Text(context.l10n.addEvidence),
-                    ),
+        if (actions.isNotEmpty)
+          WahatCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(context.l10n.actionsTitle,
+                    style: Theme.of(context).textTheme.titleLarge),
+                for (final action in actions) ...<Widget>[
+                  const SizedBox(height: 10),
+                  action,
                 ],
-              ),
-            ],
+              ],
+            ),
           ),
+        if (details.photos.isNotEmpty || !task.status.isClosed) ...<Widget>[
+          const SizedBox(height: 12),
+          _EvidenceCard(photos: details.photos, urls: _photoUrlProvider),
+        ],
+        const SizedBox(height: 12),
+        _ActivityCard(
+          activity: details.activity,
+          members: _members,
+          product: product,
         ),
-        const SizedBox(height: 12),
-        _EvidenceCard(photos: details.photos, urls: _photoUrlProvider),
-        const SizedBox(height: 12),
-        _ActivityCard(activity: details.activity),
       ],
     );
+  }
+
+  /// The buttons that apply to this task now, the main one first; empty
+  /// when nothing can be done (the Actions card is then hidden).
+  List<Widget> _actions(
+    BuildContext context,
+    TaskDetailController controller,
+    FarmTask task,
+    FarmRole role,
+  ) =>
+      <Widget>[
+        if (task.hasInspectionSetup && !task.status.isClosed)
+          FilledButton.icon(
+            key: const Key('open-inspection-runner-button'),
+            onPressed: controller.isBusy
+                ? null
+                : () => context.go('/tasks/${task.id}/inspection'),
+            icon: const Icon(Icons.route_outlined),
+            label: Text(context.l10n.inspectionOpenRunner),
+          ),
+        if (task.type == TaskType.treeInspection &&
+            !task.hasInspectionSetup &&
+            role.canManageTasks)
+          FilledButton.icon(
+            key: const Key('create-valid-inspection-button'),
+            onPressed: controller.isBusy
+                ? null
+                : () => context.go('/tasks/create-inspection'),
+            icon: const Icon(Icons.assignment_add),
+            label: Text(context.l10n.inspectionCreateTitle),
+          ),
+        if (!task.hasInspectionSetup && task.status.canStart)
+          FilledButton.icon(
+            key: const Key('task-start-button'),
+            onPressed: controller.isBusy ? null : () => controller.start(),
+            icon: const Icon(Icons.play_arrow),
+            label: Text(context.l10n.startTask),
+          ),
+        if (!task.hasInspectionSetup && task.status.canComplete)
+          FilledButton.icon(
+            key: const Key('task-complete-button'),
+            onPressed: controller.isBusy || _issueWorkBlocksCompletion
+                ? null
+                : () => _showCompleteSheet(controller),
+            icon: const Icon(Icons.check_circle_outline),
+            label: Text(context.l10n.completeAction),
+          ),
+        if (!task.status.isClosed)
+          OutlinedButton.icon(
+            key: const Key('task-add-evidence-button'),
+            onPressed:
+                controller.isBusy ? null : () => _showEvidenceSheet(controller),
+            icon: const Icon(Icons.add_a_photo_outlined),
+            label: Text(context.l10n.addEvidence),
+          ),
+      ];
+
+  String? _categoryCode(String? itemId) {
+    final inventory = _inventory;
+    if (itemId == null || inventory == null) return null;
+    final item = inventory.itemById(itemId);
+    return item == null ? null : inventory.categoryById(item.categoryId)?.code;
   }
 
   Future<void> _editAssignments(
@@ -650,32 +765,387 @@ class _EvidenceCard extends StatelessWidget {
 }
 
 class _ActivityCard extends StatelessWidget {
-  const _ActivityCard({required this.activity});
+  const _ActivityCard({
+    required this.activity,
+    required this.members,
+    required this.product,
+  });
 
   final List<TaskActivity> activity;
+  final List<TaskAssignee> members;
+  final _TaskProduct? product;
 
   @override
-  Widget build(BuildContext context) => WahatCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Text(context.l10n.activityTitle,
-                style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 8),
-            if (activity.isEmpty)
-              Text(context.l10n.noActivity)
-            else
-              for (final item in activity)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: OptionBadge(item.action.visual, size: 32),
-                  title: Text(item.action.localizedLabel(context.l10n)),
-                  subtitle: Text(
-                    item.note == null || item.note!.isEmpty
-                        ? taskDateTimeLabel(item.createdAt)
-                        : '${item.note}\n${taskDateTimeLabel(item.createdAt)}',
-                  ),
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return WahatCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(l10n.activityTitle,
+              style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 8),
+          if (activity.isEmpty)
+            Text(l10n.noActivity)
+          else
+            for (final item in activity)
+              ListTile(
+                key: Key('task-activity-${item.id}'),
+                contentPadding: EdgeInsets.zero,
+                leading: OptionBadge(item.action.visual, size: 32),
+                title: Text(item.action.localizedLabel(l10n)),
+                subtitle: Text(<String>[
+                  ..._details(l10n, item, _listSeparator(context)),
+                  if (item.note != null && item.note!.isNotEmpty) item.note!,
+                  '${_memberName(l10n, members, item.actorProfileId)} · '
+                      '${taskDateTimeLabel(item.createdAt)}',
+                ].join('\n')),
+              ),
+        ],
+      ),
+    );
+  }
+
+  /// "To: Hassan, Al-Saghir" for assignments and "Used 3 Pieces" for a
+  /// completion that took stock.
+  List<String> _details(
+    AppLocalizations l10n,
+    TaskActivity item,
+    String separator,
+  ) {
+    final ids = item.metadata['assignee_profile_ids'];
+    if (item.action == TaskActivityAction.assigned && ids is List) {
+      return <String>[
+        l10n.taskAssignedTo(
+          ids.map((id) => _memberName(l10n, members, '$id')).join(separator),
+        ),
+      ];
+    }
+    final used = _consumed(item);
+    if (used != null && used > 0 && product != null) {
+      return <String>[
+        l10n.taskUsedAmount(formatQuantity(used), product!.unitLabel(l10n))
+      ];
+    }
+    return const <String>[];
+  }
+}
+
+/// The amount a completion took from stock, from its activity metadata.
+double? _consumed(TaskActivity? item) {
+  final inventory = item?.metadata['inventory'];
+  if (inventory is! Map) return null;
+  return (inventory['consumed'] as num?)?.toDouble();
+}
+
+double? _shortfall(TaskActivity? item) {
+  final inventory = item?.metadata['inventory'];
+  if (inventory is! Map) return null;
+  return (inventory['shortfall'] as num?)?.toDouble();
+}
+
+TaskActivity? _latest(List<TaskActivity> activity, TaskActivityAction action) {
+  TaskActivity? latest;
+  for (final item in activity) {
+    if (item.action != action) continue;
+    if (latest == null || item.createdAt.isAfter(latest.createdAt)) {
+      latest = item;
+    }
+  }
+  return latest;
+}
+
+/// The product a schedule-made task uses, from its instructions.
+class _TaskProduct {
+  const _TaskProduct({
+    required this.itemId,
+    required this.quantity,
+    required this.unit,
+    required this.unitWire,
+    required this.method,
+  });
+
+  final String? itemId;
+  final double quantity;
+  final InventoryUnit? unit;
+  final String unitWire;
+  final ApplicationMethod? method;
+
+  static _TaskProduct? fromInstructions(Map<String, Object?> instructions) {
+    final itemId = instructions['inventory_item_id'];
+    final quantity = instructions['required_quantity'];
+    if (itemId == null || quantity is! num) return null;
+    final unitWire = '${instructions['required_unit'] ?? ''}';
+    InventoryUnit? unit;
+    try {
+      unit = InventoryUnit.fromJson(unitWire);
+    } catch (_) {
+      // Unknown unit string: shown raw.
+    }
+    ApplicationMethod? method;
+    final methodWire = instructions['application_method'];
+    if (methodWire != null) {
+      try {
+        method = ApplicationMethod.fromJson('$methodWire');
+      } catch (_) {
+        // Unknown method: not shown.
+      }
+    }
+    return _TaskProduct(
+      itemId: '$itemId',
+      quantity: quantity.toDouble(),
+      unit: unit,
+      unitWire: unitWire,
+      method: method,
+    );
+  }
+
+  String unitLabel(AppLocalizations l10n) =>
+      unit?.localizedLabel(l10n) ?? unitWire;
+
+  String amount(AppLocalizations l10n, double value) =>
+      l10n.taskProductQuantity(formatQuantity(value), unitLabel(l10n));
+}
+
+/// "What to use": the product's photo and name, the amount in large type,
+/// the method, and the stock. A worker who cannot read recognises the bag by
+/// its photo.
+class _ProductCard extends StatelessWidget {
+  const _ProductCard({
+    required this.product,
+    required this.item,
+    required this.categoryCode,
+    required this.isOpen,
+  });
+
+  final _TaskProduct product;
+  final InventoryItem? item;
+  final String? categoryCode;
+  final bool isOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final item = this.item;
+    const photoSize = 88.0;
+    final short = isOpen && item != null && item.quantity < product.quantity;
+    return WahatCard(
+      key: const Key('task-product-card'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Eyebrow(l10n.taskWhatToUse),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              if (item == null)
+                OptionBadge(
+                  inventoryCategoryVisual(categoryCode),
+                  size: photoSize,
+                )
+              else
+                InventoryItemImage(
+                  item: item,
+                  categoryCode: categoryCode,
+                  size: photoSize,
+                  onTap: () => showInventoryPhoto(context, item: item),
                 ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      item?.name ?? l10n.taskProductUnknown,
+                      key: const Key('task-product-name'),
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      product.amount(l10n, product.quantity),
+                      key: const Key('task-product-amount'),
+                      style: Theme.of(context)
+                          .textTheme
+                          .headlineSmall
+                          ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                    if (product.method != null) ...<Widget>[
+                      const SizedBox(height: 6),
+                      OptionLabel(
+                        product.method!.visual,
+                        product.method!.localizedLabel(l10n),
+                        size: 22,
+                      ),
+                    ],
+                    if (item != null) ...<Widget>[
+                      const SizedBox(height: 6),
+                      Text(
+                        l10n.taskInStock(
+                          formatQuantity(item.quantity),
+                          product.unitLabel(l10n),
+                        ),
+                        key: const Key('task-product-stock'),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                    if (short)
+                      Text(
+                        l10n.taskStockShort,
+                        key: const Key('task-product-short'),
+                        style: const TextStyle(
+                          color: AppColors.issue,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What happened, for a closed task: who finished it and when, what it
+/// used, the review, or why it was cancelled.
+class _ResultCard extends StatelessWidget {
+  const _ResultCard({
+    required this.task,
+    required this.activity,
+    required this.members,
+    required this.product,
+    required this.hasPhotos,
+  });
+
+  final FarmTask task;
+  final List<TaskActivity> activity;
+  final List<TaskAssignee> members;
+  final _TaskProduct? product;
+  final bool hasPhotos;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final completed = _latest(activity, TaskActivityAction.completed);
+    final approved = _latest(activity, TaskActivityAction.reviewedApproved);
+    final returned = _latest(activity, TaskActivityAction.reviewedReturned);
+    final doneBy = completed?.actorProfileId ?? task.completedByProfileId;
+    final doneAt = completed?.createdAt ?? task.completedAt;
+    final used = _consumed(completed);
+    final short = _shortfall(completed);
+    final product = this.product;
+    final lines = <Widget>[
+      if (doneBy != null && doneAt != null)
+        _ResultLine(
+          key: const Key('task-result-done'),
+          icon: Icons.check_circle,
+          color: AppColors.green,
+          text: l10n.taskDoneBy(
+            _memberName(l10n, members, doneBy),
+            taskDateTimeLabel(doneAt),
+          ),
+        ),
+      if (product != null && used != null && used > 0)
+        _ResultLine(
+          key: const Key('task-result-used'),
+          icon: Icons.inventory_2_outlined,
+          color: AppColors.green,
+          text: l10n.taskUsedAmount(
+            formatQuantity(used),
+            product.unitLabel(l10n),
+          ),
+        ),
+      if (product != null && short != null && short > 0)
+        _ResultLine(
+          key: const Key('task-result-short'),
+          icon: Icons.warning_amber_rounded,
+          color: AppColors.issue,
+          text: l10n.taskShortBy(
+            formatQuantity(short),
+            product.unitLabel(l10n),
+          ),
+        ),
+      if (approved != null)
+        _ResultLine(
+          icon: Icons.verified_outlined,
+          color: AppColors.green,
+          text: l10n.taskApprovedBy(
+            _memberName(l10n, members, approved.actorProfileId),
+            taskDateTimeLabel(approved.createdAt),
+          ),
+        ),
+      if (returned != null &&
+          (approved == null || returned.createdAt.isAfter(approved.createdAt)))
+        _ResultLine(
+          icon: Icons.undo,
+          color: AppColors.issue,
+          text: l10n.taskReturnedBy(
+            _memberName(l10n, members, returned.actorProfileId),
+            taskDateTimeLabel(returned.createdAt),
+          ),
+        ),
+      if (task.cancelledByProfileId != null && task.cancelledAt != null)
+        _ResultLine(
+          key: const Key('task-result-cancelled'),
+          icon: Icons.cancel_outlined,
+          color: AppColors.issue,
+          text: <String>[
+            l10n.taskCancelledBy(
+              _memberName(l10n, members, task.cancelledByProfileId!),
+              taskDateTimeLabel(task.cancelledAt!),
+            ),
+            if (task.cancellationReason != null &&
+                task.cancellationReason!.trim().isNotEmpty)
+              task.cancellationReason!.trim(),
+          ].join('\n'),
+        ),
+      if (!hasPhotos)
+        _ResultLine(
+          key: const Key('task-result-no-photos'),
+          icon: Icons.no_photography_outlined,
+          color: AppColors.muted,
+          text: l10n.taskNoPhotos,
+        ),
+    ];
+    return WahatCard(
+      key: const Key('task-result-card'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(l10n.taskResultTitle,
+              style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 6),
+          ...lines,
+        ],
+      ),
+    );
+  }
+}
+
+class _ResultLine extends StatelessWidget {
+  const _ResultLine({
+    required this.icon,
+    required this.color,
+    required this.text,
+    super.key,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Icon(icon, size: 20, color: color),
+            const SizedBox(width: 10),
+            Expanded(child: Text(text)),
           ],
         ),
       );
@@ -949,22 +1419,33 @@ class _DetailRow extends StatelessWidget {
   /// Shown instead of [value] (an option's badge and word).
   final Widget? content;
 
+  /// The label sits above the value, so long values use the full width.
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 5),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Icon(icon, size: 20, color: AppColors.green),
-            const SizedBox(width: 10),
-            SizedBox(
-              width: 105,
-              child: Text(label, style: Theme.of(context).textTheme.bodySmall),
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Icon(icon, size: 20, color: AppColors.green),
             ),
+            const SizedBox(width: 10),
             Expanded(
-              child: content == null
-                  ? Text(value)
-                  : Align(alignment: AlignmentDirectional.centerStart, child: content),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    label,
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(color: AppColors.muted),
+                  ),
+                  const SizedBox(height: 2),
+                  if (content == null) Text(value) else content!,
+                ],
+              ),
             ),
           ],
         ),
@@ -1012,31 +1493,6 @@ String _memberName(
     if (member.profileId == id) return member.fullName;
   }
   return l10n.assignedFarmMember;
-}
-
-/// "50 Grams · Fertigation" for plan-generated tasks that carry a
-/// consumption spec in their instructions; null otherwise.
-String? _productLine(BuildContext context, Map<String, Object?> instructions) {
-  final quantity = instructions['required_quantity'];
-  if (instructions['inventory_item_id'] == null || quantity == null) {
-    return null;
-  }
-  final l10n = context.l10n;
-  String unitLabel = '${instructions['required_unit'] ?? ''}';
-  try {
-    unitLabel = InventoryUnit.fromJson(unitLabel).localizedLabel(l10n);
-  } catch (_) {
-    // Unknown unit string: show it raw.
-  }
-  final line = l10n.taskProductQuantity('$quantity', unitLabel);
-  final methodWire = instructions['application_method'];
-  if (methodWire == null) return line;
-  try {
-    final method = ApplicationMethod.fromJson('$methodWire');
-    return '$line · ${method.localizedLabel(l10n)}';
-  } catch (_) {
-    return line;
-  }
 }
 
 /// Machine metadata the schedule generator, consumption logic and inspection
@@ -1091,3 +1547,7 @@ String _stageLabel(AppLocalizations l10n, TaskMutationStage stage) =>
       TaskMutationStage.registeringEvidence => l10n.stageRegisteringEvidence,
       TaskMutationStage.completing => l10n.stageCompleting,
     };
+
+/// ", " in English and "، " in Arabic.
+String _listSeparator(BuildContext context) =>
+    Localizations.localeOf(context).languageCode == 'ar' ? '، ' : ', ';

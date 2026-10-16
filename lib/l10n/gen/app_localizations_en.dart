@@ -656,10 +656,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get detailType => 'Type';
 
   @override
-  String get detailTarget => 'Target';
+  String get detailTarget => 'Where';
 
   @override
-  String get detailSchedule => 'Schedule';
+  String get detailSchedule => 'When';
 
   @override
   String get detailPriority => 'Priority';
@@ -2955,4 +2955,62 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get inventoryPhotoUploadFailed => 'The photo could not be uploaded. Check your connection and try again.';
+
+  @override
+  String get taskWhatToUse => 'What to use';
+
+  @override
+  String get taskProductUnknown => 'Product';
+
+  @override
+  String get taskStockShort => 'Not enough in stock for this task';
+
+  @override
+  String get taskFromSchedule => 'From schedule';
+
+  @override
+  String get taskResultTitle => 'Result';
+
+  @override
+  String get taskNoPhotos => 'No photos';
+
+  @override
+  String taskInStock(String quantity, String unit) {
+    return 'In stock: $quantity $unit';
+  }
+
+  @override
+  String taskUsedAmount(String quantity, String unit) {
+    return 'Used $quantity $unit';
+  }
+
+  @override
+  String taskShortBy(String quantity, String unit) {
+    return 'Short by $quantity $unit';
+  }
+
+  @override
+  String taskDoneBy(String name, String time) {
+    return 'Done by $name · $time';
+  }
+
+  @override
+  String taskApprovedBy(String name, String time) {
+    return 'Approved by $name · $time';
+  }
+
+  @override
+  String taskReturnedBy(String name, String time) {
+    return 'Returned by $name · $time';
+  }
+
+  @override
+  String taskCancelledBy(String name, String time) {
+    return 'Cancelled by $name · $time';
+  }
+
+  @override
+  String taskAssignedTo(String names) {
+    return 'To: $names';
+  }
 }
