@@ -1,6 +1,6 @@
 # Notifications
 
-Started 2026-10-16. Owner decisions recorded below; nothing is built yet.
+Started 2026-10-16. Owner decisions and progress are recorded below.
 
 ## Where we are
 
@@ -137,3 +137,10 @@ below every limit.
   a hint; it can't turn them back on.
 - Too many notifications get ignored, so the list above is kept short on
   purpose.
+
+## Progress
+
+| Phase | Status |
+|---|---|
+| N1 | Done: Supabase repo 3ac6213 (`pg_net` enabled; `notifications`, `push_subscriptions`, `private.push_requests`; triggers on task assignments, task activity, issues, schedule runs and stock; `dispatch_pushes`, `prune_push_subscriptions`; RPCs `mark_notifications_read`, `save_push_subscription`, `delete_push_subscription`, `set_preferred_language`, `push_public_key`). Rolled-back test on live data: an assignment reached the worker; a review request, an urgent issue and low stock each reached the 3 managers (low stock only once per drop); a return reached the worker; a worker reads only their own rows |
+| N2 | Done: `lib/features/notifications/` (model, repository, controller with offline cache, provider refreshing every 2 minutes and on return to the app, screen at `/more/notifications`); the bell shows the real unread count; language saved for pushes; tests in English and Arabic; top bar golden updated (no fake red dot) |

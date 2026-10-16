@@ -1256,5 +1256,18 @@
   "taskApprovedBy": "اعتمدها {name} · {time}",
   "taskReturnedBy": "أعادها {name} · {time}",
   "taskCancelledBy": "ألغاها {name} · {time}",
-  "taskAssignedTo": "إلى: {names}"
+  "taskAssignedTo": "إلى: {names}",
+  "notificationsEmpty": "لا جديد.",
+  "notificationsMarkAllRead": "تحديد الكل كمقروء",
+  "notificationsLoadFailed": "تعذّر تحميل الإشعارات.",
+  "notifUnknown": "تحديث من المزرعة",
+  "notifTaskAssigned": "مهمة جديدة: {title}",
+  "notifTaskReturned": "أُعيدت المهمة: {title}",
+  "notifTaskNeedsReview": "بانتظار المراجعة: {title}",
+  "notifTaskReminder": "لم تبدأ بعد: {title}",
+  "notifIssueReported": "مشكلة جديدة: {type} · الشجرة {tree}",
+  "notifStockSkipped": "لم يُنفَّذ الجدول: {plan} · لا يكفي {item}",
+  "notifStockLow": "مخزون منخفض: {item} · المتبقي {quantity} {unit}",
+  "notifDailyTasks": "مهامك اليوم: {count}",
+  "notifDailySummary": "اليوم: {completed} منجزة · {issues} مشاكل جديدة · {review} بانتظار المراجعة"
 }

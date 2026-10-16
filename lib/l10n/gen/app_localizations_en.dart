@@ -3013,4 +3013,61 @@ class AppLocalizationsEn extends AppLocalizations {
   String taskAssignedTo(String names) {
     return 'To: $names';
   }
+
+  @override
+  String get notificationsEmpty => 'Nothing new.';
+
+  @override
+  String get notificationsMarkAllRead => 'Mark all as read';
+
+  @override
+  String get notificationsLoadFailed => 'Notifications could not be loaded.';
+
+  @override
+  String get notifUnknown => 'Farm update';
+
+  @override
+  String notifTaskAssigned(String title) {
+    return 'New task: $title';
+  }
+
+  @override
+  String notifTaskReturned(String title) {
+    return 'Task returned: $title';
+  }
+
+  @override
+  String notifTaskNeedsReview(String title) {
+    return 'Needs review: $title';
+  }
+
+  @override
+  String notifTaskReminder(String title) {
+    return 'Not started yet: $title';
+  }
+
+  @override
+  String notifIssueReported(String type, String tree) {
+    return 'New issue: $type · tree $tree';
+  }
+
+  @override
+  String notifStockSkipped(String plan, String item) {
+    return 'Schedule skipped: $plan · not enough $item';
+  }
+
+  @override
+  String notifStockLow(String item, String quantity, String unit) {
+    return 'Low stock: $item · $quantity $unit left';
+  }
+
+  @override
+  String notifDailyTasks(String count) {
+    return 'Your tasks today: $count';
+  }
+
+  @override
+  String notifDailySummary(String completed, String issues, String review) {
+    return 'Today: $completed done · $issues new issues · $review waiting for review';
+  }
 }

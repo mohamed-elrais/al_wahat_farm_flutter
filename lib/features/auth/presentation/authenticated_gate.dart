@@ -20,6 +20,7 @@ import 'package:al_wahat_farm_flutter/features/issues/data/tree_issue_repository
 import 'package:al_wahat_farm_flutter/features/issues/presentation/issue_workspace_controller.dart';
 import 'package:al_wahat_farm_flutter/features/inspections/data/inspection_repository.dart';
 import 'package:al_wahat_farm_flutter/features/inspections/presentation/inspection_repository_scope.dart';
+import 'package:al_wahat_farm_flutter/features/notifications/presentation/notifications_controller.dart';
 import 'package:al_wahat_farm_flutter/features/reviews/data/engineer_review_repository.dart';
 import 'package:al_wahat_farm_flutter/features/reviews/data/review_mutation_executor.dart';
 import 'package:al_wahat_farm_flutter/features/sync/domain/composite_mutation_executor.dart';
@@ -103,13 +104,15 @@ class _AuthenticatedGateState extends State<AuthenticatedGate> {
         pendingPhotos: services.pendingPhotos,
         taskRepository: caching,
       );
-      final resolutionPhotoStorage = R2IssuePhotoStorage(PhotoApi.forSupabase(client));
+      final resolutionPhotoStorage =
+          R2IssuePhotoStorage(PhotoApi.forSupabase(client));
       final issueWorkspaceExecutor = IssueWorkspaceMutationExecutor(
         issueWorkspaceBase,
         photoStorage: resolutionPhotoStorage,
         pendingPhotos: services.pendingPhotos,
       );
-      final inspectionEvidenceStorage = R2TaskEvidenceStorage(PhotoApi.forSupabase(client));
+      final inspectionEvidenceStorage =
+          R2TaskEvidenceStorage(PhotoApi.forSupabase(client));
       final inspectionExecutor = InspectionMutationExecutor(
         inspectionBase,
         evidenceStorage: inspectionEvidenceStorage,
@@ -243,9 +246,14 @@ class _AuthenticatedGateState extends State<AuthenticatedGate> {
                     syncEngine: _syncEngine,
                     repository: _taskRepository ??
                         SupabaseTaskRepository(Supabase.instance.client),
-                    child: _syncEngine == null
-                        ? widget.child
-                        : SyncScope(engine: _syncEngine!, child: widget.child),
+                    child: NotificationsProvider(
+                      child: _syncEngine == null
+                          ? widget.child
+                          : SyncScope(
+                              engine: _syncEngine!,
+                              child: widget.child,
+                            ),
+                    ),
                   ),
                 ),
               ),

@@ -5336,6 +5336,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'To: {names}'**
   String taskAssignedTo(String names);
+
+  /// No description provided for @notificationsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing new.'**
+  String get notificationsEmpty;
+
+  /// No description provided for @notificationsMarkAllRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark all as read'**
+  String get notificationsMarkAllRead;
+
+  /// No description provided for @notificationsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications could not be loaded.'**
+  String get notificationsLoadFailed;
+
+  /// No description provided for @notifUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Farm update'**
+  String get notifUnknown;
+
+  /// No description provided for @notifTaskAssigned.
+  ///
+  /// In en, this message translates to:
+  /// **'New task: {title}'**
+  String notifTaskAssigned(String title);
+
+  /// No description provided for @notifTaskReturned.
+  ///
+  /// In en, this message translates to:
+  /// **'Task returned: {title}'**
+  String notifTaskReturned(String title);
+
+  /// No description provided for @notifTaskNeedsReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs review: {title}'**
+  String notifTaskNeedsReview(String title);
+
+  /// No description provided for @notifTaskReminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Not started yet: {title}'**
+  String notifTaskReminder(String title);
+
+  /// No description provided for @notifIssueReported.
+  ///
+  /// In en, this message translates to:
+  /// **'New issue: {type} · tree {tree}'**
+  String notifIssueReported(String type, String tree);
+
+  /// No description provided for @notifStockSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule skipped: {plan} · not enough {item}'**
+  String notifStockSkipped(String plan, String item);
+
+  /// No description provided for @notifStockLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Low stock: {item} · {quantity} {unit} left'**
+  String notifStockLow(String item, String quantity, String unit);
+
+  /// No description provided for @notifDailyTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Your tasks today: {count}'**
+  String notifDailyTasks(String count);
+
+  /// No description provided for @notifDailySummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Today: {completed} done · {issues} new issues · {review} waiting for review'**
+  String notifDailySummary(String completed, String issues, String review);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

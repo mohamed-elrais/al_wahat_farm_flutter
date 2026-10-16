@@ -3042,4 +3042,61 @@ class AppLocalizationsAr extends AppLocalizations {
   String taskAssignedTo(String names) {
     return 'إلى: $names';
   }
+
+  @override
+  String get notificationsEmpty => 'لا جديد.';
+
+  @override
+  String get notificationsMarkAllRead => 'تحديد الكل كمقروء';
+
+  @override
+  String get notificationsLoadFailed => 'تعذّر تحميل الإشعارات.';
+
+  @override
+  String get notifUnknown => 'تحديث من المزرعة';
+
+  @override
+  String notifTaskAssigned(String title) {
+    return 'مهمة جديدة: $title';
+  }
+
+  @override
+  String notifTaskReturned(String title) {
+    return 'أُعيدت المهمة: $title';
+  }
+
+  @override
+  String notifTaskNeedsReview(String title) {
+    return 'بانتظار المراجعة: $title';
+  }
+
+  @override
+  String notifTaskReminder(String title) {
+    return 'لم تبدأ بعد: $title';
+  }
+
+  @override
+  String notifIssueReported(String type, String tree) {
+    return 'مشكلة جديدة: $type · الشجرة $tree';
+  }
+
+  @override
+  String notifStockSkipped(String plan, String item) {
+    return 'لم يُنفَّذ الجدول: $plan · لا يكفي $item';
+  }
+
+  @override
+  String notifStockLow(String item, String quantity, String unit) {
+    return 'مخزون منخفض: $item · المتبقي $quantity $unit';
+  }
+
+  @override
+  String notifDailyTasks(String count) {
+    return 'مهامك اليوم: $count';
+  }
+
+  @override
+  String notifDailySummary(String completed, String issues, String review) {
+    return 'اليوم: $completed منجزة · $issues مشاكل جديدة · $review بانتظار المراجعة';
+  }
 }

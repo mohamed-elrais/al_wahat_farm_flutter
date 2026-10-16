@@ -1,6 +1,7 @@
 import 'package:al_wahat_farm_flutter/app/theme/app_tokens.dart';
 import 'package:al_wahat_farm_flutter/core/app_services.dart';
 import 'package:al_wahat_farm_flutter/core/l10n/l10n.dart';
+import 'package:al_wahat_farm_flutter/features/notifications/presentation/notifications_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -105,11 +106,7 @@ class WahatTopBar extends StatelessWidget {
                   Text(context.l10n.brandName,
                       style: Theme.of(context).textTheme.titleLarge),
                   const Spacer(),
-                  IconButton(
-                    tooltip: context.l10n.notifications,
-                    onPressed: () {},
-                    icon: const Badge(child: Icon(Icons.notifications_none)),
-                  ),
+                  const _NotificationsBell(),
                   const CircleAvatar(
                     radius: 18,
                     backgroundColor: AppColors.green,
@@ -219,6 +216,29 @@ class WahatNavigation extends StatelessWidget {
               ),
             );
           }),
+        ),
+      ),
+    );
+  }
+}
+
+/// The top bar's bell: the unread count from the person's notifications,
+/// opening the list.
+class _NotificationsBell extends StatelessWidget {
+  const _NotificationsBell();
+
+  @override
+  Widget build(BuildContext context) {
+    final unread = NotificationsScope.maybeOf(context)?.unreadCount ?? 0;
+    return IconButton(
+      key: const Key('notifications-bell'),
+      tooltip: context.l10n.notifications,
+      onPressed: () => context.go('/more/notifications'),
+      icon: Badge(
+        isLabelVisible: unread > 0,
+        label: Text(unread > 9 ? '9+' : '$unread'),
+        child: Icon(
+          unread > 0 ? Icons.notifications : Icons.notifications_none,
         ),
       ),
     );

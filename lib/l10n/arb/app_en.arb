@@ -1382,5 +1382,99 @@
         "type": "String"
       }
     }
+  },
+  "notificationsEmpty": "Nothing new.",
+  "notificationsMarkAllRead": "Mark all as read",
+  "notificationsLoadFailed": "Notifications could not be loaded.",
+  "notifUnknown": "Farm update",
+  "notifTaskAssigned": "New task: {title}",
+  "@notifTaskAssigned": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "notifTaskReturned": "Task returned: {title}",
+  "@notifTaskReturned": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "notifTaskNeedsReview": "Needs review: {title}",
+  "@notifTaskNeedsReview": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "notifTaskReminder": "Not started yet: {title}",
+  "@notifTaskReminder": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "notifIssueReported": "New issue: {type} · tree {tree}",
+  "@notifIssueReported": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      },
+      "tree": {
+        "type": "String"
+      }
+    }
+  },
+  "notifStockSkipped": "Schedule skipped: {plan} · not enough {item}",
+  "@notifStockSkipped": {
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      },
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "notifStockLow": "Low stock: {item} · {quantity} {unit} left",
+  "@notifStockLow": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      },
+      "quantity": {
+        "type": "String"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "notifDailyTasks": "Your tasks today: {count}",
+  "@notifDailyTasks": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "notifDailySummary": "Today: {completed} done · {issues} new issues · {review} waiting for review",
+  "@notifDailySummary": {
+    "placeholders": {
+      "completed": {
+        "type": "String"
+      },
+      "issues": {
+        "type": "String"
+      },
+      "review": {
+        "type": "String"
+      }
+    }
   }
 }
