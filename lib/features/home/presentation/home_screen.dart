@@ -9,6 +9,7 @@ import 'package:al_wahat_farm_flutter/core/widgets/storage_status.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/wahat_card.dart';
 import 'package:al_wahat_farm_flutter/features/farm/presentation/farm_hierarchy_gate.dart';
 import 'package:al_wahat_farm_flutter/features/issues/presentation/issue_workspace_controller.dart';
+import 'package:al_wahat_farm_flutter/features/notifications/presentation/push_setup_card.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/domain/farm_task.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/presentation/task_widgets.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/presentation/task_workspace_controller.dart';
@@ -102,6 +103,7 @@ class _HomeScreenState extends State<HomeScreen> with SectionReturnAware {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
                       const StorageWarningBanner(),
+                      const PushSetupCard(),
                       content,
                     ],
                   ),

@@ -3070,4 +3070,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String notifDailySummary(String completed, String issues, String review) {
     return 'Today: $completed done · $issues new issues · $review waiting for review';
   }
+
+  @override
+  String get pushCardTitle => 'Get notified on this phone';
+
+  @override
+  String get pushCardBody => 'New tasks, returned tasks and urgent issues, even when the app is closed.';
+
+  @override
+  String get pushTurnOn => 'Turn on notifications';
+
+  @override
+  String get pushNeedsInstall => 'To get notifications on iPhone, open the app from your Home Screen (Share, then Add to Home Screen).';
+
+  @override
+  String get pushDenied => 'Notifications are blocked for this app. Turn them on in the phone\'s settings.';
+
+  @override
+  String get pushFailed => 'Notifications could not be turned on. Try again.';
+
+  @override
+  String get pushOn => 'Notifications are on for this phone.';
 }

@@ -5414,6 +5414,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Today: {completed} done · {issues} new issues · {review} waiting for review'**
   String notifDailySummary(String completed, String issues, String review);
+
+  /// No description provided for @pushCardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Get notified on this phone'**
+  String get pushCardTitle;
+
+  /// No description provided for @pushCardBody.
+  ///
+  /// In en, this message translates to:
+  /// **'New tasks, returned tasks and urgent issues, even when the app is closed.'**
+  String get pushCardBody;
+
+  /// No description provided for @pushTurnOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on notifications'**
+  String get pushTurnOn;
+
+  /// No description provided for @pushNeedsInstall.
+  ///
+  /// In en, this message translates to:
+  /// **'To get notifications on iPhone, open the app from your Home Screen (Share, then Add to Home Screen).'**
+  String get pushNeedsInstall;
+
+  /// No description provided for @pushDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are blocked for this app. Turn them on in the phone\'s settings.'**
+  String get pushDenied;
+
+  /// No description provided for @pushFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications could not be turned on. Try again.'**
+  String get pushFailed;
+
+  /// No description provided for @pushOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are on for this phone.'**
+  String get pushOn;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

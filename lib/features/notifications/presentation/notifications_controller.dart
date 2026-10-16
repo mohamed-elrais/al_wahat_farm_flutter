@@ -5,7 +5,10 @@ import 'package:al_wahat_farm_flutter/core/app_services.dart';
 import 'package:al_wahat_farm_flutter/core/cache/local_cache_store.dart';
 import 'package:al_wahat_farm_flutter/core/platform/app_foreground.dart';
 import 'package:al_wahat_farm_flutter/features/notifications/data/notification_repository.dart';
+import 'package:al_wahat_farm_flutter/features/notifications/data/push_service.dart';
 import 'package:al_wahat_farm_flutter/features/notifications/domain/app_notification.dart';
+import 'package:al_wahat_farm_flutter/features/notifications/presentation/push_controller.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -162,6 +165,7 @@ class NotificationsProvider extends StatefulWidget {
   const NotificationsProvider({
     required this.child,
     this.controller,
+    this.push,
     this.refreshEvery = const Duration(minutes: 2),
     this.foreground,
     super.key,
@@ -171,6 +175,10 @@ class NotificationsProvider extends StatefulWidget {
 
   /// Injected in tests; otherwise a Supabase-backed one is created.
   final NotificationsController? controller;
+
+  /// Injected in tests; otherwise created on the web (pushes need a
+  /// browser).
+  final PushController? push;
   final Duration? refreshEvery;
   final Stream<void>? foreground;
 
@@ -181,6 +189,8 @@ class NotificationsProvider extends StatefulWidget {
 class _NotificationsProviderState extends State<NotificationsProvider> {
   NotificationsController? _controller;
   bool _owns = false;
+  PushController? _push;
+  bool _ownsPush = false;
   Timer? _timer;
   StreamSubscription<void>? _foreground;
 
@@ -205,8 +215,21 @@ class _NotificationsProviderState extends State<NotificationsProvider> {
           _controller = null; // Supabase not initialized (tests)
         }
       }
+      _push = widget.push;
+      if (_push == null && kIsWeb) {
+        try {
+          _push = PushController(
+            platform: const WebPushPlatform(),
+            repository: SupabasePushRepository(Supabase.instance.client),
+          );
+          _ownsPush = true;
+        } catch (_) {
+          _push = null;
+        }
+      }
       final controller = _controller;
       if (controller != null) {
+        controller.addListener(_showBadge);
         unawaited(controller.load());
         final every = widget.refreshEvery;
         if (every != null) {
@@ -219,21 +242,40 @@ class _NotificationsProviderState extends State<NotificationsProvider> {
     final languageCode = Localizations.maybeLocaleOf(context)?.languageCode;
     if (languageCode == 'en' || languageCode == 'ar') {
       unawaited(_controller?.syncLanguage(languageCode!));
+      final push = _push;
+      if (push != null) {
+        if (!_pushStarted) {
+          _pushStarted = true;
+          unawaited(push.start(languageCode!));
+        } else {
+          push.setLanguage(languageCode!);
+        }
+      }
     }
   }
+
+  bool _pushStarted = false;
+
+  /// The unread count on the installed app's icon.
+  void _showBadge() => _push?.setBadge(_controller?.unreadCount ?? 0);
 
   @override
   void dispose() {
     _timer?.cancel();
     unawaited(_foreground?.cancel());
+    _controller?.removeListener(_showBadge);
     if (_owns) _controller?.dispose();
+    if (_ownsPush) _push?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final controller = _controller;
-    if (controller == null) return widget.child;
-    return NotificationsScope(controller: controller, child: widget.child);
+    final push = _push;
+    Widget child = widget.child;
+    if (push != null) child = PushScope(controller: push, child: child);
+    if (controller == null) return child;
+    return NotificationsScope(controller: controller, child: child);
   }
 }

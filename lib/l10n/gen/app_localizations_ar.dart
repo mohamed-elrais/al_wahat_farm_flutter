@@ -3099,4 +3099,25 @@ class AppLocalizationsAr extends AppLocalizations {
   String notifDailySummary(String completed, String issues, String review) {
     return 'اليوم: $completed منجزة · $issues مشاكل جديدة · $review بانتظار المراجعة';
   }
+
+  @override
+  String get pushCardTitle => 'استلم التنبيهات على هذا الهاتف';
+
+  @override
+  String get pushCardBody => 'المهام الجديدة والمُعادة والمشاكل العاجلة، حتى والتطبيق مغلق.';
+
+  @override
+  String get pushTurnOn => 'تفعيل التنبيهات';
+
+  @override
+  String get pushNeedsInstall => 'لاستلام التنبيهات على الآيفون، افتح التطبيق من الشاشة الرئيسية (مشاركة ثم إضافة إلى الشاشة الرئيسية).';
+
+  @override
+  String get pushDenied => 'التنبيهات محظورة لهذا التطبيق. فعّلها من إعدادات الهاتف.';
+
+  @override
+  String get pushFailed => 'تعذّر تفعيل التنبيهات. حاول مرة أخرى.';
+
+  @override
+  String get pushOn => 'التنبيهات مفعّلة على هذا الهاتف.';
 }

@@ -9,6 +9,7 @@ import 'package:al_wahat_farm_flutter/features/inventory/domain/inventory_models
 import 'package:al_wahat_farm_flutter/features/issues/domain/tree_issue_draft.dart';
 import 'package:al_wahat_farm_flutter/features/notifications/domain/app_notification.dart';
 import 'package:al_wahat_farm_flutter/features/notifications/presentation/notifications_controller.dart';
+import 'package:al_wahat_farm_flutter/features/notifications/presentation/push_setup_card.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/domain/task_draft.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/presentation/task_widgets.dart';
 import 'package:flutter/material.dart';
@@ -65,6 +66,7 @@ class NotificationsScreen extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 10),
+                      const PushSetupCard(showHelp: true),
                       if (controller.status == NotificationsStatus.loading &&
                           controller.items.isEmpty)
                         const Padding(

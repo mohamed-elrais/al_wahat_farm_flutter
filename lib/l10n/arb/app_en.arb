@@ -1476,5 +1476,12 @@
         "type": "String"
       }
     }
-  }
+  },
+  "pushCardTitle": "Get notified on this phone",
+  "pushCardBody": "New tasks, returned tasks and urgent issues, even when the app is closed.",
+  "pushTurnOn": "Turn on notifications",
+  "pushNeedsInstall": "To get notifications on iPhone, open the app from your Home Screen (Share, then Add to Home Screen).",
+  "pushDenied": "Notifications are blocked for this app. Turn them on in the phone's settings.",
+  "pushFailed": "Notifications could not be turned on. Try again.",
+  "pushOn": "Notifications are on for this phone."
 }

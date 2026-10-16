@@ -49,3 +49,12 @@ Future<Uint8List> encodeJpegForUpload(
 void installQrReader() {}
 
 String? qrReaderStatus() => null;
+
+/// Native builds have no web push (NOTIFICATIONS_PLAN.md, layer 3 later).
+String webPushPermission() => 'unsupported';
+
+Future<String?> webPushSubscribe(String publicKey) async => null;
+
+Future<String?> webPushCurrentSubscription() async => null;
+
+void setAppBadge(int count) {}

@@ -243,3 +243,42 @@ String? qrReaderStatus() {
   final reader = MobileScannerWebPlugin.barCodeReader;
   return reader is SturdyQrReader ? reader.status() : null;
 }
+
+Object? get _push => js_util.getProperty<Object?>(html.window, 'awfPush');
+
+/// The browser's notification permission: 'default', 'granted', 'denied',
+/// or 'unsupported' (web/push_client.js).
+String webPushPermission() {
+  final push = _push;
+  if (push == null) return 'unsupported';
+  return js_util.callMethod<Object?>(push, 'permission', <Object?>[])
+          as String? ??
+      'unsupported';
+}
+
+/// Asks for permission and subscribes this device; call it straight from a
+/// tap (iPhone only asks inside a user gesture). Returns the JSON
+/// `{"permission": ..., "subscription": {...}}`, or null when unavailable.
+Future<String?> webPushSubscribe(String publicKey) async {
+  final push = _push;
+  if (push == null) return null;
+  return js_util.promiseToFuture<String?>(
+    js_util.callMethod<Object>(push, 'subscribe', <Object?>[publicKey]),
+  );
+}
+
+/// This device's current push subscription as JSON, or null.
+Future<String?> webPushCurrentSubscription() async {
+  final push = _push;
+  if (push == null) return null;
+  return js_util.promiseToFuture<String?>(
+    js_util.callMethod<Object>(push, 'current', <Object?>[]),
+  );
+}
+
+/// The number on the installed app's icon; 0 clears it.
+void setAppBadge(int count) {
+  final push = _push;
+  if (push == null) return;
+  js_util.callMethod<Object?>(push, 'setBadge', <Object?>[count]);
+}
