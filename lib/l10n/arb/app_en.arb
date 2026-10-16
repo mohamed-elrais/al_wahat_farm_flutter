@@ -1285,5 +1285,11 @@
   "scheduleRestore": "Restore",
   "scheduleSkippedWarning": "Runs skipped: not enough stock. Add stock to continue.",
   "scheduleZonesAll": "All zones",
-  "scheduleZonesClear": "Clear"
+  "scheduleZonesClear": "Clear",
+  "inventoryPhotoTitle": "Photo",
+  "inventoryPhotoHint": "A photo of the bag or bottle helps everyone recognise it.",
+  "inventoryPhotoRemove": "Remove photo",
+  "inventoryPhotoWillRemove": "The photo will be removed when you save.",
+  "inventoryPhotoPrepareFailed": "That photo could not be prepared. Try another one.",
+  "inventoryPhotoUploadFailed": "The photo could not be uploaded. Check your connection and try again."
 }

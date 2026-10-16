@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:al_wahat_farm_flutter/core/errors/operation_failure.dart';
 import 'package:al_wahat_farm_flutter/core/l10n/l10n.dart';
+import 'package:al_wahat_farm_flutter/features/inventory/data/inventory_photo_service.dart';
 import 'package:al_wahat_farm_flutter/features/inventory/data/inventory_repository.dart';
 import 'package:al_wahat_farm_flutter/features/inventory/domain/inventory_models.dart';
 import 'package:flutter/foundation.dart';
@@ -12,10 +15,16 @@ class InventoryController extends ChangeNotifier {
   InventoryController({
     required InventoryRepository repository,
     required this.farmId,
-  }) : _repository = repository;
+    InventoryPhotoStorage? photos,
+    String? userId,
+  })  : _repository = repository,
+        _photos = photos,
+        _userId = userId;
 
   final InventoryRepository _repository;
   final String farmId;
+  final InventoryPhotoStorage? _photos;
+  final String? _userId;
 
   InventoryStatus _status = InventoryStatus.idle;
   List<InventoryItem> _items = const <InventoryItem>[];
@@ -98,12 +107,35 @@ class InventoryController extends ChangeNotifier {
   Future<List<InventoryTransaction>> loadTransactions(String itemId) =>
       _repository.listTransactions(itemId);
 
-  Future<String?> createItem(InventoryItemDraft draft) => _mutate(() async {
-        final id = await _repository.createItem(draft);
-        _message = (l10n) => l10n.inventoryMsgItemCreated;
-        return id;
+  /// Creates an item; [photo] is uploaded first and saved as its picture.
+  Future<String?> createItem(
+    InventoryItemDraft draft, {
+    PreparedInventoryPhoto? photo,
+  }) =>
+      _mutate(() async {
+        final imagePath = photo == null ? null : await _uploadPhoto(photo);
+        try {
+          final id = await _repository.createItem(InventoryItemDraft(
+            farmId: draft.farmId,
+            categoryId: draft.categoryId,
+            name: draft.name,
+            unit: draft.unit,
+            description: draft.description,
+            minimumStock: draft.minimumStock,
+            attributes: draft.attributes,
+            initialQuantity: draft.initialQuantity,
+            imagePath: imagePath ?? draft.imagePath,
+          ));
+          _message = (l10n) => l10n.inventoryMsgItemCreated;
+          return id;
+        } catch (_) {
+          if (imagePath != null) _deletePhotoQuietly(imagePath);
+          rethrow;
+        }
       });
 
+  /// Updates an item. [photo] replaces its picture; [removePhoto] clears it.
+  /// The old picture file is then deleted when this user uploaded it.
   Future<String?> updateItem(
     String itemId, {
     String? name,
@@ -114,22 +146,55 @@ class InventoryController extends ChangeNotifier {
     bool clearMinimumStock = false,
     Map<String, Object?>? attributes,
     bool? isActive,
+    PreparedInventoryPhoto? photo,
+    bool removePhoto = false,
   }) =>
       _mutate(() async {
-        await _repository.updateItem(
-          itemId,
-          name: name,
-          categoryId: categoryId,
-          description: description,
-          clearDescription: clearDescription,
-          minimumStock: minimumStock,
-          clearMinimumStock: clearMinimumStock,
-          attributes: attributes,
-          isActive: isActive,
-        );
+        final oldPath = itemById(itemId)?.imagePath;
+        final imagePath = photo == null ? null : await _uploadPhoto(photo);
+        try {
+          await _repository.updateItem(
+            itemId,
+            name: name,
+            categoryId: categoryId,
+            description: description,
+            clearDescription: clearDescription,
+            minimumStock: minimumStock,
+            clearMinimumStock: clearMinimumStock,
+            attributes: attributes,
+            imagePath: imagePath,
+            clearImage: imagePath == null && removePhoto,
+            isActive: isActive,
+          );
+        } catch (_) {
+          if (imagePath != null) _deletePhotoQuietly(imagePath);
+          rethrow;
+        }
+        if (oldPath != null && (imagePath != null || removePhoto)) {
+          _deletePhotoQuietly(oldPath);
+        }
         _message = (l10n) => l10n.inventoryMsgItemUpdated;
         return itemId;
       });
+
+  Future<String> _uploadPhoto(PreparedInventoryPhoto photo) async {
+    final photos = _photos;
+    final userId = _userId;
+    if (photos == null || userId == null) throw const _PhotoUploadFailed();
+    try {
+      return await photos.upload(userId: userId, farmId: farmId, photo: photo);
+    } catch (error) {
+      throw _PhotoUploadFailed(error);
+    }
+  }
+
+  /// Best effort: a leftover file only costs space. Someone else's upload
+  /// is refused by the photo service and left in place.
+  void _deletePhotoQuietly(String path) {
+    final photos = _photos;
+    if (photos == null) return;
+    unawaited(photos.delete(path).catchError((Object _) {}));
+  }
 
   Future<String?> recordTransaction(
     String itemId, {
@@ -158,13 +223,21 @@ class InventoryController extends ChangeNotifier {
       await load();
       return result;
     } catch (error) {
-      _message = error is OperationFailure
-          ? ((_) => error.message)
-          : ((l10n) => l10n.inventoryErrGeneric);
+      _message = switch (error) {
+        _PhotoUploadFailed() => (l10n) => l10n.inventoryPhotoUploadFailed,
+        OperationFailure(:final message) => (_) => message,
+        _ => (l10n) => l10n.inventoryErrGeneric,
+      };
       return null;
     } finally {
       _busy = false;
       notifyListeners();
     }
   }
+}
+
+class _PhotoUploadFailed implements Exception {
+  const _PhotoUploadFailed([this.cause]);
+
+  final Object? cause;
 }

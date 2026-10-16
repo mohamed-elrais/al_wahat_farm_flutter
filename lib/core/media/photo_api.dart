@@ -21,7 +21,8 @@ class PhotoApi {
         _client = client ?? http.Client();
 
   /// Uses the signed-in Supabase session, refreshed first when it expired.
-  factory PhotoApi.forSupabase(SupabaseClient supabase, {http.Client? client}) =>
+  factory PhotoApi.forSupabase(SupabaseClient supabase,
+          {http.Client? client}) =>
       PhotoApi(
         base: defaultBase(),
         client: client,

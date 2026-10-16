@@ -1,4 +1,8 @@
+import 'dart:typed_data';
+
 import 'package:al_wahat_farm_flutter/core/errors/operation_failure.dart';
+import 'package:al_wahat_farm_flutter/core/media/photo_links.dart';
+import 'package:al_wahat_farm_flutter/features/inventory/data/inventory_photo_service.dart';
 import 'package:al_wahat_farm_flutter/features/inventory/data/inventory_repository.dart';
 import 'package:al_wahat_farm_flutter/features/inventory/domain/inventory_models.dart';
 
@@ -33,6 +37,7 @@ class FakeInventoryRepository implements InventoryRepository {
     double quantity = 0,
     double? minimumStock,
     InventoryUnit unit = InventoryUnit.gram,
+    String? imagePath,
   }) {
     final id = 'item-${++_sequence}';
     items.add(InventoryItem(
@@ -44,6 +49,8 @@ class FakeInventoryRepository implements InventoryRepository {
       quantity: quantity,
       minimumStock: minimumStock,
       attributes: const <String, Object?>{},
+      imageBucketId: imagePath == null ? null : 'farm-evidence',
+      imagePath: imagePath,
       isActive: true,
       createdAt: DateTime.utc(2026, 7, 20),
       updatedAt: DateTime.utc(2026, 7, 20),
@@ -91,6 +98,7 @@ class FakeInventoryRepository implements InventoryRepository {
       quantity: draft.initialQuantity,
       minimumStock: draft.minimumStock,
       unit: draft.unit,
+      imagePath: draft.imagePath,
     );
   }
 
@@ -128,6 +136,10 @@ class FakeInventoryRepository implements InventoryRepository {
           clearMinimumStock ? null : (minimumStock ?? old.minimumStock),
       description: clearDescription ? null : (description ?? old.description),
       attributes: attributes ?? old.attributes,
+      imageBucketId: clearImage
+          ? null
+          : (imagePath != null ? 'farm-evidence' : old.imageBucketId),
+      imagePath: clearImage ? null : (imagePath ?? old.imagePath),
       isActive: isActive ?? old.isActive,
       createdAt: old.createdAt,
       updatedAt: DateTime.utc(2026, 7, 20, 1),
@@ -201,3 +213,81 @@ class FakeInventoryRepository implements InventoryRepository {
     return seedCategory(code, appliesTo: appliesToOperation);
   }
 }
+
+/// Records uploads and deletes; [failUpload] simulates a failed upload.
+class FakeInventoryPhotoStorage implements InventoryPhotoStorage {
+  final List<String> uploaded = <String>[];
+  final List<String> deleted = <String>[];
+  bool failUpload = false;
+  int _sequence = 0;
+
+  @override
+  Future<String> upload({
+    required String userId,
+    required String farmId,
+    required PreparedInventoryPhoto photo,
+  }) async {
+    if (failUpload) {
+      throw const OperationFailure(
+        OperationFailureKind.offline,
+        'The photo service could not be reached.',
+      );
+    }
+    final path = InventoryPhotoPath.build(
+      userId: userId,
+      farmId: farmId,
+      filename: photo.filename,
+      timestamp: ++_sequence,
+    );
+    uploaded.add(path);
+    return path;
+  }
+
+  @override
+  Future<void> delete(String path) async => deleted.add(path);
+}
+
+/// Returns a fixed photo without a camera.
+class FakeInventoryPhotoPicker implements InventoryPhotoPicker {
+  FakeInventoryPhotoPicker({this.fail = false});
+
+  final bool fail;
+  final List<InventoryPhotoSource> sources = <InventoryPhotoSource>[];
+
+  @override
+  Future<PreparedInventoryPhoto?> pick(InventoryPhotoSource source) async {
+    sources.add(source);
+    if (fail) {
+      throw const OperationFailure(
+        OperationFailureKind.invalidInput,
+        'The selected image could not be prepared.',
+      );
+    }
+    return PreparedInventoryPhoto(
+      // A 1x1 PNG, so Image.memory can show it in widget tests.
+      bytes: Uint8List.fromList(_onePixelPng),
+      filename: 'item.jpg',
+      contentType: 'image/jpeg',
+    );
+  }
+}
+
+/// Fixed links for item photos.
+class FakePhotoLinks implements PhotoLinkProvider {
+  final List<String> asked = <String>[];
+
+  @override
+  Future<String> urlForPath(String path, {bool refresh = false}) async {
+    asked.add(path);
+    return 'https://photos.test/$path';
+  }
+}
+
+const List<int> _onePixelPng = <int>[
+  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, //
+  0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
+  0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0xF8, 0xCF, 0xC0, 0xF0,
+  0x1F, 0x00, 0x05, 0x00, 0x01, 0xFF, 0x89, 0x99, 0x3D, 0x1D, 0x00, 0x00,
+  0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+];

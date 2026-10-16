@@ -8,6 +8,7 @@ import 'package:al_wahat_farm_flutter/core/widgets/wahat_card.dart';
 import 'package:al_wahat_farm_flutter/features/farm/domain/farm_hierarchy.dart';
 import 'package:al_wahat_farm_flutter/features/farm/presentation/farm_hierarchy_gate.dart';
 import 'package:al_wahat_farm_flutter/features/inventory/presentation/inventory_controller.dart';
+import 'package:al_wahat_farm_flutter/features/inventory/presentation/inventory_item_image.dart';
 import 'package:al_wahat_farm_flutter/features/inventory/presentation/inventory_screen.dart';
 import 'package:al_wahat_farm_flutter/features/schedules/domain/plan_run.dart';
 import 'package:al_wahat_farm_flutter/features/schedules/domain/schedule_models.dart';
@@ -274,10 +275,27 @@ class _ScheduleDetailScreenState extends State<ScheduleDetailScreen> {
                     style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 6),
                 if (product != null)
-                  Text(
-                    product.name,
-                    key: const Key('schedule-detail-product'),
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Row(
+                      children: <Widget>[
+                        InventoryItemImage(
+                          item: product,
+                          categoryCode: _inventory
+                              ?.categoryById(product.categoryId)
+                              ?.code,
+                          size: 44,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            product.name,
+                            key: const Key('schedule-detail-product'),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 Text(
                   formatDose(l10n, plan),

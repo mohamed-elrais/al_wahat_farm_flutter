@@ -1236,5 +1236,11 @@
   "scheduleRestore": "استعادة",
   "scheduleSkippedWarning": "تم تخطي تنفيذات: المخزون غير كافٍ. أضف مخزوناً للمتابعة.",
   "scheduleZonesAll": "كل المناطق",
-  "scheduleZonesClear": "إلغاء الاختيار"
+  "scheduleZonesClear": "إلغاء الاختيار",
+  "inventoryPhotoTitle": "الصورة",
+  "inventoryPhotoHint": "صورة الكيس أو العبوة تساعد الجميع على التعرّف عليه.",
+  "inventoryPhotoRemove": "إزالة الصورة",
+  "inventoryPhotoWillRemove": "ستُزال الصورة عند الحفظ.",
+  "inventoryPhotoPrepareFailed": "تعذّر تجهيز هذه الصورة. جرّب صورة أخرى.",
+  "inventoryPhotoUploadFailed": "تعذّر رفع الصورة. تحقّق من الاتصال وحاول مرة أخرى."
 }

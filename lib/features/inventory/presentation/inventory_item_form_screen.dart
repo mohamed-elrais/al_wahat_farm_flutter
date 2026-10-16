@@ -3,12 +3,15 @@ import 'package:al_wahat_farm_flutter/app/theme/app_visuals.dart';
 import 'package:al_wahat_farm_flutter/core/app_services.dart';
 import 'package:al_wahat_farm_flutter/core/l10n/domain_labels.dart';
 import 'package:al_wahat_farm_flutter/core/l10n/l10n.dart';
+import 'package:al_wahat_farm_flutter/core/media/photo_links.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/option_visuals.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/paper_background.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/wahat_card.dart';
 import 'package:al_wahat_farm_flutter/features/auth/presentation/authenticated_gate.dart';
+import 'package:al_wahat_farm_flutter/features/inventory/data/inventory_photo_service.dart';
 import 'package:al_wahat_farm_flutter/features/inventory/domain/inventory_models.dart';
 import 'package:al_wahat_farm_flutter/features/inventory/presentation/inventory_controller.dart';
+import 'package:al_wahat_farm_flutter/features/inventory/presentation/inventory_item_image.dart';
 import 'package:al_wahat_farm_flutter/features/inventory/presentation/inventory_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -17,10 +20,18 @@ import 'package:go_router/go_router.dart';
 /// otherwise it edits the existing item (quantity is never edited here — the
 /// ledger owns quantity changes).
 class InventoryItemFormScreen extends StatefulWidget {
-  const InventoryItemFormScreen({this.itemId, this.controller, super.key});
+  const InventoryItemFormScreen({
+    this.itemId,
+    this.controller,
+    this.photoPicker,
+    this.photoLinks,
+    super.key,
+  });
 
   final String? itemId;
   final InventoryController? controller;
+  final InventoryPhotoPicker? photoPicker;
+  final PhotoLinkProvider? photoLinks;
 
   @override
   State<InventoryItemFormScreen> createState() =>
@@ -40,6 +51,11 @@ class _InventoryItemFormScreenState extends State<InventoryItemFormScreen> {
   bool _prefilled = false;
   String? _categoryId;
   InventoryUnit _unit = InventoryUnit.piece;
+  late final InventoryPhotoPicker _picker =
+      widget.photoPicker ?? DeviceInventoryPhotoPicker();
+  PreparedInventoryPhoto? _newPhoto;
+  bool _removePhoto = false;
+  bool _picking = false;
 
   bool get _isEdit => widget.itemId != null;
 
@@ -241,6 +257,8 @@ class _InventoryItemFormScreenState extends State<InventoryItemFormScreen> {
             ),
           ),
           const SizedBox(height: 10),
+          _photoCard(context, controller),
+          const SizedBox(height: 10),
           WahatCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -325,6 +343,121 @@ class _InventoryItemFormScreenState extends State<InventoryItemFormScreen> {
     );
   }
 
+  Widget _photoCard(BuildContext context, InventoryController controller) {
+    final l10n = context.l10n;
+    final existing =
+        _isEdit && !_removePhoto ? controller.itemById(widget.itemId!) : null;
+    final hasExisting = existing?.imagePath != null;
+    final category =
+        _categoryId == null ? null : controller.categoryById(_categoryId!);
+    final busy = controller.isBusy || _picking;
+    const previewSize = 112.0;
+    final Widget preview;
+    if (_newPhoto != null) {
+      preview = ClipRRect(
+        borderRadius: BorderRadius.circular(previewSize * 0.22),
+        child: Image.memory(
+          _newPhoto!.bytes,
+          key: const Key('inventory-photo-new'),
+          width: previewSize,
+          height: previewSize,
+          fit: BoxFit.cover,
+        ),
+      );
+    } else if (hasExisting) {
+      preview = InventoryItemImage(
+        item: existing!,
+        categoryCode: category?.code,
+        size: previewSize,
+        links: widget.photoLinks,
+      );
+    } else {
+      preview = OptionBadge(
+        inventoryCategoryVisual(category?.code),
+        size: previewSize,
+      );
+    }
+    return WahatCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(l10n.inventoryPhotoTitle,
+              style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 4),
+          Text(
+            _removePhoto && _newPhoto == null
+                ? l10n.inventoryPhotoWillRemove
+                : l10n.inventoryPhotoHint,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              preview,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: <Widget>[
+                    OutlinedButton.icon(
+                      key: const Key('inventory-photo-camera'),
+                      onPressed: busy
+                          ? null
+                          : () => _pickPhoto(InventoryPhotoSource.camera),
+                      icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                      label: Text(l10n.commonCamera),
+                    ),
+                    OutlinedButton.icon(
+                      key: const Key('inventory-photo-gallery'),
+                      onPressed: busy
+                          ? null
+                          : () => _pickPhoto(InventoryPhotoSource.gallery),
+                      icon: const Icon(Icons.photo_library_outlined, size: 18),
+                      label: Text(l10n.commonGallery),
+                    ),
+                    if (_newPhoto != null || hasExisting)
+                      TextButton.icon(
+                        key: const Key('inventory-photo-remove'),
+                        onPressed: busy
+                            ? null
+                            : () => setState(() {
+                                  _newPhoto = null;
+                                  _removePhoto = _isEdit;
+                                }),
+                        icon: const Icon(Icons.delete_outline, size: 18),
+                        label: Text(l10n.inventoryPhotoRemove),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickPhoto(InventoryPhotoSource source) async {
+    setState(() => _picking = true);
+    try {
+      final photo = await _picker.pick(source);
+      if (!mounted || photo == null) return;
+      setState(() {
+        _newPhoto = photo;
+        _removePhoto = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.inventoryPhotoPrepareFailed)),
+      );
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
+  }
+
   String? Function(String?) _optionalNonNegative(AppLocalizations l10n) =>
       (value) {
         if (value == null || value.trim().isEmpty) return null;
@@ -369,6 +502,8 @@ class _InventoryItemFormScreenState extends State<InventoryItemFormScreen> {
         minimumStock: minimum,
         clearMinimumStock: minimum == null,
         attributes: _collectAttributes(),
+        photo: _newPhoto,
+        removePhoto: _removePhoto,
       );
     } else {
       resultId = await controller.createItem(
@@ -386,6 +521,7 @@ class _InventoryItemFormScreenState extends State<InventoryItemFormScreen> {
               ? 0
               : double.parse(_initialQuantity.text.trim()),
         ),
+        photo: _newPhoto,
       );
     }
     if (!mounted) return;

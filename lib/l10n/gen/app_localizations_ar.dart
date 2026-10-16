@@ -2966,4 +2966,22 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get scheduleZonesClear => 'إلغاء الاختيار';
+
+  @override
+  String get inventoryPhotoTitle => 'الصورة';
+
+  @override
+  String get inventoryPhotoHint => 'صورة الكيس أو العبوة تساعد الجميع على التعرّف عليه.';
+
+  @override
+  String get inventoryPhotoRemove => 'إزالة الصورة';
+
+  @override
+  String get inventoryPhotoWillRemove => 'ستُزال الصورة عند الحفظ.';
+
+  @override
+  String get inventoryPhotoPrepareFailed => 'تعذّر تجهيز هذه الصورة. جرّب صورة أخرى.';
+
+  @override
+  String get inventoryPhotoUploadFailed => 'تعذّر رفع الصورة. تحقّق من الاتصال وحاول مرة أخرى.';
 }

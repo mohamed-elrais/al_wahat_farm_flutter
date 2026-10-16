@@ -57,3 +57,26 @@ downloads, and the owner has turned R2 on in the farm's Cloudflare account.
 - To see R2 usage: Cloudflare dashboard, R2, `al-wahat-farm-photos`.
 - Old photos stay in Supabase. To free that space later, copy them to R2 under
   the same paths; the function then serves them from R2.
+
+## Inventory item photos (2026-10-16)
+
+The owner asked to save these in Supabase's unused 1 GB. We chose R2 instead,
+so all photos use one system and viewing is free.
+
+- Path: `{user}/{farm}/inventory/{timestamp}_item.jpg`. Farm members can
+  view it; only the uploader can replace or delete the file.
+  `create_inventory_item` and `update_inventory_item` refuse any other path
+  (`private.is_valid_inventory_image_path`; Supabase repo 845ec27, applied
+  live after a rolled-back dry run).
+- Photos are about 1024 pixels on the long side (`compressPhotoToSize`).
+- Item form: camera, gallery or remove. The controller uploads first and then
+  saves. If the save fails, the new file is deleted; when a photo is replaced
+  or removed, the old file is deleted (best effort).
+- Shown in the inventory list, large on the item page (tap to zoom), in the
+  schedule product picker and on the schedule page. Items without a photo
+  keep their category icon.
+- `R2PhotoLinks` (`lib/core/media/photo_links.dart`) is one shared link cache
+  for the whole app. Links are reused for 50 minutes; they work for at least
+  an hour.
+- Tests: `test/unit/inventory/inventory_photo_test.dart`,
+  `test/widget/inventory_photo_test.dart`.

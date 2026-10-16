@@ -3,13 +3,17 @@ import 'package:al_wahat_farm_flutter/app/theme/app_visuals.dart';
 import 'package:al_wahat_farm_flutter/core/app_services.dart';
 import 'package:al_wahat_farm_flutter/core/l10n/domain_labels.dart';
 import 'package:al_wahat_farm_flutter/core/l10n/l10n.dart';
+import 'package:al_wahat_farm_flutter/core/media/photo_api.dart';
+import 'package:al_wahat_farm_flutter/core/media/photo_links.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/option_visuals.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/paper_background.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/wahat_card.dart';
 import 'package:al_wahat_farm_flutter/features/auth/presentation/authenticated_gate.dart';
+import 'package:al_wahat_farm_flutter/features/inventory/data/inventory_photo_service.dart';
 import 'package:al_wahat_farm_flutter/features/inventory/data/inventory_repository.dart';
 import 'package:al_wahat_farm_flutter/features/inventory/domain/inventory_models.dart';
 import 'package:al_wahat_farm_flutter/features/inventory/presentation/inventory_controller.dart';
+import 'package:al_wahat_farm_flutter/features/inventory/presentation/inventory_item_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -20,12 +24,15 @@ InventoryController? buildInventoryController(BuildContext context) {
   final operational = OperationalContextScope.maybeOf(context);
   if (operational == null) return null;
   final services = AppServicesScope.maybeOf(context);
-  final base = SupabaseInventoryRepository(Supabase.instance.client);
+  final client = Supabase.instance.client;
+  final base = SupabaseInventoryRepository(client);
   return InventoryController(
     repository: services == null
         ? base
         : CachingInventoryRepository(inner: base, store: services.cacheStore),
     farmId: operational.selectedMembership.farm.id,
+    photos: R2InventoryPhotoStorage(PhotoApi.forSupabase(client)),
+    userId: client.auth.currentUser?.id,
   );
 }
 
@@ -35,9 +42,10 @@ String formatQuantity(double value) {
 }
 
 class InventoryScreen extends StatefulWidget {
-  const InventoryScreen({this.controller, super.key});
+  const InventoryScreen({this.controller, this.photoLinks, super.key});
 
   final InventoryController? controller;
+  final PhotoLinkProvider? photoLinks;
 
   @override
   State<InventoryScreen> createState() => _InventoryScreenState();
@@ -245,6 +253,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
               _ItemTile(
                 item: item,
                 category: controller.categoryById(item.categoryId),
+                links: widget.photoLinks,
                 onTap: () => context.go('/more/inventory/item/${item.id}'),
               ),
               const SizedBox(height: 10),
@@ -260,10 +269,12 @@ class _ItemTile extends StatelessWidget {
     required this.item,
     required this.category,
     required this.onTap,
+    this.links,
   });
 
   final InventoryItem item;
   final InventoryCategory? category;
+  final PhotoLinkProvider? links;
   final VoidCallback onTap;
 
   @override
@@ -279,7 +290,11 @@ class _ItemTile extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           child: Row(
             children: <Widget>[
-              OptionBadge(inventoryCategoryVisual(category?.code)),
+              InventoryItemImage(
+                item: item,
+                categoryCode: category?.code,
+                links: links,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

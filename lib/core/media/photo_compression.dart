@@ -10,13 +10,27 @@ typedef PhotoCompressor = Future<Uint8List> Function(Uint8List bytes);
 /// 1920x1080. On the web the browser decodes it (applying EXIF orientation) and
 /// the longest side is capped at 1920; flutter_image_compress_web 0.1.4+1 is
 /// not used because its pica resize fails on iPhone Safari.
-Future<Uint8List> compressPhotoForUpload(Uint8List bytes) => kIsWeb
-    ? web.encodeJpegForUpload(bytes, maxDimension: 1920, quality: 0.84)
-    : FlutterImageCompress.compressWithList(
-        bytes,
-        minWidth: 1920,
-        minHeight: 1080,
-        quality: 84,
-        format: CompressFormat.jpeg,
-        keepExif: false,
-      );
+Future<Uint8List> compressPhotoForUpload(Uint8List bytes) =>
+    compressPhotoToSize(bytes, width: 1920, height: 1080);
+
+/// [compressPhotoForUpload] with a smaller size, for pictures that only need
+/// to be recognised (an inventory bag or bottle).
+Future<Uint8List> compressPhotoToSize(
+  Uint8List bytes, {
+  required int width,
+  required int height,
+}) =>
+    kIsWeb
+        ? web.encodeJpegForUpload(
+            bytes,
+            maxDimension: width > height ? width : height,
+            quality: 0.84,
+          )
+        : FlutterImageCompress.compressWithList(
+            bytes,
+            minWidth: width,
+            minHeight: height,
+            quality: 84,
+            format: CompressFormat.jpeg,
+            keepExif: false,
+          );

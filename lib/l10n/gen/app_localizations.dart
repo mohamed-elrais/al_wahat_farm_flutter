@@ -5216,6 +5216,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Clear'**
   String get scheduleZonesClear;
+
+  /// No description provided for @inventoryPhotoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo'**
+  String get inventoryPhotoTitle;
+
+  /// No description provided for @inventoryPhotoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A photo of the bag or bottle helps everyone recognise it.'**
+  String get inventoryPhotoHint;
+
+  /// No description provided for @inventoryPhotoRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove photo'**
+  String get inventoryPhotoRemove;
+
+  /// No description provided for @inventoryPhotoWillRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo will be removed when you save.'**
+  String get inventoryPhotoWillRemove;
+
+  /// No description provided for @inventoryPhotoPrepareFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'That photo could not be prepared. Try another one.'**
+  String get inventoryPhotoPrepareFailed;
+
+  /// No description provided for @inventoryPhotoUploadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo could not be uploaded. Check your connection and try again.'**
+  String get inventoryPhotoUploadFailed;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

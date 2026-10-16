@@ -10,6 +10,7 @@ import 'package:al_wahat_farm_flutter/features/farm/domain/farm_hierarchy.dart';
 import 'package:al_wahat_farm_flutter/features/farm/presentation/farm_hierarchy_gate.dart';
 import 'package:al_wahat_farm_flutter/features/inventory/domain/inventory_models.dart';
 import 'package:al_wahat_farm_flutter/features/inventory/presentation/inventory_controller.dart';
+import 'package:al_wahat_farm_flutter/features/inventory/presentation/inventory_item_image.dart';
 import 'package:al_wahat_farm_flutter/features/inventory/presentation/inventory_screen.dart';
 import 'package:al_wahat_farm_flutter/features/schedules/domain/schedule_models.dart';
 import 'package:al_wahat_farm_flutter/features/schedules/presentation/schedules_controller.dart';
@@ -655,10 +656,25 @@ class _ScheduleFormScreenState extends State<ScheduleFormScreen> {
                         .map(
                           (item) => DropdownMenuItem<String>(
                             value: item.id,
-                            child: Text(
-                              '${item.name} · ${formatQuantity(item.quantity)} '
-                              '${item.unit.localizedLabel(l10n)}',
-                              overflow: TextOverflow.ellipsis,
+                            child: Row(
+                              children: <Widget>[
+                                InventoryItemImage(
+                                  item: item,
+                                  categoryCode: _inventory
+                                      ?.categoryById(item.categoryId)
+                                      ?.code,
+                                  size: 32,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    '${item.name} · '
+                                    '${formatQuantity(item.quantity)} '
+                                    '${item.unit.localizedLabel(l10n)}',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         )

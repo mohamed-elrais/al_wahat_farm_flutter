@@ -2937,4 +2937,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scheduleZonesClear => 'Clear';
+
+  @override
+  String get inventoryPhotoTitle => 'Photo';
+
+  @override
+  String get inventoryPhotoHint => 'A photo of the bag or bottle helps everyone recognise it.';
+
+  @override
+  String get inventoryPhotoRemove => 'Remove photo';
+
+  @override
+  String get inventoryPhotoWillRemove => 'The photo will be removed when you save.';
+
+  @override
+  String get inventoryPhotoPrepareFailed => 'That photo could not be prepared. Try another one.';
+
+  @override
+  String get inventoryPhotoUploadFailed => 'The photo could not be uploaded. Check your connection and try again.';
 }

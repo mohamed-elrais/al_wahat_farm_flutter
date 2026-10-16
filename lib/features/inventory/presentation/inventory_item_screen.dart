@@ -3,12 +3,14 @@ import 'package:al_wahat_farm_flutter/app/theme/app_visuals.dart';
 import 'package:al_wahat_farm_flutter/core/app_services.dart';
 import 'package:al_wahat_farm_flutter/core/l10n/domain_labels.dart';
 import 'package:al_wahat_farm_flutter/core/l10n/l10n.dart';
+import 'package:al_wahat_farm_flutter/core/media/photo_links.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/option_visuals.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/paper_background.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/wahat_card.dart';
 import 'package:al_wahat_farm_flutter/features/auth/presentation/authenticated_gate.dart';
 import 'package:al_wahat_farm_flutter/features/inventory/domain/inventory_models.dart';
 import 'package:al_wahat_farm_flutter/features/inventory/presentation/inventory_controller.dart';
+import 'package:al_wahat_farm_flutter/features/inventory/presentation/inventory_item_image.dart';
 import 'package:al_wahat_farm_flutter/features/inventory/presentation/inventory_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -17,11 +19,13 @@ class InventoryItemScreen extends StatefulWidget {
   const InventoryItemScreen({
     required this.itemId,
     this.controller,
+    this.photoLinks,
     super.key,
   });
 
   final String itemId;
   final InventoryController? controller;
+  final PhotoLinkProvider? photoLinks;
 
   @override
   State<InventoryItemScreen> createState() => _InventoryItemScreenState();
@@ -148,6 +152,23 @@ class _InventoryItemScreenState extends State<InventoryItemScreen> {
               ),
           ],
         ),
+        if (item.imagePath != null) ...<Widget>[
+          const SizedBox(height: 8),
+          Center(
+            child: InventoryItemImage(
+              key: const Key('inventory-item-photo'),
+              item: item,
+              categoryCode: category?.code,
+              size: 180,
+              links: widget.photoLinks,
+              onTap: () => showInventoryPhoto(
+                context,
+                item: item,
+                links: widget.photoLinks,
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 8),
         WahatCard(
           child: Column(
