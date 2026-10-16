@@ -36,10 +36,17 @@ InventoryController? buildInventoryController(BuildContext context) {
   );
 }
 
-/// A quantity for the screen: at most 2 decimal places, trailing zeros
-/// dropped (26.435 -> "26.44", 3.0 -> "3"). Stored values keep 3.
+/// A quantity for the screen: at most 2 decimal places, halves rounded up,
+/// trailing zeros dropped (2.565 -> "2.57", 26.435 -> "26.44", 3.0 -> "3").
+/// Stored values keep 3 decimals. Rounding goes through whole thousandths,
+/// because 2.565 is stored in binary as 2.56499... and would round down.
 String formatQuantity(double value) {
-  final text = value.toStringAsFixed(2);
+  final thousandths = (value.abs() * 1000).round();
+  final hundredths = (thousandths + 5) ~/ 10;
+  final sign = value < 0 && hundredths > 0 ? '-' : '';
+  final whole = hundredths ~/ 100;
+  final cents = (hundredths % 100).toString().padLeft(2, '0');
+  final text = '$sign$whole.$cents';
   return text.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
 }
 
