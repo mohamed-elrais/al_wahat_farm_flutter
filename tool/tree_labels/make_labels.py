@@ -21,7 +21,9 @@ Steps:
        tree_labels.csv     the list in printing order, to check off while
                            putting labels up
 
---section and --code pick a part (one section, or one replaced label).
+--by-section puts each section's three files in its own folder
+(section_A/tree_labels_A.pdf, ...). --section and --code pick a part (one
+section, or one replaced label).
 The files hold the label tokens: keep them out of git.
 """
 
@@ -177,6 +179,22 @@ def cut_marks(pdf, x, y, w, h):
             pdf.line(cx, cy + dy * out, cx, cy + dy * (out + length))
 
 
+def write_files(trees, links, folder, suffix):
+    """The three print files for these trees; returns the QR versions used."""
+    os.makedirs(folder, exist_ok=True)
+    versions = single_labels(
+        trees, links, os.path.join(folder, f'tree_labels{suffix}.pdf'))
+    a4_sheets(trees, links, os.path.join(folder, f'tree_labels{suffix}_a4.pdf'))
+    with open(os.path.join(folder, f'tree_labels{suffix}.csv'), 'w',
+              newline='', encoding='utf-8') as out:
+        writer = csv.writer(out)
+        writer.writerow(['order', 'tree', 'section', 'row', 'number', 'link'])
+        for i, t in enumerate(trees, 1):
+            writer.writerow([i, t['code'], t['section'], t['row'], t['number'],
+                             links[t['code']]])
+    return versions
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('rows', help='JSON exported with labels.sql')
@@ -186,6 +204,8 @@ def main():
                         help='only this section (repeatable), e.g. A')
     parser.add_argument('--code', action='append', default=[],
                         help='only this tree (repeatable), e.g. TREE-A-284')
+    parser.add_argument('--by-section', action='store_true',
+                        help='one folder per section (section_A/...)')
     args = parser.parse_args()
 
     trees = load_rows(args.rows)
@@ -203,20 +223,19 @@ def main():
 
     base = args.base_url.rstrip('/')
     links = {t['code']: f'{base}/t/{t["token"]}' for t in trees}
-    os.makedirs(args.out, exist_ok=True)
-    versions = single_labels(trees, links, os.path.join(args.out, 'tree_labels.pdf'))
-    a4_sheets(trees, links, os.path.join(args.out, 'tree_labels_a4.pdf'))
-    with open(os.path.join(args.out, 'tree_labels.csv'), 'w', newline='',
-              encoding='utf-8') as out:
-        writer = csv.writer(out)
-        writer.writerow(['order', 'tree', 'section', 'row', 'number', 'link'])
-        for i, t in enumerate(trees, 1):
-            writer.writerow([i, t['code'], t['section'], t['row'], t['number'],
-                             links[t['code']]])
-
     sections = {}
     for t in trees:
-        sections[t['section']] = sections.get(t['section'], 0) + 1
+        sections.setdefault(t['section'], []).append(t)
+    versions = set()
+    if args.by_section:
+        for section, part in sections.items():
+            versions |= write_files(part, links,
+                                    os.path.join(args.out, f'section_{section}'),
+                                    f'_{section}')
+    else:
+        versions = write_files(trees, links, args.out, '')
+
+    sections = {s: len(part) for s, part in sections.items()}
     print(f'{len(trees)} labels '
           f'({", ".join(f"{s}: {n}" for s, n in sections.items())}), '
           f'QR version {"/".join(map(str, sorted(versions)))}, '
