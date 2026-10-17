@@ -1,5 +1,8 @@
 import 'package:al_wahat_farm_flutter/features/notifications/domain/app_notification.dart';
 import 'package:al_wahat_farm_flutter/features/notifications/presentation/notifications_controller.dart';
+import 'package:al_wahat_farm_flutter/features/notifications/presentation/notifications_screen.dart';
+import 'package:al_wahat_farm_flutter/l10n/gen/app_localizations_ar.dart';
+import 'package:al_wahat_farm_flutter/l10n/gen/app_localizations_en.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/notification_fakes.dart';
@@ -79,8 +82,69 @@ void main() {
             .route,
         '/more/inventory/item/p');
     expect(notification('d', NotificationKind.dailyTasks).route, '/tasks');
-    expect(notification('e', NotificationKind.dailySummary).route, isNull);
+    expect(notification('e', NotificationKind.dailySummary).route, '/home');
     expect(
         NotificationKind.fromJson('something_new'), NotificationKind.unknown);
+  });
+
+  test("managers' alerts open what settles them", () {
+    for (final kind in <String>[
+      'people_not_started',
+      'issues_unhandled',
+      'line_problem',
+      'sections_not_checked',
+    ]) {
+      expect(NotificationKind.fromJson(kind).wireValue, kind);
+    }
+    expect(notification('a', NotificationKind.peopleNotStarted).route,
+        '/home');
+    expect(
+      notification('b', NotificationKind.issuesUnhandled,
+          data: const <String, Object?>{'count': 7, 'urgent': 5}).route,
+      '/issues?severity=urgent',
+    );
+    expect(
+      notification('c', NotificationKind.issuesUnhandled,
+          data: const <String, Object?>{'count': 2, 'urgent': 0}).route,
+      '/issues?severity=high',
+    );
+    expect(
+      notification('d', NotificationKind.lineProblem,
+          data: const <String, Object?>{'zone_id': 'z1'}).route,
+      '/issues?zone=z1',
+    );
+    expect(notification('e', NotificationKind.sectionsNotChecked).route,
+        '/tasks/create-inspection');
+  });
+
+  test('the alerts read in both languages', () {
+    final en = AppLocalizationsEn();
+    final ar = AppLocalizationsAr();
+    final summary = notification('a', NotificationKind.dailySummary,
+        data: const <String, Object?>{
+          'completed': 3,
+          'issues': 1,
+          'review': 0,
+          'overdue': 4,
+        });
+    expect(notificationLine(en, summary),
+        'Today: 3 done · 1 new issues · 0 waiting for review · 4 overdue');
+    final line = notification('b', NotificationKind.lineProblem,
+        data: const <String, Object?>{
+          'zone': 'B · SM01-05',
+          'water_trees': 6,
+          'trees': 20,
+        });
+    expect(notificationLine(en, line),
+        'Irrigation line problem in B · SM01-05: 6 of 20 trees have water '
+        'problems');
+    expect(notificationLine(ar, line), contains('B · SM01-05'));
+    expect(
+      notificationLine(
+          en,
+          notification('c', NotificationKind.sectionsNotChecked,
+              data: const <String, Object?>{'codes': 'C, D'})),
+      'Not inspected in 14 days: Sections C, D',
+    );
   });
 }

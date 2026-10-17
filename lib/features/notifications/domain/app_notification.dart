@@ -10,6 +10,10 @@ enum NotificationKind {
   taskReminder,
   dailyTasks,
   dailySummary,
+  peopleNotStarted,
+  issuesUnhandled,
+  lineProblem,
+  sectionsNotChecked,
 
   /// A kind added on the server after this app version was built.
   unknown;
@@ -24,6 +28,10 @@ enum NotificationKind {
         'task_reminder' => taskReminder,
         'daily_tasks' => dailyTasks,
         'daily_summary' => dailySummary,
+        'people_not_started' => peopleNotStarted,
+        'issues_unhandled' => issuesUnhandled,
+        'line_problem' => lineProblem,
+        'sections_not_checked' => sectionsNotChecked,
         _ => unknown,
       };
 
@@ -37,6 +45,10 @@ enum NotificationKind {
         taskReminder => 'task_reminder',
         dailyTasks => 'daily_tasks',
         dailySummary => 'daily_summary',
+        peopleNotStarted => 'people_not_started',
+        issuesUnhandled => 'issues_unhandled',
+        lineProblem => 'line_problem',
+        sectionsNotChecked => 'sections_not_checked',
         unknown => 'unknown',
       };
 }
@@ -82,8 +94,21 @@ class AppNotification {
     if (treeIssueId != null) return '/issues/$treeIssueId';
     if (operationPlanId != null) return '/more/schedules/$operationPlanId';
     if (inventoryItemId != null) return '/more/inventory/item/$inventoryItemId';
-    if (kind == NotificationKind.dailyTasks) return '/tasks';
-    return null;
+    return switch (kind) {
+      NotificationKind.dailyTasks => '/tasks',
+      NotificationKind.dailySummary ||
+      NotificationKind.peopleNotStarted =>
+        '/home',
+      NotificationKind.issuesUnhandled =>
+        (int.tryParse(text('urgent') ?? '') ?? 0) > 0
+            ? '/issues?severity=urgent'
+            : '/issues?severity=high',
+      NotificationKind.lineProblem => text('zone_id') == null
+          ? '/issues'
+          : '/issues?zone=${text('zone_id')}',
+      NotificationKind.sectionsNotChecked => '/tasks/create-inspection',
+      _ => null,
+    };
   }
 
   String? text(String key) {

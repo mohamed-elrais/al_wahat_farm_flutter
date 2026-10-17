@@ -1717,5 +1717,25 @@
   "dashboardFixOffline": "Connect to the internet to create this task.",
   "dashboardFixConflict": "Someone already put one of these issues on a task. Refresh and try again.",
   "dashboardFixFailed": "The task could not be created. Try again.",
-  "dashboardFixCreate": "Create the task"
+  "dashboardFixCreate": "Create the task",
+  "notifDailySummaryOverdue": "Today: {completed} done · {issues} new issues · {review} waiting for review · {overdue} overdue",
+  "@notifDailySummaryOverdue": {
+    "placeholders": {"completed": {"type": "String"}, "issues": {"type": "String"}, "review": {"type": "String"}, "overdue": {"type": "String"}}
+  },
+  "notifPeopleNotStarted": "Not started yet: {names}",
+  "@notifPeopleNotStarted": {
+    "placeholders": {"names": {"type": "String"}}
+  },
+  "notifIssuesUnhandled": "{count} urgent or high issues have waited over a day with nobody on them",
+  "@notifIssuesUnhandled": {
+    "placeholders": {"count": {"type": "String"}}
+  },
+  "notifLineProblem": "Irrigation line problem in {zone}: {waterTrees} of {trees} trees have water problems",
+  "@notifLineProblem": {
+    "placeholders": {"zone": {"type": "String"}, "waterTrees": {"type": "String"}, "trees": {"type": "String"}}
+  },
+  "notifSectionsNotChecked": "Not inspected in 14 days: Sections {codes}",
+  "@notifSectionsNotChecked": {
+    "placeholders": {"codes": {"type": "String"}}
+  }
 }

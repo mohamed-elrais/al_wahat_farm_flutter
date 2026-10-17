@@ -6068,6 +6068,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Create the task'**
   String get dashboardFixCreate;
+
+  /// No description provided for @notifDailySummaryOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'Today: {completed} done · {issues} new issues · {review} waiting for review · {overdue} overdue'**
+  String notifDailySummaryOverdue(String completed, String issues, String review, String overdue);
+
+  /// No description provided for @notifPeopleNotStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Not started yet: {names}'**
+  String notifPeopleNotStarted(String names);
+
+  /// No description provided for @notifIssuesUnhandled.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} urgent or high issues have waited over a day with nobody on them'**
+  String notifIssuesUnhandled(String count);
+
+  /// No description provided for @notifLineProblem.
+  ///
+  /// In en, this message translates to:
+  /// **'Irrigation line problem in {zone}: {waterTrees} of {trees} trees have water problems'**
+  String notifLineProblem(String zone, String waterTrees, String trees);
+
+  /// No description provided for @notifSectionsNotChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'Not inspected in 14 days: Sections {codes}'**
+  String notifSectionsNotChecked(String codes);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

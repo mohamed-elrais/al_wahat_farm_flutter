@@ -3575,4 +3575,29 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dashboardFixCreate => 'Create the task';
+
+  @override
+  String notifDailySummaryOverdue(String completed, String issues, String review, String overdue) {
+    return 'Today: $completed done · $issues new issues · $review waiting for review · $overdue overdue';
+  }
+
+  @override
+  String notifPeopleNotStarted(String names) {
+    return 'Not started yet: $names';
+  }
+
+  @override
+  String notifIssuesUnhandled(String count) {
+    return '$count urgent or high issues have waited over a day with nobody on them';
+  }
+
+  @override
+  String notifLineProblem(String zone, String waterTrees, String trees) {
+    return 'Irrigation line problem in $zone: $waterTrees of $trees trees have water problems';
+  }
+
+  @override
+  String notifSectionsNotChecked(String codes) {
+    return 'Not inspected in 14 days: Sections $codes';
+  }
 }

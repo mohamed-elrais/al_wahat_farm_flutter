@@ -1510,5 +1510,25 @@
   "dashboardFixOffline": "اتصل بالإنترنت لإنشاء هذه المهمة.",
   "dashboardFixConflict": "أُضيفت إحدى هذه المشكلات إلى مهمة أخرى. حدّث الصفحة وحاول مرة أخرى.",
   "dashboardFixFailed": "تعذّر إنشاء المهمة. حاول مرة أخرى.",
-  "dashboardFixCreate": "إنشاء المهمة"
+  "dashboardFixCreate": "إنشاء المهمة",
+  "notifDailySummaryOverdue": "اليوم: {completed} منجزة · {issues} مشاكل جديدة · {review} بانتظار المراجعة · {overdue} متأخرة",
+  "@notifDailySummaryOverdue": {
+    "placeholders": {"completed": {"type": "String"}, "issues": {"type": "String"}, "review": {"type": "String"}, "overdue": {"type": "String"}}
+  },
+  "notifPeopleNotStarted": "لم يبدأ العمل بعد: {names}",
+  "@notifPeopleNotStarted": {
+    "placeholders": {"names": {"type": "String"}}
+  },
+  "notifIssuesUnhandled": "{count} مشكلات عاجلة أو مرتفعة تنتظر أكثر من يوم بلا مسؤول",
+  "@notifIssuesUnhandled": {
+    "placeholders": {"count": {"type": "String"}}
+  },
+  "notifLineProblem": "مشكلة في خط الري في {zone}: {waterTrees} من {trees} شجرة بها مشكلات مياه",
+  "@notifLineProblem": {
+    "placeholders": {"zone": {"type": "String"}, "waterTrees": {"type": "String"}, "trees": {"type": "String"}}
+  },
+  "notifSectionsNotChecked": "لم تُفحص منذ 14 يومًا: الأقسام {codes}",
+  "@notifSectionsNotChecked": {
+    "placeholders": {"codes": {"type": "String"}}
+  }
 }

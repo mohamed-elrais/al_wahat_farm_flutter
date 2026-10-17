@@ -3650,4 +3650,29 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get dashboardFixCreate => 'إنشاء المهمة';
+
+  @override
+  String notifDailySummaryOverdue(String completed, String issues, String review, String overdue) {
+    return 'اليوم: $completed منجزة · $issues مشاكل جديدة · $review بانتظار المراجعة · $overdue متأخرة';
+  }
+
+  @override
+  String notifPeopleNotStarted(String names) {
+    return 'لم يبدأ العمل بعد: $names';
+  }
+
+  @override
+  String notifIssuesUnhandled(String count) {
+    return '$count مشكلات عاجلة أو مرتفعة تنتظر أكثر من يوم بلا مسؤول';
+  }
+
+  @override
+  String notifLineProblem(String zone, String waterTrees, String trees) {
+    return 'مشكلة في خط الري في $zone: $waterTrees من $trees شجرة بها مشكلات مياه';
+  }
+
+  @override
+  String notifSectionsNotChecked(String codes) {
+    return 'لم تُفحص منذ 14 يومًا: الأقسام $codes';
+  }
 }

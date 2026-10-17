@@ -5,6 +5,7 @@ import 'package:al_wahat_farm_flutter/core/l10n/l10n.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/option_visuals.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/paper_background.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/wahat_card.dart';
+import 'package:al_wahat_farm_flutter/features/dashboard/domain/dashboard_attention.dart';
 import 'package:al_wahat_farm_flutter/features/inventory/domain/inventory_models.dart';
 import 'package:al_wahat_farm_flutter/features/issues/domain/tree_issue_draft.dart';
 import 'package:al_wahat_farm_flutter/features/notifications/domain/app_notification.dart';
@@ -214,11 +215,30 @@ String notificationLine(AppLocalizations l10n, AppNotification item) {
       ),
     NotificationKind.dailyTasks =>
       l10n.notifDailyTasks(item.text('count') ?? '0'),
-    NotificationKind.dailySummary => l10n.notifDailySummary(
-        item.text('completed') ?? '0',
-        item.text('issues') ?? '0',
-        item.text('review') ?? '0',
+    NotificationKind.dailySummary =>
+      (int.tryParse(item.text('overdue') ?? '') ?? 0) > 0
+          ? l10n.notifDailySummaryOverdue(
+              item.text('completed') ?? '0',
+              item.text('issues') ?? '0',
+              item.text('review') ?? '0',
+              item.text('overdue')!,
+            )
+          : l10n.notifDailySummary(
+              item.text('completed') ?? '0',
+              item.text('issues') ?? '0',
+              item.text('review') ?? '0',
+            ),
+    NotificationKind.peopleNotStarted =>
+      l10n.notifPeopleNotStarted(item.text('names') ?? ''),
+    NotificationKind.issuesUnhandled =>
+      l10n.notifIssuesUnhandled(item.text('count') ?? '0'),
+    NotificationKind.lineProblem => l10n.notifLineProblem(
+        item.text('zone') ?? '',
+        item.text('water_trees') ?? '0',
+        item.text('trees') ?? '0',
       ),
+    NotificationKind.sectionsNotChecked =>
+      l10n.notifSectionsNotChecked(item.text('codes') ?? ''),
     NotificationKind.unknown => l10n.notifUnknown,
   };
 }
@@ -252,6 +272,10 @@ OptionVisual notificationVisual(AppNotification item) {
       const OptionVisual(Icons.wb_sunny_outlined, AppColors.green),
     NotificationKind.dailySummary =>
       const OptionVisual(Icons.insights_outlined, AppColors.green),
+    NotificationKind.peopleNotStarted => AttentionKind.notStarted.visual,
+    NotificationKind.issuesUnhandled => AttentionKind.urgentIssues.visual,
+    NotificationKind.lineProblem => TreeIssueType.insufficientIrrigation.visual,
+    NotificationKind.sectionsNotChecked => TaskType.treeInspection.visual,
     NotificationKind.unknown =>
       const OptionVisual(Icons.notifications_none, AppColors.green),
   };
