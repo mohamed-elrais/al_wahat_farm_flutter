@@ -1437,5 +1437,26 @@
   "@dashboardNumberCopied": {
     "placeholders": {"number": {"type": "String"}}
   },
-  "dashboardNewTask": "مهمة جديدة"
+  "dashboardNewTask": "مهمة جديدة",
+  "dashboardHealthEyebrow": "كيف حال الأشجار؟",
+  "dashboardHealthTitle": "الفحص وصحة الأشجار",
+  "dashboardCheckedRecently": "فُحصت {checked} من {total} شجرة خلال آخر {days} يومًا",
+  "@dashboardCheckedRecently": {
+    "placeholders": {"checked": {"type": "int"}, "total": {"type": "int"}, "days": {"type": "int"}}
+  },
+  "dashboardNothingChecked": "لم تُفحص أي شجرة بعد، لذلك صحة الأشجار غير معروفة.",
+  "dashboardProblemsAmongChecked": "مشكلات بين الأشجار المفحوصة: {percent} ({withIssues} من {checked})",
+  "@dashboardProblemsAmongChecked": {
+    "placeholders": {"percent": {"type": "String"}, "withIssues": {"type": "int"}, "checked": {"type": "int"}}
+  },
+  "dashboardOpenIssues": "{count, plural, =1{مشكلة مفتوحة واحدة} =2{مشكلتان مفتوحتان} few{{count} مشكلات مفتوحة} other{{count} مشكلة مفتوحة}}",
+  "@dashboardOpenIssues": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardPlanInspection": "خطّط الفحص التالي: القسم {code}",
+  "@dashboardPlanInspection": {
+    "placeholders": {"code": {"type": "String"}}
+  },
+  "dashboardNotChecked": "لم يُفحص",
+  "dashboardNeverChecked": "لم يُفحص أبدًا"
 }

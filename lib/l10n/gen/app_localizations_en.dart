@@ -3423,4 +3423,45 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dashboardNewTask => 'New task';
+
+  @override
+  String get dashboardHealthEyebrow => 'How are the trees?';
+
+  @override
+  String get dashboardHealthTitle => 'Inspections and tree health';
+
+  @override
+  String dashboardCheckedRecently(int checked, int total, int days) {
+    return '$checked of $total trees checked in the last $days days';
+  }
+
+  @override
+  String get dashboardNothingChecked => 'No tree has been inspected yet, so tree health is unknown.';
+
+  @override
+  String dashboardProblemsAmongChecked(String percent, int withIssues, int checked) {
+    return 'Problems among checked trees: $percent ($withIssues of $checked)';
+  }
+
+  @override
+  String dashboardOpenIssues(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count open issues',
+      one: '1 open issue',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dashboardPlanInspection(String code) {
+    return 'Plan next inspection: Section $code';
+  }
+
+  @override
+  String get dashboardNotChecked => 'Not checked';
+
+  @override
+  String get dashboardNeverChecked => 'never checked';
 }

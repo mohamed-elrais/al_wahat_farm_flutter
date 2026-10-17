@@ -3490,4 +3490,47 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get dashboardNewTask => 'مهمة جديدة';
+
+  @override
+  String get dashboardHealthEyebrow => 'كيف حال الأشجار؟';
+
+  @override
+  String get dashboardHealthTitle => 'الفحص وصحة الأشجار';
+
+  @override
+  String dashboardCheckedRecently(int checked, int total, int days) {
+    return 'فُحصت $checked من $total شجرة خلال آخر $days يومًا';
+  }
+
+  @override
+  String get dashboardNothingChecked => 'لم تُفحص أي شجرة بعد، لذلك صحة الأشجار غير معروفة.';
+
+  @override
+  String dashboardProblemsAmongChecked(String percent, int withIssues, int checked) {
+    return 'مشكلات بين الأشجار المفحوصة: $percent ($withIssues من $checked)';
+  }
+
+  @override
+  String dashboardOpenIssues(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مشكلة مفتوحة',
+      few: '$count مشكلات مفتوحة',
+      two: 'مشكلتان مفتوحتان',
+      one: 'مشكلة مفتوحة واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dashboardPlanInspection(String code) {
+    return 'خطّط الفحص التالي: القسم $code';
+  }
+
+  @override
+  String get dashboardNotChecked => 'لم يُفحص';
+
+  @override
+  String get dashboardNeverChecked => 'لم يُفحص أبدًا';
 }

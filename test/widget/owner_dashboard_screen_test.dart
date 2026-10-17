@@ -153,4 +153,46 @@ void main() {
     await pumpDashboard(tester, size: const Size(320, 640));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('coverage comes before health; unchecked is never healthy',
+      (tester) async {
+    await pumpDashboard(tester);
+    final card = find.byKey(const Key('dashboard-health'));
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
+    expect(find.text('100 of 400 trees checked in the last 14 days'),
+        findsOneWidget);
+    expect(find.text('Problems among checked trees: 10% (30 of 300)'),
+        findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('dashboard-section-B')),
+        matching: find.text('Not checked'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Plan next inspection: Section B'), findsOneWidget);
+  });
+
+  testWidgets('severity, type and section open their lists', (tester) async {
+    final (_, router) = await pumpDashboard(tester);
+    Future<void> tapAndExpect(Finder target, String location) async {
+      router.go('/');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+      expect(find.text('at $location'), findsOneWidget);
+    }
+
+    await tapAndExpect(find.byKey(const Key('dashboard-severity-medium')),
+        '/issues?severity=medium');
+    await tapAndExpect(find.byKey(const Key('dashboard-type-dripperProblem')),
+        '/issues?type=clogged_dripper');
+    await tapAndExpect(find.byKey(const Key('dashboard-section-A')),
+        '/map?focus=section:section-a');
+    await tapAndExpect(find.byKey(const Key('dashboard-plan-inspection')),
+        '/tasks/create-inspection?sectionId=section-b');
+  });
 }

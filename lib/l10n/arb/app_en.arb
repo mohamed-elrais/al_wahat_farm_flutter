@@ -1644,5 +1644,26 @@
   "@dashboardNumberCopied": {
     "placeholders": {"number": {"type": "String"}}
   },
-  "dashboardNewTask": "New task"
+  "dashboardNewTask": "New task",
+  "dashboardHealthEyebrow": "How are the trees?",
+  "dashboardHealthTitle": "Inspections and tree health",
+  "dashboardCheckedRecently": "{checked} of {total} trees checked in the last {days} days",
+  "@dashboardCheckedRecently": {
+    "placeholders": {"checked": {"type": "int"}, "total": {"type": "int"}, "days": {"type": "int"}}
+  },
+  "dashboardNothingChecked": "No tree has been inspected yet, so tree health is unknown.",
+  "dashboardProblemsAmongChecked": "Problems among checked trees: {percent} ({withIssues} of {checked})",
+  "@dashboardProblemsAmongChecked": {
+    "placeholders": {"percent": {"type": "String"}, "withIssues": {"type": "int"}, "checked": {"type": "int"}}
+  },
+  "dashboardOpenIssues": "{count, plural, =1{1 open issue} other{{count} open issues}}",
+  "@dashboardOpenIssues": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardPlanInspection": "Plan next inspection: Section {code}",
+  "@dashboardPlanInspection": {
+    "placeholders": {"code": {"type": "String"}}
+  },
+  "dashboardNotChecked": "Not checked",
+  "dashboardNeverChecked": "never checked"
 }

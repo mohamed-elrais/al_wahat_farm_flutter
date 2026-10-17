@@ -5864,6 +5864,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New task'**
   String get dashboardNewTask;
+
+  /// No description provided for @dashboardHealthEyebrow.
+  ///
+  /// In en, this message translates to:
+  /// **'How are the trees?'**
+  String get dashboardHealthEyebrow;
+
+  /// No description provided for @dashboardHealthTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspections and tree health'**
+  String get dashboardHealthTitle;
+
+  /// No description provided for @dashboardCheckedRecently.
+  ///
+  /// In en, this message translates to:
+  /// **'{checked} of {total} trees checked in the last {days} days'**
+  String dashboardCheckedRecently(int checked, int total, int days);
+
+  /// No description provided for @dashboardNothingChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'No tree has been inspected yet, so tree health is unknown.'**
+  String get dashboardNothingChecked;
+
+  /// No description provided for @dashboardProblemsAmongChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'Problems among checked trees: {percent} ({withIssues} of {checked})'**
+  String dashboardProblemsAmongChecked(String percent, int withIssues, int checked);
+
+  /// No description provided for @dashboardOpenIssues.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 open issue} other{{count} open issues}}'**
+  String dashboardOpenIssues(int count);
+
+  /// No description provided for @dashboardPlanInspection.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan next inspection: Section {code}'**
+  String dashboardPlanInspection(String code);
+
+  /// No description provided for @dashboardNotChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'Not checked'**
+  String get dashboardNotChecked;
+
+  /// No description provided for @dashboardNeverChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'never checked'**
+  String get dashboardNeverChecked;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
