@@ -1,6 +1,6 @@
 # Owner dashboard
 
-Started 2026-10-17. A proposal for the owner's review; nothing is built yet.
+Started 2026-10-17. Owner decisions recorded below; nothing is built yet.
 
 ## Why, and for whom
 
@@ -55,7 +55,7 @@ current simple Home; owners and engineers get the dashboard in its place.
 │ 🌿19 💧13 🔧11 🐛6 …   by type    │
 │ ▣B 12% ▣A 3% ▢C ▢D ▢F ▢G          │
 │ B, A checked this week;           │
-│ C, D, F, G not checked in 30 days │
+│ C, D, F, G not checked in 14 days │
 │ [Plan an inspection]              │
 ├───────────────────────────────────┤
 │ THIS WEEK      new 9 · fixed 4 ↘  │  4
@@ -114,7 +114,7 @@ needs attention (it then shows "All clear today").
   - one tile per section, coloured by its share of trees with issues
     (green none, amber some, red many);
   - each tile shows when the section was last inspected;
-  - a section not inspected for 30 days is outlined and labelled "not
+  - a section not inspected for 14 days is outlined and labelled "not
     checked", so "no issues" is never mistaken for "healthy".
   - Tapping a tile opens the map on that section.
 - **Button:** "Plan an inspection", which opens the inspection form for
@@ -180,14 +180,13 @@ All dates are in Cairo time, and every number opens the list behind it.
 | D4 | This week and coming up: trends, sparkline, schedule list with stock warnings |
 | D5 | Two-column tablet layout, Arabic check, goldens, check on the owner's iPhone |
 
-## Questions for the owner
+## Owner decisions (2026-10-17)
 
-1. **Where:** should the dashboard replace Home for owners and the
-   engineer (recommended), or be a separate tab?
-2. **Health:** should every open issue count against tree health, or only
-   medium and above? Low issues are 35 of the 53.
-3. **Inspections:** how often should each section be inspected: every 14
-   days, every 30 days, or something else? This sets when a section shows
-   "not checked".
-4. **"No activity" alert:** is 10:00 the right time to flag a worker who
-   hasn't started?
+1. **Placement:** the dashboard replaces Home for owners and the
+   agricultural engineer; workers keep the current Home.
+2. **Health:** every open issue, of any severity, counts against tree
+   health.
+3. **Inspections:** a section not inspected for **14 days** shows "not
+   checked".
+4. **No activity:** flag a worker who has tasks today but nothing started
+   by 10:00 Cairo time.
