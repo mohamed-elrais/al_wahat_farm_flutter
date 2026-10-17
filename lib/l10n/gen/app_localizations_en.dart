@@ -3600,4 +3600,123 @@ class AppLocalizationsEn extends AppLocalizations {
   String notifSectionsNotChecked(String codes) {
     return 'Not inspected in 14 days: Sections $codes';
   }
+
+  @override
+  String get dashboardTrendsEyebrow => 'Better or worse?';
+
+  @override
+  String get dashboardTrendsToday => 'Today so far';
+
+  @override
+  String dashboardTrendsDays(int days) {
+    return 'The last $days days';
+  }
+
+  @override
+  String get dashboardFound => 'Issues found';
+
+  @override
+  String get dashboardFixed => 'Issues fixed';
+
+  @override
+  String get dashboardOpen => 'Open';
+
+  @override
+  String get dashboardSameAsBefore => 'Same as the period before';
+
+  @override
+  String dashboardMoreThanBefore(int count) {
+    return '$count more than the period before';
+  }
+
+  @override
+  String dashboardFewerThanBefore(int count) {
+    return '$count fewer than the period before';
+  }
+
+  @override
+  String dashboardFallingBehind(int count) {
+    return 'Falling behind: $count more found than fixed';
+  }
+
+  @override
+  String get dashboardCatchingUp => 'Keeping up: as many fixed as found';
+
+  @override
+  String dashboardOnTime(String percent, int onTime, int total) {
+    return '$percent of finished tasks were done on their day ($onTime of $total)';
+  }
+
+  @override
+  String get dashboardOnTimeNone => 'No dated task was finished in this period.';
+
+  @override
+  String dashboardReturned(int returned, int reviewed) {
+    return '$returned of $reviewed reviewed tasks were sent back to redo';
+  }
+
+  @override
+  String get dashboardReviewedNone => 'No task was reviewed in this period.';
+
+  @override
+  String dashboardDaysToFix(String days) {
+    return '$days days on average from report to fix';
+  }
+
+  @override
+  String get dashboardDaysToFixNone => 'No issue was fixed in this period.';
+
+  @override
+  String dashboardOpenIssuesWeeks(int weeks) {
+    return 'Open issues, last $weeks weeks';
+  }
+
+  @override
+  String get dashboardShowWeeks => 'Show the weekly numbers';
+
+  @override
+  String get dashboardHideWeeks => 'Hide the weekly numbers';
+
+  @override
+  String get dashboardWeekEnding => 'Week to';
+
+  @override
+  String get dashboardComingEyebrow => 'What is coming?';
+
+  @override
+  String get dashboardComingTitle => 'Scheduled for the next 7 days';
+
+  @override
+  String get dashboardComingNone => 'No scheduled operations in the next 7 days.';
+
+  @override
+  String dashboardPlaces(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count places',
+      one: '1 place',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dashboardAllWorkers => 'all workers';
+
+  @override
+  String dashboardPeople(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count people',
+      one: '1 person',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dashboardStockShort => 'Not enough stock';
+
+  @override
+  String get dashboardAllSchedules => 'All schedules';
 }

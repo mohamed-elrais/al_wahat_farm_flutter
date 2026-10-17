@@ -3675,4 +3675,135 @@ class AppLocalizationsAr extends AppLocalizations {
   String notifSectionsNotChecked(String codes) {
     return 'لم تُفحص منذ 14 يومًا: الأقسام $codes';
   }
+
+  @override
+  String get dashboardTrendsEyebrow => 'أفضل أم أسوأ؟';
+
+  @override
+  String get dashboardTrendsToday => 'اليوم حتى الآن';
+
+  @override
+  String dashboardTrendsDays(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'آخر $days يومًا',
+      few: 'آخر $days أيام',
+      two: 'آخر يومين',
+      one: 'آخر يوم',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dashboardFound => 'مشكلات اكتُشفت';
+
+  @override
+  String get dashboardFixed => 'مشكلات أُصلحت';
+
+  @override
+  String get dashboardOpen => 'مفتوحة';
+
+  @override
+  String get dashboardSameAsBefore => 'مثل الفترة السابقة';
+
+  @override
+  String dashboardMoreThanBefore(int count) {
+    return 'أكثر بـ $count من الفترة السابقة';
+  }
+
+  @override
+  String dashboardFewerThanBefore(int count) {
+    return 'أقل بـ $count من الفترة السابقة';
+  }
+
+  @override
+  String dashboardFallingBehind(int count) {
+    return 'نتأخر: اكتُشف $count أكثر مما أُصلح';
+  }
+
+  @override
+  String get dashboardCatchingUp => 'نواكب: أُصلح بقدر ما اكتُشف';
+
+  @override
+  String dashboardOnTime(String percent, int onTime, int total) {
+    return '$percent من المهام المنجزة تمت في يومها ($onTime من $total)';
+  }
+
+  @override
+  String get dashboardOnTimeNone => 'لم تُنجز أي مهمة لها تاريخ في هذه الفترة.';
+
+  @override
+  String dashboardReturned(int returned, int reviewed) {
+    return 'أُعيدت $returned من $reviewed مهمة رُوجعت لإعادة التنفيذ';
+  }
+
+  @override
+  String get dashboardReviewedNone => 'لم تُراجع أي مهمة في هذه الفترة.';
+
+  @override
+  String dashboardDaysToFix(String days) {
+    return '$days يوم في المتوسط من الإبلاغ حتى الإصلاح';
+  }
+
+  @override
+  String get dashboardDaysToFixNone => 'لم تُصلح أي مشكلة في هذه الفترة.';
+
+  @override
+  String dashboardOpenIssuesWeeks(int weeks) {
+    return 'المشكلات المفتوحة، آخر $weeks أسابيع';
+  }
+
+  @override
+  String get dashboardShowWeeks => 'اعرض أرقام كل أسبوع';
+
+  @override
+  String get dashboardHideWeeks => 'أخفِ أرقام كل أسبوع';
+
+  @override
+  String get dashboardWeekEnding => 'الأسبوع حتى';
+
+  @override
+  String get dashboardComingEyebrow => 'ما القادم؟';
+
+  @override
+  String get dashboardComingTitle => 'المجدول للأيام السبعة القادمة';
+
+  @override
+  String get dashboardComingNone => 'لا توجد عمليات مجدولة في الأيام السبعة القادمة.';
+
+  @override
+  String dashboardPlaces(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مكانًا',
+      few: '$count أماكن',
+      two: 'مكانان',
+      one: 'مكان واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dashboardAllWorkers => 'كل العمال';
+
+  @override
+  String dashboardPeople(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count شخصًا',
+      few: '$count أشخاص',
+      two: 'شخصان',
+      one: 'شخص واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dashboardStockShort => 'المخزون لا يكفي';
+
+  @override
+  String get dashboardAllSchedules => 'كل الجداول';
 }

@@ -115,8 +115,8 @@ class HealthCard extends StatelessWidget {
                       leading: SeverityBars(severity.visual, height: 15),
                       label: severity.localizedLabel(l10n),
                       count: issues.bySeverity[severity]!,
-                      onTap: () => context
-                          .go(issuesRoute('severity=${severity.name}')),
+                      onTap: () =>
+                          context.go(issuesRoute('severity=${severity.name}')),
                     ),
               ],
             ),
@@ -226,8 +226,7 @@ class _SectionTile extends StatelessWidget {
               Text(
                 section.lastCheckedAt == null
                     ? l10n.dashboardNeverChecked
-                    : dashboardRelativeDay(
-                        context, section.lastCheckedAt, now),
+                    : dashboardRelativeDay(context, section.lastCheckedAt, now),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.bodySmall,

@@ -51,6 +51,10 @@ void main() {
           path: '/more/:a/:b/:c',
           builder: (_, state) => Text('at ${state.uri}'),
         ),
+        GoRoute(
+          path: '/more/:a/:b',
+          builder: (_, state) => Text('at ${state.uri}'),
+        ),
       ],
     );
     addTearDown(router.dispose);
@@ -300,5 +304,45 @@ void main() {
           .onPressed,
       isNull,
     );
+  });
+
+  testWidgets('the trend says whether we are keeping up, with a table',
+      (tester) async {
+    await pumpDashboard(tester);
+    final card = find.byKey(const Key('dashboard-trends'));
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
+    expect(find.text('The last 7 days'), findsOneWidget);
+    expect(find.text('7 more than the period before'), findsOneWidget);
+    expect(find.text('Falling behind: 9 more found than fixed'),
+        findsOneWidget);
+    expect(
+      find.text('75% of finished tasks were done on their day (3 of 4)'),
+      findsOneWidget,
+    );
+    expect(find.text('1 of 2 reviewed tasks were sent back to redo'),
+        findsOneWidget);
+    expect(find.text('3.5 days on average from report to fix'),
+        findsOneWidget);
+    expect(find.byKey(const Key('dashboard-weeks-table')), findsNothing);
+    await tester.tap(find.byKey(const Key('dashboard-weeks-toggle')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('dashboard-weeks-table')), findsOneWidget);
+    expect(find.text('33'), findsWidgets);
+  });
+
+  testWidgets('coming up warns where stock is short and opens the schedule',
+      (tester) async {
+    await pumpDashboard(tester);
+    final card = find.byKey(const Key('dashboard-coming'));
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
+    expect(find.text('Morning irrigation'), findsOneWidget);
+    expect(find.text('Whole farm · all workers'), findsOneWidget);
+    expect(find.text('2 places · 2 people'), findsOneWidget);
+    expect(find.text('Not enough stock'), findsOneWidget);
+    await tester.tap(find.text('Urea round'));
+    await tester.pumpAndSettle();
+    expect(find.text('at /more/schedules/plan-2'), findsOneWidget);
   });
 }

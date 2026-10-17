@@ -1530,5 +1530,64 @@
   "notifSectionsNotChecked": "لم تُفحص منذ 14 يومًا: الأقسام {codes}",
   "@notifSectionsNotChecked": {
     "placeholders": {"codes": {"type": "String"}}
-  }
+  },
+  "dashboardTrendsEyebrow": "أفضل أم أسوأ؟",
+  "dashboardTrendsToday": "اليوم حتى الآن",
+  "dashboardTrendsDays": "{days, plural, =1{آخر يوم} =2{آخر يومين} few{آخر {days} أيام} other{آخر {days} يومًا}}",
+  "@dashboardTrendsDays": {
+    "placeholders": {"days": {"type": "int"}}
+  },
+  "dashboardFound": "مشكلات اكتُشفت",
+  "dashboardFixed": "مشكلات أُصلحت",
+  "dashboardOpen": "مفتوحة",
+  "dashboardSameAsBefore": "مثل الفترة السابقة",
+  "dashboardMoreThanBefore": "أكثر بـ {count} من الفترة السابقة",
+  "@dashboardMoreThanBefore": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardFewerThanBefore": "أقل بـ {count} من الفترة السابقة",
+  "@dashboardFewerThanBefore": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardFallingBehind": "نتأخر: اكتُشف {count} أكثر مما أُصلح",
+  "@dashboardFallingBehind": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardCatchingUp": "نواكب: أُصلح بقدر ما اكتُشف",
+  "dashboardOnTime": "{percent} من المهام المنجزة تمت في يومها ({onTime} من {total})",
+  "@dashboardOnTime": {
+    "placeholders": {"percent": {"type": "String"}, "onTime": {"type": "int"}, "total": {"type": "int"}}
+  },
+  "dashboardOnTimeNone": "لم تُنجز أي مهمة لها تاريخ في هذه الفترة.",
+  "dashboardReturned": "أُعيدت {returned} من {reviewed} مهمة رُوجعت لإعادة التنفيذ",
+  "@dashboardReturned": {
+    "placeholders": {"returned": {"type": "int"}, "reviewed": {"type": "int"}}
+  },
+  "dashboardReviewedNone": "لم تُراجع أي مهمة في هذه الفترة.",
+  "dashboardDaysToFix": "{days} يوم في المتوسط من الإبلاغ حتى الإصلاح",
+  "@dashboardDaysToFix": {
+    "placeholders": {"days": {"type": "String"}}
+  },
+  "dashboardDaysToFixNone": "لم تُصلح أي مشكلة في هذه الفترة.",
+  "dashboardOpenIssuesWeeks": "المشكلات المفتوحة، آخر {weeks} أسابيع",
+  "@dashboardOpenIssuesWeeks": {
+    "placeholders": {"weeks": {"type": "int"}}
+  },
+  "dashboardShowWeeks": "اعرض أرقام كل أسبوع",
+  "dashboardHideWeeks": "أخفِ أرقام كل أسبوع",
+  "dashboardWeekEnding": "الأسبوع حتى",
+  "dashboardComingEyebrow": "ما القادم؟",
+  "dashboardComingTitle": "المجدول للأيام السبعة القادمة",
+  "dashboardComingNone": "لا توجد عمليات مجدولة في الأيام السبعة القادمة.",
+  "dashboardPlaces": "{count, plural, =1{مكان واحد} =2{مكانان} few{{count} أماكن} other{{count} مكانًا}}",
+  "@dashboardPlaces": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardAllWorkers": "كل العمال",
+  "dashboardPeople": "{count, plural, =1{شخص واحد} =2{شخصان} few{{count} أشخاص} other{{count} شخصًا}}",
+  "@dashboardPeople": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardStockShort": "المخزون لا يكفي",
+  "dashboardAllSchedules": "كل الجداول"
 }

@@ -101,8 +101,7 @@ List<AttentionItem> attentionItems(OwnerDashboard dashboard) {
           count: a.stuckTasks, route: '/tasks?focus=in_progress'),
     if (a.issuesWithoutTask > 0)
       AttentionItem(AttentionKind.issuesWithoutTask,
-          count: a.issuesWithoutTask,
-          route: issues('status=open&assigned=no')),
+          count: a.issuesWithoutTask, route: issues('status=open&assigned=no')),
     for (final item in a.lowStock)
       AttentionItem(
         AttentionKind.lowStock,

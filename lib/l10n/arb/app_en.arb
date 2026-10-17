@@ -1737,5 +1737,64 @@
   "notifSectionsNotChecked": "Not inspected in 14 days: Sections {codes}",
   "@notifSectionsNotChecked": {
     "placeholders": {"codes": {"type": "String"}}
-  }
+  },
+  "dashboardTrendsEyebrow": "Better or worse?",
+  "dashboardTrendsToday": "Today so far",
+  "dashboardTrendsDays": "The last {days} days",
+  "@dashboardTrendsDays": {
+    "placeholders": {"days": {"type": "int"}}
+  },
+  "dashboardFound": "Issues found",
+  "dashboardFixed": "Issues fixed",
+  "dashboardOpen": "Open",
+  "dashboardSameAsBefore": "Same as the period before",
+  "dashboardMoreThanBefore": "{count} more than the period before",
+  "@dashboardMoreThanBefore": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardFewerThanBefore": "{count} fewer than the period before",
+  "@dashboardFewerThanBefore": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardFallingBehind": "Falling behind: {count} more found than fixed",
+  "@dashboardFallingBehind": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardCatchingUp": "Keeping up: as many fixed as found",
+  "dashboardOnTime": "{percent} of finished tasks were done on their day ({onTime} of {total})",
+  "@dashboardOnTime": {
+    "placeholders": {"percent": {"type": "String"}, "onTime": {"type": "int"}, "total": {"type": "int"}}
+  },
+  "dashboardOnTimeNone": "No dated task was finished in this period.",
+  "dashboardReturned": "{returned} of {reviewed} reviewed tasks were sent back to redo",
+  "@dashboardReturned": {
+    "placeholders": {"returned": {"type": "int"}, "reviewed": {"type": "int"}}
+  },
+  "dashboardReviewedNone": "No task was reviewed in this period.",
+  "dashboardDaysToFix": "{days} days on average from report to fix",
+  "@dashboardDaysToFix": {
+    "placeholders": {"days": {"type": "String"}}
+  },
+  "dashboardDaysToFixNone": "No issue was fixed in this period.",
+  "dashboardOpenIssuesWeeks": "Open issues, last {weeks} weeks",
+  "@dashboardOpenIssuesWeeks": {
+    "placeholders": {"weeks": {"type": "int"}}
+  },
+  "dashboardShowWeeks": "Show the weekly numbers",
+  "dashboardHideWeeks": "Hide the weekly numbers",
+  "dashboardWeekEnding": "Week to",
+  "dashboardComingEyebrow": "What is coming?",
+  "dashboardComingTitle": "Scheduled for the next 7 days",
+  "dashboardComingNone": "No scheduled operations in the next 7 days.",
+  "dashboardPlaces": "{count, plural, =1{1 place} other{{count} places}}",
+  "@dashboardPlaces": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardAllWorkers": "all workers",
+  "dashboardPeople": "{count, plural, =1{1 person} other{{count} people}}",
+  "@dashboardPeople": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardStockShort": "Not enough stock",
+  "dashboardAllSchedules": "All schedules"
 }

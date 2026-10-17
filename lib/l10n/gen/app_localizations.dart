@@ -6098,6 +6098,180 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not inspected in 14 days: Sections {codes}'**
   String notifSectionsNotChecked(String codes);
+
+  /// No description provided for @dashboardTrendsEyebrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Better or worse?'**
+  String get dashboardTrendsEyebrow;
+
+  /// No description provided for @dashboardTrendsToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today so far'**
+  String get dashboardTrendsToday;
+
+  /// No description provided for @dashboardTrendsDays.
+  ///
+  /// In en, this message translates to:
+  /// **'The last {days} days'**
+  String dashboardTrendsDays(int days);
+
+  /// No description provided for @dashboardFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Issues found'**
+  String get dashboardFound;
+
+  /// No description provided for @dashboardFixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Issues fixed'**
+  String get dashboardFixed;
+
+  /// No description provided for @dashboardOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get dashboardOpen;
+
+  /// No description provided for @dashboardSameAsBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Same as the period before'**
+  String get dashboardSameAsBefore;
+
+  /// No description provided for @dashboardMoreThanBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} more than the period before'**
+  String dashboardMoreThanBefore(int count);
+
+  /// No description provided for @dashboardFewerThanBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} fewer than the period before'**
+  String dashboardFewerThanBefore(int count);
+
+  /// No description provided for @dashboardFallingBehind.
+  ///
+  /// In en, this message translates to:
+  /// **'Falling behind: {count} more found than fixed'**
+  String dashboardFallingBehind(int count);
+
+  /// No description provided for @dashboardCatchingUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeping up: as many fixed as found'**
+  String get dashboardCatchingUp;
+
+  /// No description provided for @dashboardOnTime.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent} of finished tasks were done on their day ({onTime} of {total})'**
+  String dashboardOnTime(String percent, int onTime, int total);
+
+  /// No description provided for @dashboardOnTimeNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No dated task was finished in this period.'**
+  String get dashboardOnTimeNone;
+
+  /// No description provided for @dashboardReturned.
+  ///
+  /// In en, this message translates to:
+  /// **'{returned} of {reviewed} reviewed tasks were sent back to redo'**
+  String dashboardReturned(int returned, int reviewed);
+
+  /// No description provided for @dashboardReviewedNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No task was reviewed in this period.'**
+  String get dashboardReviewedNone;
+
+  /// No description provided for @dashboardDaysToFix.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} days on average from report to fix'**
+  String dashboardDaysToFix(String days);
+
+  /// No description provided for @dashboardDaysToFixNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No issue was fixed in this period.'**
+  String get dashboardDaysToFixNone;
+
+  /// No description provided for @dashboardOpenIssuesWeeks.
+  ///
+  /// In en, this message translates to:
+  /// **'Open issues, last {weeks} weeks'**
+  String dashboardOpenIssuesWeeks(int weeks);
+
+  /// No description provided for @dashboardShowWeeks.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the weekly numbers'**
+  String get dashboardShowWeeks;
+
+  /// No description provided for @dashboardHideWeeks.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide the weekly numbers'**
+  String get dashboardHideWeeks;
+
+  /// No description provided for @dashboardWeekEnding.
+  ///
+  /// In en, this message translates to:
+  /// **'Week to'**
+  String get dashboardWeekEnding;
+
+  /// No description provided for @dashboardComingEyebrow.
+  ///
+  /// In en, this message translates to:
+  /// **'What is coming?'**
+  String get dashboardComingEyebrow;
+
+  /// No description provided for @dashboardComingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled for the next 7 days'**
+  String get dashboardComingTitle;
+
+  /// No description provided for @dashboardComingNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No scheduled operations in the next 7 days.'**
+  String get dashboardComingNone;
+
+  /// No description provided for @dashboardPlaces.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 place} other{{count} places}}'**
+  String dashboardPlaces(int count);
+
+  /// No description provided for @dashboardAllWorkers.
+  ///
+  /// In en, this message translates to:
+  /// **'all workers'**
+  String get dashboardAllWorkers;
+
+  /// No description provided for @dashboardPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 person} other{{count} people}}'**
+  String dashboardPeople(int count);
+
+  /// No description provided for @dashboardStockShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough stock'**
+  String get dashboardStockShort;
+
+  /// No description provided for @dashboardAllSchedules.
+  ///
+  /// In en, this message translates to:
+  /// **'All schedules'**
+  String get dashboardAllSchedules;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

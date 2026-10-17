@@ -101,9 +101,7 @@ class DashboardController extends ChangeNotifier {
       _loading = false;
       _notify();
     }
-    if (_reloadQueued ||
-        section != _sectionId ||
-        period != _periodDays) {
+    if (_reloadQueued || section != _sectionId || period != _periodDays) {
       _reloadQueued = false;
       await load();
     }

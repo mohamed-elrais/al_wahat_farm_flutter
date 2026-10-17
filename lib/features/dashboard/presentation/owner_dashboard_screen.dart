@@ -9,6 +9,7 @@ import 'package:al_wahat_farm_flutter/features/dashboard/presentation/dashboard_
 import 'package:al_wahat_farm_flutter/features/dashboard/presentation/dashboard_focus_card.dart';
 import 'package:al_wahat_farm_flutter/features/dashboard/presentation/dashboard_health_card.dart';
 import 'package:al_wahat_farm_flutter/features/dashboard/presentation/dashboard_today_cards.dart';
+import 'package:al_wahat_farm_flutter/features/dashboard/presentation/dashboard_trends_cards.dart';
 import 'package:al_wahat_farm_flutter/features/farm/domain/farm_hierarchy.dart';
 import 'package:al_wahat_farm_flutter/features/farm/presentation/farm_hierarchy_gate.dart';
 import 'package:al_wahat_farm_flutter/features/notifications/presentation/push_setup_card.dart';
@@ -87,27 +88,29 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen>
                   child: Center(child: CircularProgressIndicator()),
                 );
         } else {
-          final left = <Widget>[
-            AttentionCard(
-              items: attentionItems(dashboard),
-              now: dashboard.generatedAt,
-            ),
-            TodayCard(today: dashboard.today),
-          ];
-          final right = <Widget>[
-            HealthCard(dashboard: dashboard),
-            FocusCard(dashboard: dashboard, controller: controller),
-          ];
-          content = tablet && right.isNotEmpty
+          final attention = AttentionCard(
+            items: attentionItems(dashboard),
+            now: dashboard.generatedAt,
+          );
+          final today = TodayCard(today: dashboard.today);
+          final health = HealthCard(dashboard: dashboard);
+          final focus = FocusCard(dashboard: dashboard, controller: controller);
+          final trends = TrendsCard(period: dashboard.period);
+          final coming = ComingCard(runs: dashboard.coming);
+          // Two columns: decisions and people on the left, the trees and
+          // the trend on the right. One column: the plan's reading order.
+          content = tablet
               ? Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Expanded(child: _column(left)),
+                    Expanded(
+                        child: _column(<Widget>[attention, today, coming])),
                     const SizedBox(width: 18),
-                    Expanded(child: _column(right)),
+                    Expanded(child: _column(<Widget>[health, focus, trends])),
                   ],
                 )
-              : _column(<Widget>[...left, ...right]);
+              : _column(
+                  <Widget>[attention, today, health, focus, trends, coming]);
         }
         return RefreshIndicator(
           onRefresh: controller.load,

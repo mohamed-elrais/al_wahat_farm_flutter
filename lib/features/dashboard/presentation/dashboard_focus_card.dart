@@ -52,9 +52,7 @@ class FocusCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            zones.isEmpty
-                ? l10n.dashboardFocusNone
-                : l10n.dashboardFocusHint,
+            zones.isEmpty ? l10n.dashboardFocusNone : l10n.dashboardFocusHint,
             style: Theme.of(context).textTheme.bodySmall,
           ),
           for (final zone in zones) ...<Widget>[
@@ -189,8 +187,8 @@ class _ZoneRow extends StatelessWidget {
                   FilledButton.tonal(
                     key: Key('dashboard-zone-fix-${zone.zoneId}'),
                     onPressed: onFix,
-                    child: Text(l10n.dashboardFixTask(
-                        zone.assignableIssueIds.length)),
+                    child: Text(
+                        l10n.dashboardFixTask(zone.assignableIssueIds.length)),
                   ),
               ],
             ),
@@ -382,12 +380,14 @@ class _FixTaskSheetState extends State<FixTaskSheet> {
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 6),
-            Text(l10n.dashboardFixSheetHint(widget.zone.assignableIssueIds.length)),
+            Text(l10n
+                .dashboardFixSheetHint(widget.zone.assignableIssueIds.length)),
             const SizedBox(height: 14),
             TextField(
               key: const Key('fix-task-title'),
               controller: _title,
-              decoration: InputDecoration(labelText: l10n.dashboardFixTitleLabel),
+              decoration:
+                  InputDecoration(labelText: l10n.dashboardFixTitleLabel),
             ),
             const SizedBox(height: 14),
             Text(l10n.dashboardFixWho,
@@ -442,9 +442,8 @@ class _FixTaskSheetState extends State<FixTaskSheet> {
             const SizedBox(height: 16),
             FilledButton.icon(
               key: const Key('fix-task-create'),
-              onPressed: _busy || widget.offline || _assignee == null
-                  ? null
-                  : _create,
+              onPressed:
+                  _busy || widget.offline || _assignee == null ? null : _create,
               icon: _busy
                   ? const SizedBox.square(
                       dimension: 16,

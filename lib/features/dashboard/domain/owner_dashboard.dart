@@ -402,8 +402,7 @@ String shortZoneCode(String code) {
 Map<String, Object?> _map(Object? value) =>
     value is Map ? Map<String, Object?>.from(value) : const <String, Object?>{};
 
-List<Object?> _list(Object? value) =>
-    value is List ? value : const <Object?>[];
+List<Object?> _list(Object? value) => value is List ? value : const <Object?>[];
 
 int _int(Object? value, {int fallback = 0}) =>
     value is num ? value.toInt() : int.tryParse('$value') ?? fallback;

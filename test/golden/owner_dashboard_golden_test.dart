@@ -25,8 +25,8 @@ void main() {
   });
 
   for (final (language, size) in <(String, Size)>[
-    ('en', const Size(390, 3000)),
-    ('ar', const Size(390, 3000)),
+    ('en', const Size(390, 3900)),
+    ('ar', const Size(390, 3900)),
     ('en', const Size(1024, 1700)),
   ]) {
     final name = 'owner_dashboard_${language}_${size.width.toInt()}';
