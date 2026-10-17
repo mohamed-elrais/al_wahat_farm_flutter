@@ -8,6 +8,69 @@ import 'package:flutter/widgets.dart';
 
 enum IssueWorkspaceStatus { idle, loading, ready, failure }
 
+/// The filters a dashboard link sets on the issues list
+/// (`/issues?severity=urgent&zone=<id>`). Every other filter is cleared.
+class IssueLink {
+  const IssueLink({
+    this.severity,
+    this.status,
+    this.type,
+    this.sectionId,
+    this.zoneId,
+    this.unassigned = false,
+  });
+
+  final IssueSeverity? severity;
+  final TreeIssueStatus? status;
+  final TreeIssueType? type;
+  final String? sectionId;
+  final String? zoneId;
+  final bool unassigned;
+
+  /// Null when the query carries no issue filter.
+  static IssueLink? fromQuery(Map<String, String> query) {
+    T? parse<T>(String key, T Function(String) fromJson) {
+      final value = query[key];
+      if (value == null || value.isEmpty) return null;
+      try {
+        return fromJson(value);
+      } on FormatException {
+        return null;
+      }
+    }
+
+    final link = IssueLink(
+      severity: parse('severity', IssueSeverity.fromJson),
+      status: parse('status', TreeIssueStatus.fromJson),
+      type: parse('type', TreeIssueType.fromJson),
+      sectionId: query['section'],
+      zoneId: query['zone'],
+      unassigned: query['assigned'] == 'no',
+    );
+    final empty = link.severity == null &&
+        link.status == null &&
+        link.type == null &&
+        link.sectionId == null &&
+        link.zoneId == null &&
+        !link.unassigned;
+    return empty ? null : link;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is IssueLink &&
+      other.severity == severity &&
+      other.status == status &&
+      other.type == type &&
+      other.sectionId == sectionId &&
+      other.zoneId == zoneId &&
+      other.unassigned == unassigned;
+
+  @override
+  int get hashCode =>
+      Object.hash(severity, status, type, sectionId, zoneId, unassigned);
+}
+
 class IssueWorkspaceController extends ChangeNotifier {
   IssueWorkspaceController({
     required String farmId,
@@ -33,6 +96,11 @@ class IssueWorkspaceController extends ChangeNotifier {
   IssueAgeFilter ageFilter = IssueAgeFilter.any;
   IssueAssignmentFilter assignmentFilter = IssueAssignmentFilter.all;
   IssueSource? sourceFilter;
+
+  /// An irrigation zone, from a dashboard link; [_zoneTreeIds] are its
+  /// trees (the issue rows carry the tree, not the zone).
+  String? zoneFilter;
+  Set<String> _zoneTreeIds = const <String>{};
   IssueWorkspaceView view = IssueWorkspaceView.active;
   bool onlyUnclaimed = false;
   Object? error;
@@ -107,7 +175,34 @@ class IssueWorkspaceController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Applies a dashboard link: the active list with only [link]'s filters.
+  void applyLink(IssueLink link, {Set<String> zoneTreeIds = const <String>{}}) {
+    typeFilter = link.type;
+    severityFilter = link.severity;
+    issueStatusFilter = link.status;
+    sectionFilter = link.sectionId;
+    ageFilter = IssueAgeFilter.any;
+    assignmentFilter = link.unassigned
+        ? IssueAssignmentFilter.unassigned
+        : IssueAssignmentFilter.all;
+    sourceFilter = null;
+    zoneFilter = link.zoneId;
+    _zoneTreeIds = link.zoneId == null ? const <String>{} : zoneTreeIds;
+    view = IssueWorkspaceView.active;
+    _applyFilters();
+    notifyListeners();
+  }
+
+  void clearZone() {
+    zoneFilter = null;
+    _zoneTreeIds = const <String>{};
+    _applyFilters();
+    notifyListeners();
+  }
+
   void resetManagerFilters() {
+    zoneFilter = null;
+    _zoneTreeIds = const <String>{};
     typeFilter = null;
     severityFilter = null;
     issueStatusFilter = null;
@@ -250,6 +345,7 @@ class IssueWorkspaceController extends ChangeNotifier {
                     ? item.hasAssignment
                     : !item.hasAssignment)) &&
             (sourceFilter == null || item.source == sourceFilter) &&
+            (zoneFilter == null || _zoneTreeIds.contains(item.treeId)) &&
             (!onlyUnclaimed || !item.isClaimed))
         .toList(growable: false);
   }

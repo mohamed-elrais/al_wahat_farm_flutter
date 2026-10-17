@@ -228,6 +228,7 @@ class OfflineTaskRepository implements TaskRepository {
       plannedStartTime: draft.plannedStartTime,
       plannedDurationMinutes: draft.plannedDurationMinutes,
       dueAt: draft.dueAt,
+      assigneeIds: draft.assigneeProfileIds,
     );
     rows.insert(0, task.toJson());
     await _cache.write(key, jsonEncode(rows));

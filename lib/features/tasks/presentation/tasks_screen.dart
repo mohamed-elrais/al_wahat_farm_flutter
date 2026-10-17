@@ -31,6 +31,8 @@ class TasksScreen extends StatefulWidget {
     this.onOpenInspection,
     this.onCreateTask,
     this.onOpenReviews,
+    this.initialFocus,
+    this.initialPersonId,
     super.key,
   });
 
@@ -43,6 +45,10 @@ class TasksScreen extends StatefulWidget {
   final VoidCallback? onCreateTask;
   final VoidCallback? onOpenReviews;
 
+  /// A dashboard link's filter (`/tasks?focus=overdue&person=<id>`).
+  final TaskFocus? initialFocus;
+  final String? initialPersonId;
+
   @override
   State<TasksScreen> createState() => _TasksScreenState();
 }
@@ -53,13 +59,32 @@ class _TasksScreenState extends State<TasksScreen> with SectionReturnAware {
   late DateTime _selectedDate;
   late DateTime _visibleMonth;
   final GlobalKey _calendarResultsKey = GlobalKey();
+  TaskFocus? _focus;
+  String? _personId;
 
   @override
   void initState() {
     super.initState();
     _selectedDate = _currentDate();
     _visibleMonth = DateTime(_selectedDate.year, _selectedDate.month);
+    _focus = widget.initialFocus;
+    _personId = widget.initialPersonId;
   }
+
+  /// The Tasks tab stays alive, so a new dashboard link arrives as an
+  /// update.
+  @override
+  void didUpdateWidget(TasksScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialFocus != oldWidget.initialFocus ||
+        widget.initialPersonId != oldWidget.initialPersonId) {
+      _focus = widget.initialFocus;
+      _personId = widget.initialPersonId;
+      if (_hasLinkFilter) _pageView = TaskPageView.list;
+    }
+  }
+
+  bool get _hasLinkFilter => _focus != null || _personId != null;
 
   /// Returning to the Tasks section re-pulls the list (new/updated tasks
   /// from schedules, reviews or other members) while keeping the current
@@ -103,9 +128,23 @@ class _TasksScreenState extends State<TasksScreen> with SectionReturnAware {
   ) {
     final snapshot = controller.snapshot;
     final today = _currentDate();
-    final listTasks = _view == TaskListView.today
-        ? controller.tasksForDay(today)
-        : snapshot.tasks;
+    if (_personId != null &&
+        controller.assignableMembers.isEmpty &&
+        !controller.membersLoading &&
+        controller.membersError == null) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => controller.loadAssignableMembers(),
+      );
+    }
+    final listTasks = _hasLinkFilter
+        ? controller.tasksMatching(
+            today: today,
+            focus: _focus,
+            personId: _personId,
+          )
+        : _view == TaskListView.today
+            ? controller.tasksForDay(today)
+            : snapshot.tasks;
     final calendarTasks = controller.tasksForDay(_selectedDate);
     return RefreshIndicator(
       onRefresh: controller.refresh,
@@ -183,7 +222,17 @@ class _TasksScreenState extends State<TasksScreen> with SectionReturnAware {
                   setState(() => _pageView = selection.single);
                 },
               ),
-              if (_pageView == TaskPageView.list) ...<Widget>[
+              if (_pageView == TaskPageView.list && _hasLinkFilter)
+                InputChip(
+                  key: const Key('tasks-link-filter'),
+                  label: Text(_linkFilterLabel(context, controller)),
+                  selected: true,
+                  showCheckmark: false,
+                  onDeleted: _clearLinkFilter,
+                  deleteButtonTooltipMessage: context.l10n.tasksFilterClear,
+                  onPressed: _clearLinkFilter,
+                )
+              else if (_pageView == TaskPageView.list) ...<Widget>[
                 ChoiceChip(
                   key: const Key('tasks-today-filter'),
                   label: Text(context.l10n.tasksFilterToday),
@@ -256,7 +305,13 @@ class _TasksScreenState extends State<TasksScreen> with SectionReturnAware {
                 ),
               ),
             if (_pageView == TaskPageView.list) ...<Widget>[
-              if (listTasks.isEmpty)
+              if (listTasks.isEmpty && _hasLinkFilter)
+                _TaskMessage(
+                  icon: Icons.task_alt_outlined,
+                  title: context.l10n.tasksFilterEmptyTitle,
+                  message: context.l10n.tasksFilterEmptyMessage,
+                )
+              else if (listTasks.isEmpty)
                 _TaskMessage(
                   icon: Icons.task_alt_outlined,
                   title: _view == TaskListView.today
@@ -352,6 +407,40 @@ class _TasksScreenState extends State<TasksScreen> with SectionReturnAware {
     } else {
       context.go('/tasks/${task.id}');
     }
+  }
+
+  String _linkFilterLabel(
+    BuildContext context,
+    TaskWorkspaceController controller,
+  ) {
+    final l10n = context.l10n;
+    final parts = <String>[
+      if (_focus != null)
+        switch (_focus!) {
+          TaskFocus.overdue => l10n.tasksFocusOverdue,
+          TaskFocus.review => l10n.tasksFocusReview,
+          TaskFocus.unassigned => l10n.tasksFocusUnassigned,
+          TaskFocus.inProgress => l10n.tasksFocusInProgress,
+        },
+      if (_personId != null) _personName(controller) ?? l10n.tasksFocusPerson,
+    ];
+    return parts.join(' · ');
+  }
+
+  String? _personName(TaskWorkspaceController controller) {
+    for (final member in controller.assignableMembers) {
+      if (member.profileId == _personId) return member.fullName;
+    }
+    return null;
+  }
+
+  void _clearLinkFilter() {
+    setState(() {
+      _focus = null;
+      _personId = null;
+      _view = TaskListView.all;
+    });
+    context.go('/tasks');
   }
 
   void _selectCalendarDate(DateTime date) {

@@ -1,5 +1,6 @@
 import 'package:al_wahat_farm_flutter/app/theme/app_tokens.dart';
 import 'package:al_wahat_farm_flutter/app/theme/app_visuals.dart';
+import 'package:al_wahat_farm_flutter/features/dashboard/domain/dashboard_attention.dart';
 import 'package:al_wahat_farm_flutter/features/inventory/domain/inventory_models.dart';
 import 'package:al_wahat_farm_flutter/features/issues/domain/issue_workspace.dart';
 import 'package:al_wahat_farm_flutter/features/issues/domain/tree_issue.dart';
@@ -33,6 +34,7 @@ void main() {
     'inventory categories': [
       for (final code in inventoryCategoryCodes) inventoryCategoryVisual(code),
     ],
+    'dashboard attention': [for (final v in AttentionKind.values) v.visual],
   };
 
   double contrast(Color a, Color b) {

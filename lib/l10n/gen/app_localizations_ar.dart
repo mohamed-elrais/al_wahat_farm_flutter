@@ -3120,4 +3120,371 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get pushOn => 'التنبيهات مفعّلة على هذا الهاتف.';
+
+  @override
+  String get tasksFilterClear => 'إزالة التصفية';
+
+  @override
+  String get tasksFilterEmptyTitle => 'لا يوجد شيء هنا';
+
+  @override
+  String get tasksFilterEmptyMessage => 'لا توجد مهام تطابق هذه التصفية الآن.';
+
+  @override
+  String get tasksFocusOverdue => 'متأخرة';
+
+  @override
+  String get tasksFocusReview => 'بانتظار المراجعة';
+
+  @override
+  String get tasksFocusUnassigned => 'بدون مسؤول';
+
+  @override
+  String get tasksFocusInProgress => 'قيد التنفيذ';
+
+  @override
+  String get tasksFocusPerson => 'شخص واحد';
+
+  @override
+  String issuesZoneFilter(String zone) {
+    return 'منطقة الري $zone';
+  }
+
+  @override
+  String get dashboardUnavailable => 'لوحة المتابعة غير متاحة الآن.';
+
+  @override
+  String get dashboardTitle => 'لوحة متابعة المزرعة';
+
+  @override
+  String get dashboardAllClear => 'لا شيء ينتظرك اليوم';
+
+  @override
+  String dashboardNeedsYou(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count أمر ينتظرك اليوم',
+      many: '$count أمرًا ينتظرك اليوم',
+      few: '$count أمور تنتظرك اليوم',
+      two: 'أمران ينتظرانك اليوم',
+      one: 'أمر واحد ينتظرك اليوم',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dashboardWholeFarm => 'المزرعة كلها';
+
+  @override
+  String dashboardSection(String code) {
+    return 'القسم $code';
+  }
+
+  @override
+  String get dashboardPeriodToday => 'اليوم';
+
+  @override
+  String dashboardPeriodDays(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days يومًا',
+      few: '$days أيام',
+      two: 'يومان',
+      one: 'يوم',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dashboardUpdatedAt(String time) {
+    return 'آخر تحديث $time';
+  }
+
+  @override
+  String dashboardOfflineSince(String time) {
+    return 'بدون اتصال · أرقام الساعة $time';
+  }
+
+  @override
+  String get dashboardRefresh => 'تحديث';
+
+  @override
+  String get dashboardLoadFailedTitle => 'تعذّر تحميل لوحة المتابعة';
+
+  @override
+  String get dashboardLoadFailedMessage => 'تأكد من الاتصال ثم حاول مرة أخرى.';
+
+  @override
+  String get dashboardNever => 'لم يحدث';
+
+  @override
+  String get dashboardToday => 'اليوم';
+
+  @override
+  String get dashboardYesterday => 'أمس';
+
+  @override
+  String dashboardDaysAgo(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'منذ $days يومًا',
+      few: 'منذ $days أيام',
+      two: 'منذ يومين',
+      one: 'منذ يوم',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dashboardAttentionEyebrow => 'قرار الآن';
+
+  @override
+  String get dashboardAttentionTitle => 'يحتاج انتباهك';
+
+  @override
+  String get dashboardAttentionNone => 'لا يوجد ما يحتاج قرارًا الآن.';
+
+  @override
+  String dashboardUrgentIssues(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مشكلة عاجلة',
+      few: '$count مشكلات عاجلة',
+      two: 'مشكلتان عاجلتان',
+      one: 'مشكلة عاجلة واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dashboardHighIssues(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مشكلة مرتفعة',
+      few: '$count مشكلات مرتفعة',
+      two: 'مشكلتان مرتفعتان',
+      one: 'مشكلة مرتفعة واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dashboardTasksToReview(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مهمة للمراجعة',
+      few: '$count مهام للمراجعة',
+      two: 'مهمتان للمراجعة',
+      one: 'مهمة واحدة للمراجعة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dashboardOverdueTasks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مهمة متأخرة',
+      few: '$count مهام متأخرة',
+      two: 'مهمتان متأخرتان',
+      one: 'مهمة متأخرة واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dashboardPeopleNotStarted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count شخصًا لم يبدؤوا العمل اليوم',
+      few: '$count أشخاص لم يبدؤوا العمل اليوم',
+      two: 'شخصان لم يبدآ العمل اليوم',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dashboardPersonNotStarted(String name) {
+    return '$name لم يبدأ العمل اليوم';
+  }
+
+  @override
+  String dashboardUnfinishedInspection(String section) {
+    return 'فحص لم يكتمل · القسم $section';
+  }
+
+  @override
+  String dashboardInspectionProgress(String progress, String when) {
+    return '$progress شجرة · آخر نشاط $when';
+  }
+
+  @override
+  String dashboardIssuesToConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مشكلة للتأكيد',
+      few: '$count مشكلات للتأكيد',
+      two: 'مشكلتان للتأكيد',
+      one: 'مشكلة واحدة للتأكيد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dashboardIssuesToConfirmHint => 'وُجدت أثناء فحص؛ أكّدها قبل الإصلاح';
+
+  @override
+  String dashboardUnassignedTasks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مهمة بدون مسؤول',
+      few: '$count مهام بدون مسؤول',
+      two: 'مهمتان بدون مسؤول',
+      one: 'مهمة واحدة بدون مسؤول',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dashboardStuckTasks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مهمة متوقفة قيد التنفيذ',
+      few: '$count مهام متوقفة قيد التنفيذ',
+      two: 'مهمتان متوقفتان قيد التنفيذ',
+      one: 'مهمة واحدة متوقفة قيد التنفيذ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dashboardIssuesWithoutTask(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مشكلة لا يعمل عليها أحد',
+      few: '$count مشكلات لا يعمل عليها أحد',
+      two: 'مشكلتان لا يعمل عليهما أحد',
+      one: 'مشكلة واحدة لا يعمل عليها أحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dashboardIssuesWithoutTaskHint => 'مفتوحة منذ أكثر من 7 أيام';
+
+  @override
+  String dashboardLowStock(String name) {
+    return 'مخزون منخفض: $name';
+  }
+
+  @override
+  String dashboardStockLeft(String amount) {
+    return 'المتبقي $amount من الحد الأدنى';
+  }
+
+  @override
+  String dashboardBlockedRun(String name) {
+    return 'جدول تخطّى موعدًا لنقص المخزون: $name';
+  }
+
+  @override
+  String dashboardNoMinimums(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count منتج بدون حد أدنى للمخزون',
+      few: '$count منتجات بدون حد أدنى للمخزون',
+      two: 'منتجان بدون حد أدنى للمخزون',
+      one: 'منتج واحد بدون حد أدنى للمخزون',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dashboardNoMinimumsHint => 'بدون حد أدنى لن يصلك تنبيه';
+
+  @override
+  String get dashboardActionOpen => 'فتح';
+
+  @override
+  String get dashboardActionReview => 'مراجعة';
+
+  @override
+  String get dashboardActionPlan => 'خطّط';
+
+  @override
+  String get dashboardActionAssign => 'إسناد';
+
+  @override
+  String get dashboardActionAddStock => 'إضافة';
+
+  @override
+  String get dashboardActionSet => 'ضبط';
+
+  @override
+  String get dashboardTodayEyebrow => 'هل يُنجز العمل؟';
+
+  @override
+  String get dashboardTodayTitle => 'عمل اليوم';
+
+  @override
+  String dashboardDoneOf(int done, int total) {
+    return 'تم $done من $total';
+  }
+
+  @override
+  String get dashboardNoTasksToday => 'لا توجد مهام مخططة لليوم.';
+
+  @override
+  String dashboardTodayBreakdown(int inProgress, int notStarted) {
+    return '$inProgress قيد التنفيذ · $notStarted لم تبدأ';
+  }
+
+  @override
+  String get dashboardNotStarted => 'لم يبدأ اليوم';
+
+  @override
+  String get dashboardNothingToday => 'لا شيء مخطط اليوم';
+
+  @override
+  String dashboardLastActivity(String time) {
+    return 'آخر نشاط $time';
+  }
+
+  @override
+  String dashboardPersonToday(int done, int total) {
+    return '$done / $total اليوم';
+  }
+
+  @override
+  String dashboardPersonOpen(int count) {
+    return '$count مفتوحة';
+  }
+
+  @override
+  String dashboardPersonOverdue(int count) {
+    return '$count متأخرة';
+  }
+
+  @override
+  String dashboardCall(String name) {
+    return 'اتصال بـ $name';
+  }
+
+  @override
+  String dashboardNumberCopied(String number) {
+    return 'تم نسخ الرقم: $number';
+  }
 }

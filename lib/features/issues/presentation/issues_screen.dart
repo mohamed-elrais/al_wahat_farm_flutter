@@ -9,6 +9,7 @@ import 'package:al_wahat_farm_flutter/core/widgets/option_visuals.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/paper_background.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/wahat_card.dart';
 import 'package:al_wahat_farm_flutter/features/auth/presentation/authenticated_gate.dart';
+import 'package:al_wahat_farm_flutter/features/dashboard/domain/owner_dashboard.dart';
 import 'package:al_wahat_farm_flutter/features/farm/domain/farm_hierarchy.dart';
 import 'package:al_wahat_farm_flutter/features/farm/presentation/farm_hierarchy_gate.dart';
 import 'package:al_wahat_farm_flutter/features/issues/domain/issue_workspace.dart';
@@ -20,8 +21,60 @@ import 'package:al_wahat_farm_flutter/shared/models/farm_role.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-class IssuesScreen extends StatelessWidget {
-  const IssuesScreen({this.connectivity, super.key});
+class IssuesScreen extends StatefulWidget {
+  const IssuesScreen({this.connectivity, this.link, super.key});
+
+  final ConnectivityController? connectivity;
+
+  /// A dashboard link's filters, applied when it opens or changes.
+  final IssueLink? link;
+
+  @override
+  State<IssuesScreen> createState() => _IssuesScreenState();
+}
+
+class _IssuesScreenState extends State<IssuesScreen> {
+  IssueLink? _applied;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _applyLink();
+  }
+
+  @override
+  void didUpdateWidget(IssuesScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _applyLink();
+  }
+
+  void _applyLink() {
+    final link = widget.link;
+    if (link == null || link == _applied) return;
+    final controller = IssueWorkspaceScope.maybeOf(context);
+    final hierarchy = FarmHierarchyScope.maybeOf(context)?.hierarchy;
+    if (controller == null || (link.zoneId != null && hierarchy == null)) {
+      return;
+    }
+    _applied = link;
+    final zoneTrees = link.zoneId == null
+        ? const <String>{}
+        : <String>{
+            for (final tree in hierarchy!.trees)
+              if (tree.irrigationZoneId == link.zoneId) tree.id,
+          };
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) controller.applyLink(link, zoneTreeIds: zoneTrees);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _IssuesView(connectivity: widget.connectivity);
+}
+
+class _IssuesView extends StatelessWidget {
+  const _IssuesView({this.connectivity});
 
   final ConnectivityController? connectivity;
 
@@ -69,6 +122,22 @@ class IssuesScreen extends StatelessWidget {
                     const SizedBox(height: 12),
                     _WorkspaceViewSwitch(controller: controller),
                     const SizedBox(height: 14),
+                  ],
+                  if (controller.zoneFilter != null) ...<Widget>[
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: InputChip(
+                        key: const Key('issues-zone-filter'),
+                        avatar: const Icon(Icons.water_drop_outlined, size: 18),
+                        label: Text(context.l10n.issuesZoneFilter(
+                          _zoneLabel(hierarchy, controller.zoneFilter!),
+                        )),
+                        onDeleted: controller.clearZone,
+                        deleteButtonTooltipMessage:
+                            context.l10n.tasksFilterClear,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                   ],
                   _Filters(
                     controller: controller,
@@ -841,4 +910,17 @@ class _AssignmentChoice {
 
   final String profileId;
   final bool requiresEngineerReview;
+}
+
+String _zoneLabel(FarmHierarchy hierarchy, String zoneId) {
+  for (final zone in hierarchy.zones) {
+    if (zone.id != zoneId) continue;
+    for (final section in hierarchy.sections) {
+      if (section.id == zone.sectionId) {
+        return '${section.code} · ${shortZoneCode(zone.code)}';
+      }
+    }
+    return shortZoneCode(zone.code);
+  }
+  return zoneId;
 }

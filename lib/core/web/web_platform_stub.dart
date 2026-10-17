@@ -58,3 +58,6 @@ Future<String?> webPushSubscribe(String publicKey) async => null;
 Future<String?> webPushCurrentSubscription() async => null;
 
 void setAppBadge(int count) {}
+
+/// Opens the phone's dialer on [number]; false where that isn't possible.
+bool openPhoneDialer(String number) => false;

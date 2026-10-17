@@ -7,6 +7,8 @@ import 'package:al_wahat_farm_flutter/core/widgets/paper_background.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/section_refresh.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/storage_status.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/wahat_card.dart';
+import 'package:al_wahat_farm_flutter/features/auth/presentation/authenticated_gate.dart';
+import 'package:al_wahat_farm_flutter/features/dashboard/presentation/owner_dashboard_screen.dart';
 import 'package:al_wahat_farm_flutter/features/farm/presentation/farm_hierarchy_gate.dart';
 import 'package:al_wahat_farm_flutter/features/issues/presentation/issue_workspace_controller.dart';
 import 'package:al_wahat_farm_flutter/features/notifications/presentation/push_setup_card.dart';
@@ -36,7 +38,16 @@ class _HomeScreenState extends State<HomeScreen> with SectionReturnAware {
   }
 
   @override
-  Widget build(BuildContext context) => PaperBackground(
+  Widget build(BuildContext context) {
+    final role =
+        OperationalContextScope.maybeOf(context)?.selectedMembership.role;
+    if (role != null && role.canManageTasks) {
+      return OwnerDashboardScreen(today: widget.today);
+    }
+    return _workerHome(context);
+  }
+
+  Widget _workerHome(BuildContext context) => PaperBackground(
         child: LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
             final tablet = constraints.maxWidth >= AppBreakpoints.tablet;

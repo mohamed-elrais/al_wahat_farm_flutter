@@ -3091,4 +3091,333 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pushOn => 'Notifications are on for this phone.';
+
+  @override
+  String get tasksFilterClear => 'Clear filter';
+
+  @override
+  String get tasksFilterEmptyTitle => 'Nothing here';
+
+  @override
+  String get tasksFilterEmptyMessage => 'No tasks match this filter right now.';
+
+  @override
+  String get tasksFocusOverdue => 'Overdue';
+
+  @override
+  String get tasksFocusReview => 'Waiting for review';
+
+  @override
+  String get tasksFocusUnassigned => 'Nobody assigned';
+
+  @override
+  String get tasksFocusInProgress => 'In progress';
+
+  @override
+  String get tasksFocusPerson => 'One person';
+
+  @override
+  String issuesZoneFilter(String zone) {
+    return 'Zone $zone';
+  }
+
+  @override
+  String get dashboardUnavailable => 'The dashboard is not available right now.';
+
+  @override
+  String get dashboardTitle => 'Farm dashboard';
+
+  @override
+  String get dashboardAllClear => 'All clear today';
+
+  @override
+  String dashboardNeedsYou(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count things need you today',
+      one: '1 thing needs you today',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dashboardWholeFarm => 'Whole farm';
+
+  @override
+  String dashboardSection(String code) {
+    return 'Section $code';
+  }
+
+  @override
+  String get dashboardPeriodToday => 'Today';
+
+  @override
+  String dashboardPeriodDays(int days) {
+    return '$days days';
+  }
+
+  @override
+  String dashboardUpdatedAt(String time) {
+    return 'Updated $time';
+  }
+
+  @override
+  String dashboardOfflineSince(String time) {
+    return 'Offline · numbers from $time';
+  }
+
+  @override
+  String get dashboardRefresh => 'Refresh';
+
+  @override
+  String get dashboardLoadFailedTitle => 'The dashboard could not load';
+
+  @override
+  String get dashboardLoadFailedMessage => 'Check the connection and try again.';
+
+  @override
+  String get dashboardNever => 'never';
+
+  @override
+  String get dashboardToday => 'today';
+
+  @override
+  String get dashboardYesterday => 'yesterday';
+
+  @override
+  String dashboardDaysAgo(int days) {
+    return '$days days ago';
+  }
+
+  @override
+  String get dashboardAttentionEyebrow => 'Decide now';
+
+  @override
+  String get dashboardAttentionTitle => 'Needs your attention';
+
+  @override
+  String get dashboardAttentionNone => 'Nothing needs a decision right now.';
+
+  @override
+  String dashboardUrgentIssues(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count urgent issues',
+      one: '1 urgent issue',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dashboardHighIssues(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count high issues',
+      one: '1 high issue',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dashboardTasksToReview(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tasks to review',
+      one: '1 task to review',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dashboardOverdueTasks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count overdue tasks',
+      one: '1 overdue task',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dashboardPeopleNotStarted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count people have not started today',
+      one: '1 person has not started today',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dashboardPersonNotStarted(String name) {
+    return '$name has not started today';
+  }
+
+  @override
+  String dashboardUnfinishedInspection(String section) {
+    return 'Unfinished inspection · Section $section';
+  }
+
+  @override
+  String dashboardInspectionProgress(String progress, String when) {
+    return '$progress trees · last $when';
+  }
+
+  @override
+  String dashboardIssuesToConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count issues to confirm',
+      one: '1 issue to confirm',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dashboardIssuesToConfirmHint => 'Found in an inspection; confirm before fixing';
+
+  @override
+  String dashboardUnassignedTasks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tasks with nobody assigned',
+      one: '1 task with nobody assigned',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dashboardStuckTasks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tasks stuck in progress',
+      one: '1 task stuck in progress',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dashboardIssuesWithoutTask(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count issues nobody is fixing',
+      one: '1 issue nobody is fixing',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dashboardIssuesWithoutTaskHint => 'Open more than 7 days';
+
+  @override
+  String dashboardLowStock(String name) {
+    return 'Low stock: $name';
+  }
+
+  @override
+  String dashboardStockLeft(String amount) {
+    return '$amount left of the minimum';
+  }
+
+  @override
+  String dashboardBlockedRun(String name) {
+    return 'Schedule skipped for stock: $name';
+  }
+
+  @override
+  String dashboardNoMinimums(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count products have no minimum stock',
+      one: '1 product has no minimum stock',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dashboardNoMinimumsHint => 'Without a minimum they never warn';
+
+  @override
+  String get dashboardActionOpen => 'Open';
+
+  @override
+  String get dashboardActionReview => 'Review';
+
+  @override
+  String get dashboardActionPlan => 'Plan';
+
+  @override
+  String get dashboardActionAssign => 'Assign';
+
+  @override
+  String get dashboardActionAddStock => 'Add';
+
+  @override
+  String get dashboardActionSet => 'Set';
+
+  @override
+  String get dashboardTodayEyebrow => 'Is the work getting done?';
+
+  @override
+  String get dashboardTodayTitle => 'Today\'s work';
+
+  @override
+  String dashboardDoneOf(int done, int total) {
+    return '$done of $total done';
+  }
+
+  @override
+  String get dashboardNoTasksToday => 'No tasks are planned for today.';
+
+  @override
+  String dashboardTodayBreakdown(int inProgress, int notStarted) {
+    return '$inProgress in progress · $notStarted not started';
+  }
+
+  @override
+  String get dashboardNotStarted => 'Not started today';
+
+  @override
+  String get dashboardNothingToday => 'Nothing planned today';
+
+  @override
+  String dashboardLastActivity(String time) {
+    return 'Last activity $time';
+  }
+
+  @override
+  String dashboardPersonToday(int done, int total) {
+    return '$done / $total today';
+  }
+
+  @override
+  String dashboardPersonOpen(int count) {
+    return '$count open';
+  }
+
+  @override
+  String dashboardPersonOverdue(int count) {
+    return '$count overdue';
+  }
+
+  @override
+  String dashboardCall(String name) {
+    return 'Call $name';
+  }
+
+  @override
+  String dashboardNumberCopied(String number) {
+    return 'Number copied: $number';
+  }
 }

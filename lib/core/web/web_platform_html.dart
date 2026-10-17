@@ -282,3 +282,16 @@ void setAppBadge(int count) {
   if (push == null) return;
   js_util.callMethod<Object?>(push, 'setBadge', <Object?>[count]);
 }
+
+/// Opens the phone's dialer through a `tel:` link. Desktop browsers may
+/// offer a calling app instead.
+bool openPhoneDialer(String number) {
+  final digits = number.replaceAll(RegExp(r'[^0-9+]'), '');
+  if (digits.isEmpty) return false;
+  try {
+    html.AnchorElement(href: 'tel:$digits').click();
+    return true;
+  } catch (_) {
+    return false;
+  }
+}

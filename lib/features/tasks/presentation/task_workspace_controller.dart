@@ -7,6 +7,36 @@ import 'package:flutter/widgets.dart';
 
 enum TaskWorkspaceStatus { idle, loading, ready, failure }
 
+/// The task lists the owner dashboard links to (`/tasks?focus=`).
+enum TaskFocus {
+  overdue,
+  review,
+  unassigned,
+  inProgress;
+
+  String get wireValue => switch (this) {
+        overdue => 'overdue',
+        review => 'review',
+        unassigned => 'unassigned',
+        inProgress => 'in_progress',
+      };
+
+  static TaskFocus? tryParse(String? value) {
+    for (final focus in values) {
+      if (focus.wireValue == value) return focus;
+    }
+    return null;
+  }
+}
+
+/// Still to be done by someone: not finished, waiting for review or
+/// cancelled. Matches the dashboard's "open".
+bool isOpenTask(FarmTask task) =>
+    task.status == TaskStatus.draft ||
+    task.status == TaskStatus.assigned ||
+    task.status == TaskStatus.inProgress ||
+    task.status == TaskStatus.returned;
+
 class TaskWorkspaceSnapshot {
   TaskWorkspaceSnapshot({
     required this.status,
@@ -111,6 +141,41 @@ class TaskWorkspaceController extends ChangeNotifier {
       counts.update(date, (count) => count + 1, ifAbsent: () => 1);
     }
     return Map<DateTime, int>.unmodifiable(counts);
+  }
+
+  /// Tasks for a dashboard link: [focus] narrows to one kind, [personId] to
+  /// one person's open work and today's tasks. Newest date first.
+  List<FarmTask> tasksMatching({
+    required DateTime today,
+    TaskFocus? focus,
+    String? personId,
+  }) {
+    final day = _dateOnly(today);
+    final matches = _snapshot.tasks.where((task) {
+      final date = _effectiveTaskDate(task);
+      final open = isOpenTask(task);
+      final focusMatch = switch (focus) {
+        null => true,
+        TaskFocus.overdue => open && date != null && date.isBefore(day),
+        TaskFocus.review => task.status == TaskStatus.needsEngineerReview,
+        TaskFocus.unassigned => open && task.assigneeIds.isEmpty,
+        TaskFocus.inProgress => task.status == TaskStatus.inProgress,
+      };
+      final personMatch = personId == null ||
+          (task.assigneeIds.contains(personId) &&
+              (open || date == day) &&
+              task.status != TaskStatus.cancelled);
+      return focusMatch && personMatch;
+    }).toList();
+    matches.sort((a, b) {
+      final left = _effectiveTaskDate(a);
+      final right = _effectiveTaskDate(b);
+      if (left == null || right == null) {
+        return left == null ? (right == null ? 0 : 1) : -1;
+      }
+      return right.compareTo(left);
+    });
+    return List<FarmTask>.unmodifiable(matches);
   }
 
   FarmTask? taskById(String id) {

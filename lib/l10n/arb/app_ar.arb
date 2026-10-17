@@ -1276,5 +1276,165 @@
   "pushNeedsInstall": "لاستلام التنبيهات على الآيفون، افتح التطبيق من الشاشة الرئيسية (مشاركة ثم إضافة إلى الشاشة الرئيسية).",
   "pushDenied": "التنبيهات محظورة لهذا التطبيق. فعّلها من إعدادات الهاتف.",
   "pushFailed": "تعذّر تفعيل التنبيهات. حاول مرة أخرى.",
-  "pushOn": "التنبيهات مفعّلة على هذا الهاتف."
+  "pushOn": "التنبيهات مفعّلة على هذا الهاتف.",
+  "tasksFilterClear": "إزالة التصفية",
+  "tasksFilterEmptyTitle": "لا يوجد شيء هنا",
+  "tasksFilterEmptyMessage": "لا توجد مهام تطابق هذه التصفية الآن.",
+  "tasksFocusOverdue": "متأخرة",
+  "tasksFocusReview": "بانتظار المراجعة",
+  "tasksFocusUnassigned": "بدون مسؤول",
+  "tasksFocusInProgress": "قيد التنفيذ",
+  "tasksFocusPerson": "شخص واحد",
+  "issuesZoneFilter": "منطقة الري {zone}",
+  "@issuesZoneFilter": {
+    "placeholders": {"zone": {"type": "String"}}
+  },
+  "dashboardUnavailable": "لوحة المتابعة غير متاحة الآن.",
+  "dashboardTitle": "لوحة متابعة المزرعة",
+  "dashboardAllClear": "لا شيء ينتظرك اليوم",
+  "dashboardNeedsYou": "{count, plural, =1{أمر واحد ينتظرك اليوم} =2{أمران ينتظرانك اليوم} few{{count} أمور تنتظرك اليوم} many{{count} أمرًا ينتظرك اليوم} other{{count} أمر ينتظرك اليوم}}",
+  "@dashboardNeedsYou": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardWholeFarm": "المزرعة كلها",
+  "dashboardSection": "القسم {code}",
+  "@dashboardSection": {
+    "placeholders": {"code": {"type": "String"}}
+  },
+  "dashboardPeriodToday": "اليوم",
+  "dashboardPeriodDays": "{days, plural, =1{يوم} =2{يومان} few{{days} أيام} other{{days} يومًا}}",
+  "@dashboardPeriodDays": {
+    "placeholders": {"days": {"type": "int"}}
+  },
+  "dashboardUpdatedAt": "آخر تحديث {time}",
+  "@dashboardUpdatedAt": {
+    "placeholders": {"time": {"type": "String"}}
+  },
+  "dashboardOfflineSince": "بدون اتصال · أرقام الساعة {time}",
+  "@dashboardOfflineSince": {
+    "placeholders": {"time": {"type": "String"}}
+  },
+  "dashboardRefresh": "تحديث",
+  "dashboardLoadFailedTitle": "تعذّر تحميل لوحة المتابعة",
+  "dashboardLoadFailedMessage": "تأكد من الاتصال ثم حاول مرة أخرى.",
+  "dashboardNever": "لم يحدث",
+  "dashboardToday": "اليوم",
+  "dashboardYesterday": "أمس",
+  "dashboardDaysAgo": "{days, plural, =1{منذ يوم} =2{منذ يومين} few{منذ {days} أيام} other{منذ {days} يومًا}}",
+  "@dashboardDaysAgo": {
+    "placeholders": {"days": {"type": "int"}}
+  },
+  "dashboardAttentionEyebrow": "قرار الآن",
+  "dashboardAttentionTitle": "يحتاج انتباهك",
+  "dashboardAttentionNone": "لا يوجد ما يحتاج قرارًا الآن.",
+  "dashboardUrgentIssues": "{count, plural, =1{مشكلة عاجلة واحدة} =2{مشكلتان عاجلتان} few{{count} مشكلات عاجلة} other{{count} مشكلة عاجلة}}",
+  "@dashboardUrgentIssues": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardHighIssues": "{count, plural, =1{مشكلة مرتفعة واحدة} =2{مشكلتان مرتفعتان} few{{count} مشكلات مرتفعة} other{{count} مشكلة مرتفعة}}",
+  "@dashboardHighIssues": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardTasksToReview": "{count, plural, =1{مهمة واحدة للمراجعة} =2{مهمتان للمراجعة} few{{count} مهام للمراجعة} other{{count} مهمة للمراجعة}}",
+  "@dashboardTasksToReview": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardOverdueTasks": "{count, plural, =1{مهمة متأخرة واحدة} =2{مهمتان متأخرتان} few{{count} مهام متأخرة} other{{count} مهمة متأخرة}}",
+  "@dashboardOverdueTasks": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardPeopleNotStarted": "{count, plural, =2{شخصان لم يبدآ العمل اليوم} few{{count} أشخاص لم يبدؤوا العمل اليوم} other{{count} شخصًا لم يبدؤوا العمل اليوم}}",
+  "@dashboardPeopleNotStarted": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardPersonNotStarted": "{name} لم يبدأ العمل اليوم",
+  "@dashboardPersonNotStarted": {
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "dashboardUnfinishedInspection": "فحص لم يكتمل · القسم {section}",
+  "@dashboardUnfinishedInspection": {
+    "placeholders": {"section": {"type": "String"}}
+  },
+  "dashboardInspectionProgress": "{progress} شجرة · آخر نشاط {when}",
+  "@dashboardInspectionProgress": {
+    "placeholders": {"progress": {"type": "String"}, "when": {"type": "String"}}
+  },
+  "dashboardIssuesToConfirm": "{count, plural, =1{مشكلة واحدة للتأكيد} =2{مشكلتان للتأكيد} few{{count} مشكلات للتأكيد} other{{count} مشكلة للتأكيد}}",
+  "@dashboardIssuesToConfirm": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardIssuesToConfirmHint": "وُجدت أثناء فحص؛ أكّدها قبل الإصلاح",
+  "dashboardUnassignedTasks": "{count, plural, =1{مهمة واحدة بدون مسؤول} =2{مهمتان بدون مسؤول} few{{count} مهام بدون مسؤول} other{{count} مهمة بدون مسؤول}}",
+  "@dashboardUnassignedTasks": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardStuckTasks": "{count, plural, =1{مهمة واحدة متوقفة قيد التنفيذ} =2{مهمتان متوقفتان قيد التنفيذ} few{{count} مهام متوقفة قيد التنفيذ} other{{count} مهمة متوقفة قيد التنفيذ}}",
+  "@dashboardStuckTasks": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardIssuesWithoutTask": "{count, plural, =1{مشكلة واحدة لا يعمل عليها أحد} =2{مشكلتان لا يعمل عليهما أحد} few{{count} مشكلات لا يعمل عليها أحد} other{{count} مشكلة لا يعمل عليها أحد}}",
+  "@dashboardIssuesWithoutTask": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardIssuesWithoutTaskHint": "مفتوحة منذ أكثر من 7 أيام",
+  "dashboardLowStock": "مخزون منخفض: {name}",
+  "@dashboardLowStock": {
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "dashboardStockLeft": "المتبقي {amount} من الحد الأدنى",
+  "@dashboardStockLeft": {
+    "placeholders": {"amount": {"type": "String"}}
+  },
+  "dashboardBlockedRun": "جدول تخطّى موعدًا لنقص المخزون: {name}",
+  "@dashboardBlockedRun": {
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "dashboardNoMinimums": "{count, plural, =1{منتج واحد بدون حد أدنى للمخزون} =2{منتجان بدون حد أدنى للمخزون} few{{count} منتجات بدون حد أدنى للمخزون} other{{count} منتج بدون حد أدنى للمخزون}}",
+  "@dashboardNoMinimums": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardNoMinimumsHint": "بدون حد أدنى لن يصلك تنبيه",
+  "dashboardActionOpen": "فتح",
+  "dashboardActionReview": "مراجعة",
+  "dashboardActionPlan": "خطّط",
+  "dashboardActionAssign": "إسناد",
+  "dashboardActionAddStock": "إضافة",
+  "dashboardActionSet": "ضبط",
+  "dashboardTodayEyebrow": "هل يُنجز العمل؟",
+  "dashboardTodayTitle": "عمل اليوم",
+  "dashboardDoneOf": "تم {done} من {total}",
+  "@dashboardDoneOf": {
+    "placeholders": {"done": {"type": "int"}, "total": {"type": "int"}}
+  },
+  "dashboardNoTasksToday": "لا توجد مهام مخططة لليوم.",
+  "dashboardTodayBreakdown": "{inProgress} قيد التنفيذ · {notStarted} لم تبدأ",
+  "@dashboardTodayBreakdown": {
+    "placeholders": {"inProgress": {"type": "int"}, "notStarted": {"type": "int"}}
+  },
+  "dashboardNotStarted": "لم يبدأ اليوم",
+  "dashboardNothingToday": "لا شيء مخطط اليوم",
+  "dashboardLastActivity": "آخر نشاط {time}",
+  "@dashboardLastActivity": {
+    "placeholders": {"time": {"type": "String"}}
+  },
+  "dashboardPersonToday": "{done} / {total} اليوم",
+  "@dashboardPersonToday": {
+    "placeholders": {"done": {"type": "int"}, "total": {"type": "int"}}
+  },
+  "dashboardPersonOpen": "{count} مفتوحة",
+  "@dashboardPersonOpen": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardPersonOverdue": "{count} متأخرة",
+  "@dashboardPersonOverdue": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardCall": "اتصال بـ {name}",
+  "@dashboardCall": {
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "dashboardNumberCopied": "تم نسخ الرقم: {number}",
+  "@dashboardNumberCopied": {
+    "placeholders": {"number": {"type": "String"}}
+  }
 }

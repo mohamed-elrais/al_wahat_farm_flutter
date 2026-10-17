@@ -12,6 +12,7 @@ import 'package:al_wahat_farm_flutter/core/widgets/wahat_card.dart';
 import 'package:al_wahat_farm_flutter/features/auth/data/operational_context_repository.dart';
 import 'package:al_wahat_farm_flutter/features/auth/domain/operational_context.dart';
 import 'package:al_wahat_farm_flutter/features/auth/presentation/auth_bootstrap_controller.dart';
+import 'package:al_wahat_farm_flutter/features/dashboard/presentation/dashboard_controller.dart';
 import 'package:al_wahat_farm_flutter/features/farm/presentation/farm_hierarchy_gate.dart';
 import 'package:al_wahat_farm_flutter/features/issues/data/issue_mutation_executor.dart';
 import 'package:al_wahat_farm_flutter/features/issues/data/issue_photo_service.dart';
@@ -247,12 +248,15 @@ class _AuthenticatedGateState extends State<AuthenticatedGate> {
                     repository: _taskRepository ??
                         SupabaseTaskRepository(Supabase.instance.client),
                     child: NotificationsProvider(
-                      child: _syncEngine == null
-                          ? widget.child
-                          : SyncScope(
-                              engine: _syncEngine!,
-                              child: widget.child,
-                            ),
+                      child: _withDashboard(
+                        context,
+                        _syncEngine == null
+                            ? widget.child
+                            : SyncScope(
+                                engine: _syncEngine!,
+                                child: widget.child,
+                              ),
+                      ),
                     ),
                   ),
                 ),
@@ -268,6 +272,14 @@ class _AuthenticatedGateState extends State<AuthenticatedGate> {
           ),
       },
     );
+  }
+
+  /// Only the owner and the engineer have a dashboard (the database
+  /// refuses everyone else).
+  Widget _withDashboard(OperationalContext context, Widget child) {
+    final membership = context.selectedMembership;
+    if (!membership.role.canManageTasks) return child;
+    return DashboardProvider(farmId: membership.farm.id, child: child);
   }
 
   void _retry() {

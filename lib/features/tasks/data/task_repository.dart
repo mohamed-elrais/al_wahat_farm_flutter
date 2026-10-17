@@ -51,6 +51,9 @@ class SupabaseTaskRepository implements TaskRepository {
       'completed_by_profile_id, completed_at, approved_by_profile_id, '
       'approved_at, cancelled_by_profile_id, cancelled_at, '
       'cancellation_reason, created_at, updated_at';
+  /// The list also carries who is assigned, for the person filter.
+  static const taskListColumns =
+      '$taskColumns, task_assignments(assignee_profile_id, is_active)';
   static const assignmentColumns =
       'id, task_id, assignee_profile_id, assigned_by_profile_id, assigned_at, '
       'is_active, unassigned_at, created_at';
@@ -75,7 +78,7 @@ class SupabaseTaskRepository implements TaskRepository {
         while (true) {
           final result = await _client
               .from('tasks')
-              .select(taskColumns)
+              .select(taskListColumns)
               .eq('farm_id', farmId)
               .order('created_at', ascending: false)
               .range(offset, offset + taskPageSize - 1);

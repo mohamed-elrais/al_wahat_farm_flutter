@@ -13,6 +13,7 @@ import 'package:al_wahat_farm_flutter/features/inspections/presentation/inspecti
 import 'package:al_wahat_farm_flutter/features/inspections/presentation/inspection_runner_screen.dart';
 import 'package:al_wahat_farm_flutter/features/issues/presentation/issue_detail_screen.dart';
 import 'package:al_wahat_farm_flutter/features/issues/presentation/issue_report_screen.dart';
+import 'package:al_wahat_farm_flutter/features/issues/presentation/issue_workspace_controller.dart';
 import 'package:al_wahat_farm_flutter/features/issues/presentation/issues_screen.dart';
 import 'package:al_wahat_farm_flutter/features/map/presentation/farm_map_screen.dart';
 import 'package:al_wahat_farm_flutter/features/map/presentation/scanner_screen.dart';
@@ -28,6 +29,7 @@ import 'package:al_wahat_farm_flutter/features/sync/presentation/failed_ops_scre
 import 'package:al_wahat_farm_flutter/features/tasks/presentation/tasks_screen.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/presentation/task_create_screen.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/presentation/task_detail_screen.dart';
+import 'package:al_wahat_farm_flutter/features/tasks/presentation/task_workspace_controller.dart';
 import 'package:al_wahat_farm_flutter/features/trees/presentation/tree_detail_screen.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/app_shell.dart';
 import 'package:flutter/material.dart';
@@ -70,7 +72,9 @@ GoRouter createRouter(AppConfig config) {
               GoRoute(path: '/home', builder: (_, __) => const HomeScreen()),
               GoRoute(
                 path: '/issues',
-                builder: (_, __) => const IssuesScreen(),
+                builder: (_, state) => IssuesScreen(
+                  link: IssueLink.fromQuery(state.uri.queryParameters),
+                ),
                 routes: <RouteBase>[
                   GoRoute(
                     path: ':issueId',
@@ -117,7 +121,12 @@ GoRouter createRouter(AppConfig config) {
             routes: <RouteBase>[
               GoRoute(
                 path: '/tasks',
-                builder: (_, __) => const TasksScreen(),
+                builder: (_, state) => TasksScreen(
+                  initialFocus: TaskFocus.tryParse(
+                    state.uri.queryParameters['focus'],
+                  ),
+                  initialPersonId: state.uri.queryParameters['person'],
+                ),
                 routes: <RouteBase>[
                   GoRoute(
                     path: 'create',

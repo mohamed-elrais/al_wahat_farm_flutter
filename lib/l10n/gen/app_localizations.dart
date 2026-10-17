@@ -5456,6 +5456,408 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Notifications are on for this phone.'**
   String get pushOn;
+
+  /// No description provided for @tasksFilterClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear filter'**
+  String get tasksFilterClear;
+
+  /// No description provided for @tasksFilterEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here'**
+  String get tasksFilterEmptyTitle;
+
+  /// No description provided for @tasksFilterEmptyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'No tasks match this filter right now.'**
+  String get tasksFilterEmptyMessage;
+
+  /// No description provided for @tasksFocusOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdue'**
+  String get tasksFocusOverdue;
+
+  /// No description provided for @tasksFocusReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for review'**
+  String get tasksFocusReview;
+
+  /// No description provided for @tasksFocusUnassigned.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody assigned'**
+  String get tasksFocusUnassigned;
+
+  /// No description provided for @tasksFocusInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'In progress'**
+  String get tasksFocusInProgress;
+
+  /// No description provided for @tasksFocusPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'One person'**
+  String get tasksFocusPerson;
+
+  /// No description provided for @issuesZoneFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Zone {zone}'**
+  String issuesZoneFilter(String zone);
+
+  /// No description provided for @dashboardUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The dashboard is not available right now.'**
+  String get dashboardUnavailable;
+
+  /// No description provided for @dashboardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Farm dashboard'**
+  String get dashboardTitle;
+
+  /// No description provided for @dashboardAllClear.
+  ///
+  /// In en, this message translates to:
+  /// **'All clear today'**
+  String get dashboardAllClear;
+
+  /// No description provided for @dashboardNeedsYou.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 thing needs you today} other{{count} things need you today}}'**
+  String dashboardNeedsYou(int count);
+
+  /// No description provided for @dashboardWholeFarm.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole farm'**
+  String get dashboardWholeFarm;
+
+  /// No description provided for @dashboardSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Section {code}'**
+  String dashboardSection(String code);
+
+  /// No description provided for @dashboardPeriodToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get dashboardPeriodToday;
+
+  /// No description provided for @dashboardPeriodDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} days'**
+  String dashboardPeriodDays(int days);
+
+  /// No description provided for @dashboardUpdatedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated {time}'**
+  String dashboardUpdatedAt(String time);
+
+  /// No description provided for @dashboardOfflineSince.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline · numbers from {time}'**
+  String dashboardOfflineSince(String time);
+
+  /// No description provided for @dashboardRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get dashboardRefresh;
+
+  /// No description provided for @dashboardLoadFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The dashboard could not load'**
+  String get dashboardLoadFailedTitle;
+
+  /// No description provided for @dashboardLoadFailedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the connection and try again.'**
+  String get dashboardLoadFailedMessage;
+
+  /// No description provided for @dashboardNever.
+  ///
+  /// In en, this message translates to:
+  /// **'never'**
+  String get dashboardNever;
+
+  /// No description provided for @dashboardToday.
+  ///
+  /// In en, this message translates to:
+  /// **'today'**
+  String get dashboardToday;
+
+  /// No description provided for @dashboardYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'yesterday'**
+  String get dashboardYesterday;
+
+  /// No description provided for @dashboardDaysAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} days ago'**
+  String dashboardDaysAgo(int days);
+
+  /// No description provided for @dashboardAttentionEyebrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Decide now'**
+  String get dashboardAttentionEyebrow;
+
+  /// No description provided for @dashboardAttentionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs your attention'**
+  String get dashboardAttentionTitle;
+
+  /// No description provided for @dashboardAttentionNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing needs a decision right now.'**
+  String get dashboardAttentionNone;
+
+  /// No description provided for @dashboardUrgentIssues.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 urgent issue} other{{count} urgent issues}}'**
+  String dashboardUrgentIssues(int count);
+
+  /// No description provided for @dashboardHighIssues.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 high issue} other{{count} high issues}}'**
+  String dashboardHighIssues(int count);
+
+  /// No description provided for @dashboardTasksToReview.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 task to review} other{{count} tasks to review}}'**
+  String dashboardTasksToReview(int count);
+
+  /// No description provided for @dashboardOverdueTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 overdue task} other{{count} overdue tasks}}'**
+  String dashboardOverdueTasks(int count);
+
+  /// No description provided for @dashboardPeopleNotStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 person has not started today} other{{count} people have not started today}}'**
+  String dashboardPeopleNotStarted(int count);
+
+  /// No description provided for @dashboardPersonNotStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} has not started today'**
+  String dashboardPersonNotStarted(String name);
+
+  /// No description provided for @dashboardUnfinishedInspection.
+  ///
+  /// In en, this message translates to:
+  /// **'Unfinished inspection · Section {section}'**
+  String dashboardUnfinishedInspection(String section);
+
+  /// No description provided for @dashboardInspectionProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{progress} trees · last {when}'**
+  String dashboardInspectionProgress(String progress, String when);
+
+  /// No description provided for @dashboardIssuesToConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 issue to confirm} other{{count} issues to confirm}}'**
+  String dashboardIssuesToConfirm(int count);
+
+  /// No description provided for @dashboardIssuesToConfirmHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Found in an inspection; confirm before fixing'**
+  String get dashboardIssuesToConfirmHint;
+
+  /// No description provided for @dashboardUnassignedTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 task with nobody assigned} other{{count} tasks with nobody assigned}}'**
+  String dashboardUnassignedTasks(int count);
+
+  /// No description provided for @dashboardStuckTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 task stuck in progress} other{{count} tasks stuck in progress}}'**
+  String dashboardStuckTasks(int count);
+
+  /// No description provided for @dashboardIssuesWithoutTask.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 issue nobody is fixing} other{{count} issues nobody is fixing}}'**
+  String dashboardIssuesWithoutTask(int count);
+
+  /// No description provided for @dashboardIssuesWithoutTaskHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Open more than 7 days'**
+  String get dashboardIssuesWithoutTaskHint;
+
+  /// No description provided for @dashboardLowStock.
+  ///
+  /// In en, this message translates to:
+  /// **'Low stock: {name}'**
+  String dashboardLowStock(String name);
+
+  /// No description provided for @dashboardStockLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} left of the minimum'**
+  String dashboardStockLeft(String amount);
+
+  /// No description provided for @dashboardBlockedRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule skipped for stock: {name}'**
+  String dashboardBlockedRun(String name);
+
+  /// No description provided for @dashboardNoMinimums.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 product has no minimum stock} other{{count} products have no minimum stock}}'**
+  String dashboardNoMinimums(int count);
+
+  /// No description provided for @dashboardNoMinimumsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Without a minimum they never warn'**
+  String get dashboardNoMinimumsHint;
+
+  /// No description provided for @dashboardActionOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get dashboardActionOpen;
+
+  /// No description provided for @dashboardActionReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get dashboardActionReview;
+
+  /// No description provided for @dashboardActionPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan'**
+  String get dashboardActionPlan;
+
+  /// No description provided for @dashboardActionAssign.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign'**
+  String get dashboardActionAssign;
+
+  /// No description provided for @dashboardActionAddStock.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get dashboardActionAddStock;
+
+  /// No description provided for @dashboardActionSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Set'**
+  String get dashboardActionSet;
+
+  /// No description provided for @dashboardTodayEyebrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Is the work getting done?'**
+  String get dashboardTodayEyebrow;
+
+  /// No description provided for @dashboardTodayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s work'**
+  String get dashboardTodayTitle;
+
+  /// No description provided for @dashboardDoneOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total} done'**
+  String dashboardDoneOf(int done, int total);
+
+  /// No description provided for @dashboardNoTasksToday.
+  ///
+  /// In en, this message translates to:
+  /// **'No tasks are planned for today.'**
+  String get dashboardNoTasksToday;
+
+  /// No description provided for @dashboardTodayBreakdown.
+  ///
+  /// In en, this message translates to:
+  /// **'{inProgress} in progress · {notStarted} not started'**
+  String dashboardTodayBreakdown(int inProgress, int notStarted);
+
+  /// No description provided for @dashboardNotStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Not started today'**
+  String get dashboardNotStarted;
+
+  /// No description provided for @dashboardNothingToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing planned today'**
+  String get dashboardNothingToday;
+
+  /// No description provided for @dashboardLastActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Last activity {time}'**
+  String dashboardLastActivity(String time);
+
+  /// No description provided for @dashboardPersonToday.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} / {total} today'**
+  String dashboardPersonToday(int done, int total);
+
+  /// No description provided for @dashboardPersonOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} open'**
+  String dashboardPersonOpen(int count);
+
+  /// No description provided for @dashboardPersonOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} overdue'**
+  String dashboardPersonOverdue(int count);
+
+  /// No description provided for @dashboardCall.
+  ///
+  /// In en, this message translates to:
+  /// **'Call {name}'**
+  String dashboardCall(String name);
+
+  /// No description provided for @dashboardNumberCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Number copied: {number}'**
+  String dashboardNumberCopied(String number);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

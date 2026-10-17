@@ -1483,5 +1483,165 @@
   "pushNeedsInstall": "To get notifications on iPhone, open the app from your Home Screen (Share, then Add to Home Screen).",
   "pushDenied": "Notifications are blocked for this app. Turn them on in the phone's settings.",
   "pushFailed": "Notifications could not be turned on. Try again.",
-  "pushOn": "Notifications are on for this phone."
+  "pushOn": "Notifications are on for this phone.",
+  "tasksFilterClear": "Clear filter",
+  "tasksFilterEmptyTitle": "Nothing here",
+  "tasksFilterEmptyMessage": "No tasks match this filter right now.",
+  "tasksFocusOverdue": "Overdue",
+  "tasksFocusReview": "Waiting for review",
+  "tasksFocusUnassigned": "Nobody assigned",
+  "tasksFocusInProgress": "In progress",
+  "tasksFocusPerson": "One person",
+  "issuesZoneFilter": "Zone {zone}",
+  "@issuesZoneFilter": {
+    "placeholders": {"zone": {"type": "String"}}
+  },
+  "dashboardUnavailable": "The dashboard is not available right now.",
+  "dashboardTitle": "Farm dashboard",
+  "dashboardAllClear": "All clear today",
+  "dashboardNeedsYou": "{count, plural, =1{1 thing needs you today} other{{count} things need you today}}",
+  "@dashboardNeedsYou": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardWholeFarm": "Whole farm",
+  "dashboardSection": "Section {code}",
+  "@dashboardSection": {
+    "placeholders": {"code": {"type": "String"}}
+  },
+  "dashboardPeriodToday": "Today",
+  "dashboardPeriodDays": "{days} days",
+  "@dashboardPeriodDays": {
+    "placeholders": {"days": {"type": "int"}}
+  },
+  "dashboardUpdatedAt": "Updated {time}",
+  "@dashboardUpdatedAt": {
+    "placeholders": {"time": {"type": "String"}}
+  },
+  "dashboardOfflineSince": "Offline · numbers from {time}",
+  "@dashboardOfflineSince": {
+    "placeholders": {"time": {"type": "String"}}
+  },
+  "dashboardRefresh": "Refresh",
+  "dashboardLoadFailedTitle": "The dashboard could not load",
+  "dashboardLoadFailedMessage": "Check the connection and try again.",
+  "dashboardNever": "never",
+  "dashboardToday": "today",
+  "dashboardYesterday": "yesterday",
+  "dashboardDaysAgo": "{days} days ago",
+  "@dashboardDaysAgo": {
+    "placeholders": {"days": {"type": "int"}}
+  },
+  "dashboardAttentionEyebrow": "Decide now",
+  "dashboardAttentionTitle": "Needs your attention",
+  "dashboardAttentionNone": "Nothing needs a decision right now.",
+  "dashboardUrgentIssues": "{count, plural, =1{1 urgent issue} other{{count} urgent issues}}",
+  "@dashboardUrgentIssues": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardHighIssues": "{count, plural, =1{1 high issue} other{{count} high issues}}",
+  "@dashboardHighIssues": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardTasksToReview": "{count, plural, =1{1 task to review} other{{count} tasks to review}}",
+  "@dashboardTasksToReview": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardOverdueTasks": "{count, plural, =1{1 overdue task} other{{count} overdue tasks}}",
+  "@dashboardOverdueTasks": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardPeopleNotStarted": "{count, plural, =1{1 person has not started today} other{{count} people have not started today}}",
+  "@dashboardPeopleNotStarted": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardPersonNotStarted": "{name} has not started today",
+  "@dashboardPersonNotStarted": {
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "dashboardUnfinishedInspection": "Unfinished inspection · Section {section}",
+  "@dashboardUnfinishedInspection": {
+    "placeholders": {"section": {"type": "String"}}
+  },
+  "dashboardInspectionProgress": "{progress} trees · last {when}",
+  "@dashboardInspectionProgress": {
+    "placeholders": {"progress": {"type": "String"}, "when": {"type": "String"}}
+  },
+  "dashboardIssuesToConfirm": "{count, plural, =1{1 issue to confirm} other{{count} issues to confirm}}",
+  "@dashboardIssuesToConfirm": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardIssuesToConfirmHint": "Found in an inspection; confirm before fixing",
+  "dashboardUnassignedTasks": "{count, plural, =1{1 task with nobody assigned} other{{count} tasks with nobody assigned}}",
+  "@dashboardUnassignedTasks": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardStuckTasks": "{count, plural, =1{1 task stuck in progress} other{{count} tasks stuck in progress}}",
+  "@dashboardStuckTasks": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardIssuesWithoutTask": "{count, plural, =1{1 issue nobody is fixing} other{{count} issues nobody is fixing}}",
+  "@dashboardIssuesWithoutTask": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardIssuesWithoutTaskHint": "Open more than 7 days",
+  "dashboardLowStock": "Low stock: {name}",
+  "@dashboardLowStock": {
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "dashboardStockLeft": "{amount} left of the minimum",
+  "@dashboardStockLeft": {
+    "placeholders": {"amount": {"type": "String"}}
+  },
+  "dashboardBlockedRun": "Schedule skipped for stock: {name}",
+  "@dashboardBlockedRun": {
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "dashboardNoMinimums": "{count, plural, =1{1 product has no minimum stock} other{{count} products have no minimum stock}}",
+  "@dashboardNoMinimums": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardNoMinimumsHint": "Without a minimum they never warn",
+  "dashboardActionOpen": "Open",
+  "dashboardActionReview": "Review",
+  "dashboardActionPlan": "Plan",
+  "dashboardActionAssign": "Assign",
+  "dashboardActionAddStock": "Add",
+  "dashboardActionSet": "Set",
+  "dashboardTodayEyebrow": "Is the work getting done?",
+  "dashboardTodayTitle": "Today's work",
+  "dashboardDoneOf": "{done} of {total} done",
+  "@dashboardDoneOf": {
+    "placeholders": {"done": {"type": "int"}, "total": {"type": "int"}}
+  },
+  "dashboardNoTasksToday": "No tasks are planned for today.",
+  "dashboardTodayBreakdown": "{inProgress} in progress · {notStarted} not started",
+  "@dashboardTodayBreakdown": {
+    "placeholders": {"inProgress": {"type": "int"}, "notStarted": {"type": "int"}}
+  },
+  "dashboardNotStarted": "Not started today",
+  "dashboardNothingToday": "Nothing planned today",
+  "dashboardLastActivity": "Last activity {time}",
+  "@dashboardLastActivity": {
+    "placeholders": {"time": {"type": "String"}}
+  },
+  "dashboardPersonToday": "{done} / {total} today",
+  "@dashboardPersonToday": {
+    "placeholders": {"done": {"type": "int"}, "total": {"type": "int"}}
+  },
+  "dashboardPersonOpen": "{count} open",
+  "@dashboardPersonOpen": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardPersonOverdue": "{count} overdue",
+  "@dashboardPersonOverdue": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardCall": "Call {name}",
+  "@dashboardCall": {
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "dashboardNumberCopied": "Number copied: {number}",
+  "@dashboardNumberCopied": {
+    "placeholders": {"number": {"type": "String"}}
+  }
 }

@@ -1,3 +1,4 @@
+import 'package:al_wahat_farm_flutter/features/dashboard/domain/dashboard_attention.dart';
 import 'package:al_wahat_farm_flutter/features/inventory/domain/inventory_models.dart';
 import 'package:al_wahat_farm_flutter/features/issues/domain/issue_workspace.dart';
 import 'package:al_wahat_farm_flutter/features/issues/domain/tree_issue.dart';
@@ -304,3 +305,31 @@ OptionVisual inventoryCategoryVisual(String? code) => switch (code) {
       'tool' => const OptionVisual(Icons.handyman, OptionColors.tool),
       _ => const OptionVisual(Icons.inventory_2, OptionColors.general),
     };
+
+/// The lines of the owner dashboard's attention list. Issues by severity
+/// keep their bars; the rest reuse the picture of what they point at.
+extension AttentionKindVisual on AttentionKind {
+  OptionVisual get visual => switch (this) {
+        AttentionKind.urgentIssues => IssueSeverity.urgent.visual,
+        AttentionKind.highIssues => IssueSeverity.high.visual,
+        AttentionKind.tasksToReview => TaskStatus.needsEngineerReview.visual,
+        AttentionKind.overdueTasks =>
+          const OptionVisual(Icons.event_busy, OptionColors.problem),
+        AttentionKind.notStarted =>
+          const OptionVisual(Icons.hourglass_empty, OptionColors.paused),
+        AttentionKind.unfinishedInspection => TaskType.treeInspection.visual,
+        AttentionKind.issuesToConfirm =>
+          const OptionVisual(Icons.fact_check, OptionColors.disease),
+        AttentionKind.unassignedTasks =>
+          const OptionVisual(Icons.person_add, OptionColors.water),
+        AttentionKind.stuckTasks => TaskStatus.inProgress.visual,
+        AttentionKind.issuesWithoutTask =>
+          const OptionVisual(Icons.assignment_late, OptionColors.treeDamage),
+        AttentionKind.lowStock =>
+          const OptionVisual(Icons.inventory_2, OptionColors.fertilizer),
+        AttentionKind.blockedRun =>
+          const OptionVisual(Icons.block, OptionColors.stopped),
+        AttentionKind.noMinimums =>
+          const OptionVisual(Icons.tune, OptionColors.general),
+      };
+}

@@ -193,6 +193,7 @@ class FarmTask {
     this.cancelledByProfileId,
     this.cancelledAt,
     this.cancellationReason,
+    this.assigneeIds = const <String>[],
   });
 
   final String id;
@@ -222,6 +223,10 @@ class FarmTask {
   final String? cancellationReason;
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  /// Active assignees, when the list query includes them (the task list
+  /// does; a single task's details carry full assignments instead).
+  final List<String> assigneeIds;
 
   /// True while this is a provisional row for a task created offline that has
   /// not yet synced (its [id] is still the local temp id). Such tasks are shown
@@ -266,6 +271,7 @@ class FarmTask {
         cancellationReason: json['cancellation_reason'] as String?,
         createdAt: DateTime.parse(json['created_at']! as String),
         updatedAt: DateTime.parse(json['updated_at']! as String),
+        assigneeIds: _assigneeIds(json),
       );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -296,7 +302,24 @@ class FarmTask {
         'cancellation_reason': cancellationReason,
         'created_at': createdAt.toIso8601String(),
         'updated_at': updatedAt.toIso8601String(),
+        'assignee_ids': assigneeIds,
       };
+}
+
+/// From the embedded `task_assignments` rows (server) or `assignee_ids`
+/// (the offline cache).
+List<String> _assigneeIds(Map<String, Object?> json) {
+  final embedded = json['task_assignments'];
+  if (embedded is List) {
+    return List<String>.unmodifiable(<String>{
+      for (final row in embedded)
+        if (row is Map && row['is_active'] == true)
+          row['assignee_profile_id']! as String,
+    });
+  }
+  final cached = json['assignee_ids'];
+  if (cached is List) return List<String>.unmodifiable(cached.cast<String>());
+  return const <String>[];
 }
 
 class TaskAssignment {
