@@ -1,0 +1,6 @@
+# Cloudflare Pages redirects, copied into build/web by tool/build_web.sh.
+#
+# Printed tree labels (tool/tree_labels) hold /t/<token>. The app routes by
+# the # fragment, so send that to /#/t/<token>. Labels are permanent: keep
+# this rule working even if the app's address scheme changes.
+/t/:token /#/t/:token 302

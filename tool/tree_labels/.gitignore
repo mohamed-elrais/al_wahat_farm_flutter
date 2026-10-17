@@ -1,0 +1,4 @@
+# Exported rows and print files hold the label tokens (make_labels.py).
+*.json
+*.pdf
+*.csv

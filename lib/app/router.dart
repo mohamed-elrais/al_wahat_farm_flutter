@@ -31,6 +31,7 @@ import 'package:al_wahat_farm_flutter/features/tasks/presentation/task_create_sc
 import 'package:al_wahat_farm_flutter/features/tasks/presentation/task_detail_screen.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/presentation/task_workspace_controller.dart';
 import 'package:al_wahat_farm_flutter/features/trees/presentation/tree_detail_screen.dart';
+import 'package:al_wahat_farm_flutter/features/trees/presentation/tree_link_screen.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/app_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -41,26 +42,25 @@ GoRouter createRouter(AppConfig config) {
   return GoRouter(
     initialLocation: '/splash',
     refreshListenable: refresh,
-    redirect: (BuildContext context, GoRouterState state) {
-      if (state.matchedLocation == '/splash') {
-        return config.isConfigured &&
-                Supabase.instance.client.auth.currentSession != null
-            ? '/home'
-            : '/login';
-      }
-      if (!config.isConfigured) {
-        return state.matchedLocation == '/login' ? null : '/login';
-      }
-      final signedIn = Supabase.instance.client.auth.currentSession != null;
-      if (!signedIn && state.matchedLocation != '/login') return '/login';
-      if (signedIn && state.matchedLocation == '/login') return '/home';
-      return null;
-    },
+    redirect: (BuildContext context, GoRouterState state) => authRedirect(
+      configured: config.isConfigured,
+      signedIn: config.isConfigured &&
+          Supabase.instance.client.auth.currentSession != null,
+      matchedLocation: state.matchedLocation,
+      uri: state.uri,
+    ),
     routes: <RouteBase>[
       GoRoute(path: '/splash', builder: (_, __) => const _SplashScreen()),
       GoRoute(
         path: '/login',
         builder: (_, __) => LoginScreen(config: config),
+      ),
+      // A printed tree label read with the phone's camera; the host
+      // redirects /t/<token> here (tool/hosting/_redirects).
+      GoRoute(
+        path: '/t/:token',
+        builder: (_, state) =>
+            TreeLinkScreen(token: state.pathParameters['token']!),
       ),
       StatefulShellRoute.indexedStack(
         builder: (_, __, navigationShell) => AuthenticatedGate(
@@ -251,6 +251,42 @@ GoRouter createRouter(AppConfig config) {
     ],
     errorBuilder: (_, state) => RouteUnavailableScreen(path: state.uri.path),
   );
+}
+
+/// Signed-out visitors go to the login screen, which keeps the address they
+/// opened (a tree label or a notification link) in `?from=` so signing in
+/// lands there instead of on Home.
+@visibleForTesting
+String? authRedirect({
+  required bool configured,
+  required bool signedIn,
+  required String matchedLocation,
+  required Uri uri,
+}) {
+  if (matchedLocation == '/splash') return signedIn ? '/home' : '/login';
+  if (matchedLocation == '/login') {
+    if (!signedIn) return null;
+    return _safeReturnPath(uri.queryParameters['from']) ?? '/home';
+  }
+  if (signedIn) return null;
+  if (!configured) return '/login';
+  final from = _safeReturnPath(uri.toString());
+  return from == null
+      ? '/login'
+      : Uri(path: '/login', queryParameters: <String, String>{'from': from})
+          .toString();
+}
+
+/// An in-app path to return to after login, or null for anything else (an
+/// outside address, the login or splash screen itself).
+String? _safeReturnPath(String? path) {
+  if (path == null || !path.startsWith('/') || path.startsWith('//')) {
+    return null;
+  }
+  final location = Uri.tryParse(path)?.path;
+  if (location == null || location == '/' || location == '/login') return null;
+  if (location == '/splash') return null;
+  return path;
 }
 
 class _AuthListenable extends ChangeNotifier {

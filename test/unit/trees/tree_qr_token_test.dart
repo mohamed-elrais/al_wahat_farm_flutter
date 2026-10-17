@@ -36,6 +36,17 @@ void main() {
       );
     });
 
+    test('reads the printed label link and the app link it redirects to', () {
+      expect(
+        resolveTreeQrToken('https://al-wahat-farm.pages.dev/t/$uuid'),
+        uuid,
+      );
+      expect(
+        resolveTreeQrToken('https://al-wahat-farm.pages.dev/#/t/$uuid'),
+        uuid,
+      );
+    });
+
     test('returns null for a link without a UUID token', () {
       expect(
         resolveTreeQrToken('https://alwahat.farm/scan-tree?token=not-a-uuid'),

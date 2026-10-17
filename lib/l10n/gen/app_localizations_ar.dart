@@ -1295,6 +1295,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get scanLookingUp => 'جارٍ البحث عن الشجرة…';
 
   @override
+  String get scanLinkTryScanner => 'امسح الملصق من التطبيق';
+
+  @override
   String get scanPointCamera => 'وجّه الكاميرا نحو ملصق QR الخاص بالشجرة.';
 
   @override

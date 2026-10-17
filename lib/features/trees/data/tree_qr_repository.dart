@@ -53,10 +53,12 @@ final RegExp _uuidPattern = RegExp(
   r'[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
 );
 
-/// Extracts the tree QR UUID token from a raw scan. Accepts a bare UUID or an
-/// Al Wahat deep link such as `https://alwahat.farm/scan-tree?token=<uuid>`
-/// (token as a query parameter or as a path segment). Returns null when the
-/// scan carries no recognizable UUID token.
+/// Extracts the tree QR UUID token from a raw scan. Accepts a bare UUID or a
+/// link carrying it: the printed labels hold
+/// `https://al-wahat-farm.pages.dev/t/<uuid>` (tool/tree_labels), which the
+/// host redirects to the app's `/#/t/<uuid>`. The token may be a `token`
+/// query parameter or a path segment, in the link or in its `#` fragment.
+/// Returns null when the scan carries no recognizable UUID token.
 @visibleForTesting
 String? resolveTreeQrToken(String raw) {
   final trimmed = raw.trim();
@@ -65,7 +67,12 @@ String? resolveTreeQrToken(String raw) {
 
   final uri = Uri.tryParse(trimmed);
   if (uri == null) return null;
+  return _tokenInUri(uri) ??
+      (uri.hasFragment ? _tokenInUri(Uri.tryParse(uri.fragment)) : null);
+}
 
+String? _tokenInUri(Uri? uri) {
+  if (uri == null) return null;
   final queryToken = uri.queryParameters['token']?.trim();
   if (queryToken != null && _uuidPattern.hasMatch(queryToken)) {
     return queryToken.toLowerCase();

@@ -2403,6 +2403,12 @@ abstract class AppLocalizations {
   /// **'Looking up tree…'**
   String get scanLookingUp;
 
+  /// No description provided for @scanLinkTryScanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan the label in the app'**
+  String get scanLinkTryScanner;
+
   /// No description provided for @scanPointCamera.
   ///
   /// In en, this message translates to:

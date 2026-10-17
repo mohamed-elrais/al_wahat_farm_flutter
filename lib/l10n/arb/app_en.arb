@@ -572,6 +572,7 @@
   "scanQrInactive": "This QR code is not active or visible to your farm.",
   "scanOffline": "Unable to scan while offline. Try again when connected.",
   "scanLookingUp": "Looking up tree…",
+  "scanLinkTryScanner": "Scan the label in the app",
   "scanPointCamera": "Point the camera at a tree QR label.",
   "scanCameraOff": "Camera access is off. Enable it in Settings to scan tree labels.",
   "scanCameraUnavailable": "The camera is unavailable. You can try again after checking permissions.",

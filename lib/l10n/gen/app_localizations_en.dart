@@ -1283,6 +1283,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scanLookingUp => 'Looking up tree…';
 
   @override
+  String get scanLinkTryScanner => 'Scan the label in the app';
+
+  @override
   String get scanPointCamera => 'Point the camera at a tree QR label.';
 
   @override

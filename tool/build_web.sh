@@ -89,6 +89,9 @@ if '__SUPABASE' in headers or '__INLINE' in headers:
     sys.exit('error: unfilled placeholder in _headers')
 open('build/web/_headers', 'w').write(headers)
 EOF
+# Tree label links (/t/<token>, tool/hosting/_redirects). Copied after the
+# Flutter build so the service worker does not list it, like _headers.
+cp tool/hosting/_redirects build/web/_redirects
 # Push handlers (web/push_sw.js, NOTIFICATIONS_PLAN.md): Flutter regenerates
 # its service worker on every build, so the import is added here each time.
 printf "\n// Web push handlers (tool/build_web.sh).\nimportScripts('push_sw.js');\n" \
@@ -98,8 +101,8 @@ if ! grep -q "importScripts('push_sw.js')" build/web/flutter_service_worker.js \
   echo "error: push handlers missing from the service worker" >&2
   exit 1
 fi
-if grep -q '"_headers"' build/web/flutter_service_worker.js; then
-  echo "error: _headers is listed in the service worker RESOURCES" >&2
+if grep -q '"_headers"\|"_redirects"' build/web/flutter_service_worker.js; then
+  echo "error: _headers or _redirects is listed in the service worker RESOURCES" >&2
   exit 1
 fi
 
