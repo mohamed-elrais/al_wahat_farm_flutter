@@ -5858,6 +5858,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Number copied: {number}'**
   String dashboardNumberCopied(String number);
+
+  /// No description provided for @dashboardNewTask.
+  ///
+  /// In en, this message translates to:
+  /// **'New task'**
+  String get dashboardNewTask;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

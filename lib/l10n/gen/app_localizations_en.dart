@@ -3420,4 +3420,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String dashboardNumberCopied(String number) {
     return 'Number copied: $number';
   }
+
+  @override
+  String get dashboardNewTask => 'New task';
 }

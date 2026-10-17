@@ -86,7 +86,10 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen>
                 );
         } else {
           final left = <Widget>[
-            AttentionCard(items: attentionItems(dashboard)),
+            AttentionCard(
+              items: attentionItems(dashboard),
+              now: dashboard.generatedAt,
+            ),
             TodayCard(today: dashboard.today),
           ];
           final right = <Widget>[];
@@ -336,11 +339,16 @@ List<FarmSection> _sectionsWithTrees(FarmHierarchy? hierarchy) {
     ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
 }
 
-/// "3 days ago", "today", or a date for older moments.
-String dashboardRelativeDay(BuildContext context, DateTime? when) {
+/// "3 days ago", "today", or a date for older moments, counted from [now]
+/// (the time the dashboard's numbers were made).
+String dashboardRelativeDay(
+  BuildContext context,
+  DateTime? when,
+  DateTime now,
+) {
   final l10n = context.l10n;
   if (when == null) return l10n.dashboardNever;
-  final now = DateTime.now();
+  now = now.toLocal();
   final day = DateTime(now.year, now.month, now.day);
   final local = when.toLocal();
   final then = DateTime(local.year, local.month, local.day);

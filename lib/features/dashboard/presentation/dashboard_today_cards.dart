@@ -48,9 +48,10 @@ class DashboardCardHeader extends StatelessWidget {
 /// "Needs your attention": one line per thing that needs a decision,
 /// worst first, each opening the list or screen that settles it.
 class AttentionCard extends StatelessWidget {
-  const AttentionCard({required this.items, super.key});
+  const AttentionCard({required this.items, required this.now, super.key});
 
   final List<AttentionItem> items;
+  final DateTime now;
 
   @override
   Widget build(BuildContext context) {
@@ -79,8 +80,9 @@ class AttentionCard extends StatelessWidget {
                 ],
               ),
             ),
-          for (final item in actionable) _AttentionTile(item: item),
-          for (final item in info) _AttentionTile(item: item, muted: true),
+          for (final item in actionable) _AttentionTile(item: item, now: now),
+          for (final item in info)
+            _AttentionTile(item: item, now: now, muted: true),
         ],
       ),
     );
@@ -88,9 +90,14 @@ class AttentionCard extends StatelessWidget {
 }
 
 class _AttentionTile extends StatelessWidget {
-  const _AttentionTile({required this.item, this.muted = false});
+  const _AttentionTile({
+    required this.item,
+    required this.now,
+    this.muted = false,
+  });
 
   final AttentionItem item;
+  final DateTime now;
   final bool muted;
 
   @override
@@ -152,7 +159,7 @@ class _AttentionTile extends StatelessWidget {
       switch (item.kind) {
         AttentionKind.unfinishedInspection => l10n.dashboardInspectionProgress(
             item.detail ?? '',
-            dashboardRelativeDay(context, item.date),
+            dashboardRelativeDay(context, item.date, now),
           ),
         AttentionKind.lowStock => l10n.dashboardStockLeft(item.detail ?? ''),
         AttentionKind.blockedRun => item.date == null
@@ -241,7 +248,7 @@ class TodayCard extends StatelessWidget {
                 key: const Key('dashboard-new-task'),
                 onPressed: () => context.go('/tasks/create'),
                 icon: const Icon(Icons.add),
-                label: Text(l10n.tasksCreate),
+                label: Text(l10n.dashboardNewTask),
               ),
               OutlinedButton.icon(
                 key: const Key('dashboard-new-inspection'),

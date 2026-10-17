@@ -1643,5 +1643,6 @@
   "dashboardNumberCopied": "Number copied: {number}",
   "@dashboardNumberCopied": {
     "placeholders": {"number": {"type": "String"}}
-  }
+  },
+  "dashboardNewTask": "New task"
 }

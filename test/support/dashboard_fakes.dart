@@ -1,5 +1,6 @@
 import 'package:al_wahat_farm_flutter/features/dashboard/data/dashboard_repository.dart';
 import 'package:al_wahat_farm_flutter/features/dashboard/domain/owner_dashboard.dart';
+import 'package:al_wahat_farm_flutter/features/farm/domain/farm_hierarchy.dart';
 
 /// A dashboard shaped like `get_owner_dashboard`'s answer: two sections
 /// (A checked, B never), one line problem zone, two people.
@@ -227,4 +228,44 @@ class FakeDashboardRepository implements DashboardRepository {
       'section_id': sectionId,
     });
   }
+}
+
+/// Sections A and B with one tree each, and an empty section E.
+FarmHierarchy dashboardHierarchy() {
+  const stamp = '2026-08-29T00:00:00.000Z';
+  Map<String, Object?> section(String id, String code, int order) =>
+      <String, Object?>{
+        'id': id,
+        'farm_id': 'farm',
+        'code': code,
+        'name': 'Section $code',
+        'sort_order': order,
+        'is_active': true,
+        'created_at': stamp,
+        'updated_at': stamp,
+      };
+  Map<String, Object?> tree(String id, String sectionId) => <String, Object?>{
+        'id': id,
+        'farm_id': 'farm',
+        'section_id': sectionId,
+        'tree_code': id,
+        'health_status': 'healthy',
+        'type': 'medjool',
+        'is_active': true,
+        'created_at': stamp,
+        'updated_at': stamp,
+      };
+  return FarmHierarchy(
+    farmId: 'farm',
+    sections: <FarmSection>[
+      FarmSection.fromJson(section('section-a', 'A', 1)),
+      FarmSection.fromJson(section('section-b', 'B', 2)),
+      FarmSection.fromJson(section('section-e', 'E', 5)),
+    ],
+    zones: const <IrrigationZone>[],
+    trees: <FarmTreeRecord>[
+      FarmTreeRecord.fromJson(tree('tree-a', 'section-a')),
+      FarmTreeRecord.fromJson(tree('tree-b', 'section-b')),
+    ],
+  );
 }

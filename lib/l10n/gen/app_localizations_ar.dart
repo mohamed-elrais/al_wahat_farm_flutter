@@ -3487,4 +3487,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String dashboardNumberCopied(String number) {
     return 'تم نسخ الرقم: $number';
   }
+
+  @override
+  String get dashboardNewTask => 'مهمة جديدة';
 }
