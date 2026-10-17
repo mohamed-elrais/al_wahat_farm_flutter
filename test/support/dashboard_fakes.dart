@@ -228,6 +228,27 @@ class FakeDashboardRepository implements DashboardRepository {
       'section_id': sectionId,
     });
   }
+
+  final List<Map<String, Object?>> fixTasks = <Map<String, Object?>>[];
+
+  @override
+  Future<String> createFixTask({
+    required List<String> issueIds,
+    required String assigneeProfileId,
+    required String title,
+    DateTime? scheduledFor,
+    String? opId,
+  }) async {
+    if (failure != null) throw failure!;
+    fixTasks.add(<String, Object?>{
+      'issueIds': issueIds,
+      'assignee': assigneeProfileId,
+      'title': title,
+      'scheduledFor': scheduledFor,
+      'opId': opId,
+    });
+    return 'fix-task-${fixTasks.length}';
+  }
 }
 
 /// Sections A and B with one tree each, and an empty section E.

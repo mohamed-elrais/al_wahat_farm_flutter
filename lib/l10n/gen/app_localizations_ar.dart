@@ -3533,4 +3533,121 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get dashboardNeverChecked => 'لم يُفحص أبدًا';
+
+  @override
+  String get dashboardFocusEyebrow => 'بماذا نبدأ؟';
+
+  @override
+  String get dashboardFocusTitle => 'أين نركّز';
+
+  @override
+  String get dashboardFocusHint => 'مناطق الري مرتبة حسب خطورة مشكلاتها وقِدمها وانتشارها.';
+
+  @override
+  String get dashboardFocusNone => 'لا توجد نقاط مشكلات: لا مشكلات مفتوحة في أي منطقة.';
+
+  @override
+  String get dashboardLineProblem => 'مشكلة في الخط';
+
+  @override
+  String dashboardUrgentCount(int count) {
+    return '$count عاجلة';
+  }
+
+  @override
+  String dashboardZoneIssues(int issues, int trees, int zoneTrees) {
+    String _temp0 = intl.Intl.pluralLogic(
+      issues,
+      locale: localeName,
+      other: '$issues مشكلة',
+      few: '$issues مشكلات',
+      two: 'مشكلتان',
+      one: 'مشكلة واحدة',
+    );
+    return '$_temp0 على $trees من $zoneTrees شجرة';
+  }
+
+  @override
+  String dashboardLineProblemHint(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count شجرة بها مشكلات مياه',
+      few: '$count أشجار بها مشكلات مياه',
+      two: 'شجرتان بهما مشكلات مياه',
+      one: 'شجرة واحدة بها مشكلة مياه',
+    );
+    return '$_temp0: افحص المحبس والخط أولًا';
+  }
+
+  @override
+  String dashboardZoneChecked(String when) {
+    return 'آخر فحص $when';
+  }
+
+  @override
+  String get dashboardZoneIssuesButton => 'المشكلات';
+
+  @override
+  String get dashboardZoneMapButton => 'الخريطة';
+
+  @override
+  String dashboardFixTask(int count) {
+    return 'مهمة إصلاح ($count)';
+  }
+
+  @override
+  String get dashboardProblemMap => 'افتح الخريطة مع المشكلات';
+
+  @override
+  String dashboardFixTitleLine(String zone) {
+    return 'افحص المحبس والخط · $zone';
+  }
+
+  @override
+  String dashboardFixTitle(String type, String zone) {
+    return 'إصلاح $type · $zone';
+  }
+
+  @override
+  String dashboardFixSheetTitle(String zone) {
+    return 'مهمة إصلاح واحدة لـ $zone';
+  }
+
+  @override
+  String dashboardFixSheetHint(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تُضاف $count مشكلة مؤكدة إلى مهمة واحدة.',
+      few: 'تُضاف $count مشكلات مؤكدة إلى مهمة واحدة.',
+      two: 'تُضاف مشكلتان مؤكدتان إلى مهمة واحدة.',
+      one: 'تُضاف مشكلة مؤكدة واحدة إلى المهمة.',
+    );
+    return '$_temp0 يعلّم العامل كل مشكلة عند إصلاحها. المشكلات التي تنتظر التأكيد لا تُضاف.';
+  }
+
+  @override
+  String get dashboardFixTitleLabel => 'عنوان المهمة';
+
+  @override
+  String get dashboardFixWho => 'من سينفّذها؟';
+
+  @override
+  String get dashboardFixWhen => 'متى؟';
+
+  @override
+  String get dashboardTomorrow => 'غدًا';
+
+  @override
+  String get dashboardFixOffline => 'اتصل بالإنترنت لإنشاء هذه المهمة.';
+
+  @override
+  String get dashboardFixConflict => 'أُضيفت إحدى هذه المشكلات إلى مهمة أخرى. حدّث الصفحة وحاول مرة أخرى.';
+
+  @override
+  String get dashboardFixFailed => 'تعذّر إنشاء المهمة. حاول مرة أخرى.';
+
+  @override
+  String get dashboardFixCreate => 'إنشاء المهمة';
 }

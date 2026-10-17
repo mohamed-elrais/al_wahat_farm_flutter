@@ -1665,5 +1665,57 @@
     "placeholders": {"code": {"type": "String"}}
   },
   "dashboardNotChecked": "Not checked",
-  "dashboardNeverChecked": "never checked"
+  "dashboardNeverChecked": "never checked",
+  "dashboardFocusEyebrow": "What first?",
+  "dashboardFocusTitle": "Where to focus",
+  "dashboardFocusHint": "Irrigation zones ranked by how serious, how old and how widespread their problems are.",
+  "dashboardFocusNone": "No problem spots: no open issues in any zone.",
+  "dashboardLineProblem": "Line problem",
+  "dashboardUrgentCount": "{count} urgent",
+  "@dashboardUrgentCount": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardZoneIssues": "{issues, plural, =1{1 issue} other{{issues} issues}} on {trees} of {zoneTrees} trees",
+  "@dashboardZoneIssues": {
+    "placeholders": {"issues": {"type": "int"}, "trees": {"type": "int"}, "zoneTrees": {"type": "int"}}
+  },
+  "dashboardLineProblemHint": "{count, plural, =1{1 tree has} other{{count} trees have}} water problems: check the valve and line first",
+  "@dashboardLineProblemHint": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardZoneChecked": "Last checked {when}",
+  "@dashboardZoneChecked": {
+    "placeholders": {"when": {"type": "String"}}
+  },
+  "dashboardZoneIssuesButton": "Issues",
+  "dashboardZoneMapButton": "Map",
+  "dashboardFixTask": "Fix task ({count})",
+  "@dashboardFixTask": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardProblemMap": "Open the map with problems",
+  "dashboardFixTitleLine": "Check valve and line · {zone}",
+  "@dashboardFixTitleLine": {
+    "placeholders": {"zone": {"type": "String"}}
+  },
+  "dashboardFixTitle": "Fix {type} · {zone}",
+  "@dashboardFixTitle": {
+    "placeholders": {"type": {"type": "String"}, "zone": {"type": "String"}}
+  },
+  "dashboardFixSheetTitle": "One fix task for {zone}",
+  "@dashboardFixSheetTitle": {
+    "placeholders": {"zone": {"type": "String"}}
+  },
+  "dashboardFixSheetHint": "{count, plural, =1{1 confirmed issue goes on the task.} other{{count} confirmed issues go on one task.}} The worker marks each one fixed. Issues still waiting for confirmation are left out.",
+  "@dashboardFixSheetHint": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardFixTitleLabel": "Task title",
+  "dashboardFixWho": "Who does it?",
+  "dashboardFixWhen": "When?",
+  "dashboardTomorrow": "Tomorrow",
+  "dashboardFixOffline": "Connect to the internet to create this task.",
+  "dashboardFixConflict": "Someone already put one of these issues on a task. Refresh and try again.",
+  "dashboardFixFailed": "The task could not be created. Try again.",
+  "dashboardFixCreate": "Create the task"
 }

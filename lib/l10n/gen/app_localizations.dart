@@ -5918,6 +5918,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'never checked'**
   String get dashboardNeverChecked;
+
+  /// No description provided for @dashboardFocusEyebrow.
+  ///
+  /// In en, this message translates to:
+  /// **'What first?'**
+  String get dashboardFocusEyebrow;
+
+  /// No description provided for @dashboardFocusTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Where to focus'**
+  String get dashboardFocusTitle;
+
+  /// No description provided for @dashboardFocusHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Irrigation zones ranked by how serious, how old and how widespread their problems are.'**
+  String get dashboardFocusHint;
+
+  /// No description provided for @dashboardFocusNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No problem spots: no open issues in any zone.'**
+  String get dashboardFocusNone;
+
+  /// No description provided for @dashboardLineProblem.
+  ///
+  /// In en, this message translates to:
+  /// **'Line problem'**
+  String get dashboardLineProblem;
+
+  /// No description provided for @dashboardUrgentCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} urgent'**
+  String dashboardUrgentCount(int count);
+
+  /// No description provided for @dashboardZoneIssues.
+  ///
+  /// In en, this message translates to:
+  /// **'{issues, plural, =1{1 issue} other{{issues} issues}} on {trees} of {zoneTrees} trees'**
+  String dashboardZoneIssues(int issues, int trees, int zoneTrees);
+
+  /// No description provided for @dashboardLineProblemHint.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 tree has} other{{count} trees have}} water problems: check the valve and line first'**
+  String dashboardLineProblemHint(int count);
+
+  /// No description provided for @dashboardZoneChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'Last checked {when}'**
+  String dashboardZoneChecked(String when);
+
+  /// No description provided for @dashboardZoneIssuesButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Issues'**
+  String get dashboardZoneIssuesButton;
+
+  /// No description provided for @dashboardZoneMapButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Map'**
+  String get dashboardZoneMapButton;
+
+  /// No description provided for @dashboardFixTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Fix task ({count})'**
+  String dashboardFixTask(int count);
+
+  /// No description provided for @dashboardProblemMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the map with problems'**
+  String get dashboardProblemMap;
+
+  /// No description provided for @dashboardFixTitleLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Check valve and line · {zone}'**
+  String dashboardFixTitleLine(String zone);
+
+  /// No description provided for @dashboardFixTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Fix {type} · {zone}'**
+  String dashboardFixTitle(String type, String zone);
+
+  /// No description provided for @dashboardFixSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'One fix task for {zone}'**
+  String dashboardFixSheetTitle(String zone);
+
+  /// No description provided for @dashboardFixSheetHint.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 confirmed issue goes on the task.} other{{count} confirmed issues go on one task.}} The worker marks each one fixed. Issues still waiting for confirmation are left out.'**
+  String dashboardFixSheetHint(int count);
+
+  /// No description provided for @dashboardFixTitleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Task title'**
+  String get dashboardFixTitleLabel;
+
+  /// No description provided for @dashboardFixWho.
+  ///
+  /// In en, this message translates to:
+  /// **'Who does it?'**
+  String get dashboardFixWho;
+
+  /// No description provided for @dashboardFixWhen.
+  ///
+  /// In en, this message translates to:
+  /// **'When?'**
+  String get dashboardFixWhen;
+
+  /// No description provided for @dashboardTomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Tomorrow'**
+  String get dashboardTomorrow;
+
+  /// No description provided for @dashboardFixOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to the internet to create this task.'**
+  String get dashboardFixOffline;
+
+  /// No description provided for @dashboardFixConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone already put one of these issues on a task. Refresh and try again.'**
+  String get dashboardFixConflict;
+
+  /// No description provided for @dashboardFixFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The task could not be created. Try again.'**
+  String get dashboardFixFailed;
+
+  /// No description provided for @dashboardFixCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create the task'**
+  String get dashboardFixCreate;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

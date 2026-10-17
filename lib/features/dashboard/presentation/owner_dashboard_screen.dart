@@ -6,6 +6,7 @@ import 'package:al_wahat_farm_flutter/core/widgets/storage_status.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/wahat_card.dart';
 import 'package:al_wahat_farm_flutter/features/dashboard/domain/dashboard_attention.dart';
 import 'package:al_wahat_farm_flutter/features/dashboard/presentation/dashboard_controller.dart';
+import 'package:al_wahat_farm_flutter/features/dashboard/presentation/dashboard_focus_card.dart';
 import 'package:al_wahat_farm_flutter/features/dashboard/presentation/dashboard_health_card.dart';
 import 'package:al_wahat_farm_flutter/features/dashboard/presentation/dashboard_today_cards.dart';
 import 'package:al_wahat_farm_flutter/features/farm/domain/farm_hierarchy.dart';
@@ -93,7 +94,10 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen>
             ),
             TodayCard(today: dashboard.today),
           ];
-          final right = <Widget>[HealthCard(dashboard: dashboard)];
+          final right = <Widget>[
+            HealthCard(dashboard: dashboard),
+            FocusCard(dashboard: dashboard, controller: controller),
+          ];
           content = tablet && right.isNotEmpty
               ? Row(
                   crossAxisAlignment: CrossAxisAlignment.start,

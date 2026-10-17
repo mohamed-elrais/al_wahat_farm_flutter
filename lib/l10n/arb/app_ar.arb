@@ -1458,5 +1458,57 @@
     "placeholders": {"code": {"type": "String"}}
   },
   "dashboardNotChecked": "لم يُفحص",
-  "dashboardNeverChecked": "لم يُفحص أبدًا"
+  "dashboardNeverChecked": "لم يُفحص أبدًا",
+  "dashboardFocusEyebrow": "بماذا نبدأ؟",
+  "dashboardFocusTitle": "أين نركّز",
+  "dashboardFocusHint": "مناطق الري مرتبة حسب خطورة مشكلاتها وقِدمها وانتشارها.",
+  "dashboardFocusNone": "لا توجد نقاط مشكلات: لا مشكلات مفتوحة في أي منطقة.",
+  "dashboardLineProblem": "مشكلة في الخط",
+  "dashboardUrgentCount": "{count} عاجلة",
+  "@dashboardUrgentCount": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardZoneIssues": "{issues, plural, =1{مشكلة واحدة} =2{مشكلتان} few{{issues} مشكلات} other{{issues} مشكلة}} على {trees} من {zoneTrees} شجرة",
+  "@dashboardZoneIssues": {
+    "placeholders": {"issues": {"type": "int"}, "trees": {"type": "int"}, "zoneTrees": {"type": "int"}}
+  },
+  "dashboardLineProblemHint": "{count, plural, =1{شجرة واحدة بها مشكلة مياه} =2{شجرتان بهما مشكلات مياه} few{{count} أشجار بها مشكلات مياه} other{{count} شجرة بها مشكلات مياه}}: افحص المحبس والخط أولًا",
+  "@dashboardLineProblemHint": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardZoneChecked": "آخر فحص {when}",
+  "@dashboardZoneChecked": {
+    "placeholders": {"when": {"type": "String"}}
+  },
+  "dashboardZoneIssuesButton": "المشكلات",
+  "dashboardZoneMapButton": "الخريطة",
+  "dashboardFixTask": "مهمة إصلاح ({count})",
+  "@dashboardFixTask": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardProblemMap": "افتح الخريطة مع المشكلات",
+  "dashboardFixTitleLine": "افحص المحبس والخط · {zone}",
+  "@dashboardFixTitleLine": {
+    "placeholders": {"zone": {"type": "String"}}
+  },
+  "dashboardFixTitle": "إصلاح {type} · {zone}",
+  "@dashboardFixTitle": {
+    "placeholders": {"type": {"type": "String"}, "zone": {"type": "String"}}
+  },
+  "dashboardFixSheetTitle": "مهمة إصلاح واحدة لـ {zone}",
+  "@dashboardFixSheetTitle": {
+    "placeholders": {"zone": {"type": "String"}}
+  },
+  "dashboardFixSheetHint": "{count, plural, =1{تُضاف مشكلة مؤكدة واحدة إلى المهمة.} =2{تُضاف مشكلتان مؤكدتان إلى مهمة واحدة.} few{تُضاف {count} مشكلات مؤكدة إلى مهمة واحدة.} other{تُضاف {count} مشكلة مؤكدة إلى مهمة واحدة.}} يعلّم العامل كل مشكلة عند إصلاحها. المشكلات التي تنتظر التأكيد لا تُضاف.",
+  "@dashboardFixSheetHint": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "dashboardFixTitleLabel": "عنوان المهمة",
+  "dashboardFixWho": "من سينفّذها؟",
+  "dashboardFixWhen": "متى؟",
+  "dashboardTomorrow": "غدًا",
+  "dashboardFixOffline": "اتصل بالإنترنت لإنشاء هذه المهمة.",
+  "dashboardFixConflict": "أُضيفت إحدى هذه المشكلات إلى مهمة أخرى. حدّث الصفحة وحاول مرة أخرى.",
+  "dashboardFixFailed": "تعذّر إنشاء المهمة. حاول مرة أخرى.",
+  "dashboardFixCreate": "إنشاء المهمة"
 }

@@ -37,6 +37,7 @@ class FarmMapScreen extends StatefulWidget {
   const FarmMapScreen({
     this.mapFuture,
     this.focus,
+    this.showIssues = false,
     this.plantingPitRepository,
     this.location = const DeviceLocationService(),
     super.key,
@@ -50,6 +51,10 @@ class FarmMapScreen extends StatefulWidget {
   /// `section:<id|uuid>`. Applied once after the map loads; unknown ids are
   /// a graceful no-op.
   final String? focus;
+
+  /// Opens with the active-issue layer on (`/map?issues=1`, from the
+  /// dashboard).
+  final bool showIssues;
 
   @override
   State<FarmMapScreen> createState() => _FarmMapScreenState();
@@ -96,6 +101,7 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
   void initState() {
     super.initState();
     _pendingFocus = widget.focus;
+    _issueFilter = widget.showIssues;
     _map = widget.mapFuture ??
         const MapAssetRepository().load().then(ProjectedFarmMap.new);
   }
@@ -107,6 +113,7 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
     if (widget.focus != oldWidget.focus && widget.focus != null) {
       _pendingFocus = widget.focus;
     }
+    if (widget.showIssues && !oldWidget.showIssues) _issueFilter = true;
   }
 
   @override

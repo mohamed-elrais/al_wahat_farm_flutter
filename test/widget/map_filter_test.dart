@@ -150,6 +150,56 @@ void main() {
     expect(find.text('Section E · Unplanted'), findsOneWidget);
   });
 
+  testWidgets('a dashboard link opens the map with the issue layer on',
+      (tester) async {
+    tester.view.physicalSize = const Size(430, 932);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final map = await tester.runAsync(loadComposedFarmMap);
+    final tree = map!.data.trees.first;
+    final controller = IssueWorkspaceController(
+      farmId: 'farm-id',
+      repository: _IssueRepository(<TreeIssueSummary>[
+        TreeIssueSummary(
+          id: 'issue-1',
+          farmId: 'farm-id',
+          treeId: tree.id,
+          treeCode: tree.code,
+          sectionId: 'section-id',
+          sectionCode: tree.section,
+          type: TreeIssueType.dripperProblem,
+          severity: IssueSeverity.high,
+          status: TreeIssueStatus.open,
+          reportedAt: DateTime.utc(2026, 9, 3),
+          activeIssueCount: 1,
+          isClaimed: false,
+          claimedByCurrentUser: false,
+          canViewDetails: false,
+        ),
+      ]),
+    );
+    await controller.load();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      IssueWorkspaceScope(
+        controller: controller,
+        child: MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: FarmMapScreen(
+              mapFuture: Future<ProjectedFarmMap>.value(map),
+              showIssues: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(_mapPainter(tester).issueMarkers, hasLength(1));
+  });
+
   testWidgets('issue markers, filters and full-screen controls stay in parity',
       (tester) async {
     tester.view.physicalSize = const Size(430, 932);

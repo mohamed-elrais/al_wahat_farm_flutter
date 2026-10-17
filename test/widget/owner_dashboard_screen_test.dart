@@ -1,7 +1,9 @@
 import 'package:al_wahat_farm_flutter/app/theme/app_theme.dart';
 import 'package:al_wahat_farm_flutter/core/l10n/l10n.dart';
 import 'package:al_wahat_farm_flutter/features/dashboard/presentation/dashboard_controller.dart';
+import 'package:al_wahat_farm_flutter/features/dashboard/presentation/dashboard_focus_card.dart';
 import 'package:al_wahat_farm_flutter/features/dashboard/presentation/owner_dashboard_screen.dart';
+import 'package:al_wahat_farm_flutter/features/tasks/domain/farm_task.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -194,5 +196,109 @@ void main() {
         '/map?focus=section:section-a');
     await tapAndExpect(find.byKey(const Key('dashboard-plan-inspection')),
         '/tasks/create-inspection?sectionId=section-b');
+  });
+
+  testWidgets('a line problem zone leads with the valve and line',
+      (tester) async {
+    final (_, router) = await pumpDashboard(tester);
+    final zone = find.byKey(const Key('dashboard-zone-zone-1'));
+    await tester.ensureVisible(zone);
+    await tester.pumpAndSettle();
+    expect(find.text('A · SM01-05'), findsOneWidget);
+    expect(find.text('Line problem'), findsOneWidget);
+    expect(find.text('6 issues on 6 of 20 trees'), findsOneWidget);
+    expect(
+      find.text('6 trees have water problems: check the valve and line first'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('dashboard-zone-issues-zone-1')));
+    await tester.pumpAndSettle();
+    expect(find.text('at /issues?zone=zone-1'), findsOneWidget);
+    router.go('/');
+    await tester.pumpAndSettle();
+    final map = find.byKey(const Key('dashboard-zone-map-zone-1'));
+    await tester.ensureVisible(map);
+    await tester.pumpAndSettle();
+    await tester.tap(map);
+    await tester.pumpAndSettle();
+    expect(find.text('at /map?focus=zone:zone-1&issues=1'), findsOneWidget);
+  });
+
+  testWidgets('the fix sheet makes one task for the zone and opens it',
+      (tester) async {
+    final repository = FakeDashboardRepository();
+    final controller = DashboardController(
+      repository: repository,
+      farmId: 'farm',
+    );
+    addTearDown(controller.dispose);
+    await controller.load();
+    String? opened;
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: Scaffold(
+        body: FixTaskSheet(
+          controller: controller,
+          zone: controller.dashboard!.focus.single,
+          members: const <TaskAssignee>[
+            TaskAssignee(profileId: 'owner', fullName: 'Owner', role: 'owner'),
+            TaskAssignee(
+                profileId: 'worker-1', fullName: 'Hassan', role: 'worker'),
+          ],
+          onCreated: (id) => opened = id,
+        ),
+      ),
+    ));
+    expect(find.text('Check valve and line · A · SM01-05'), findsOneWidget);
+    final create = find.byKey(const Key('fix-task-create'));
+    expect(tester.widget<FilledButton>(create).onPressed, isNull,
+        reason: 'nobody chosen yet');
+    await tester.tap(find.byKey(const Key('fix-task-person-worker-1')));
+    await tester.tap(find.text('Tomorrow'));
+    await tester.pump();
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+    final made = repository.fixTasks.single;
+    expect(made['issueIds'], <String>['issue-1', 'issue-2']);
+    expect(made['assignee'], 'worker-1');
+    expect(made['title'], 'Check valve and line · A · SM01-05');
+    final tomorrow = DateTime.now().add(const Duration(days: 1));
+    expect((made['scheduledFor']! as DateTime).day, tomorrow.day);
+    expect(made['opId'], isNotNull);
+    expect(opened, 'fix-task-1');
+  });
+
+  testWidgets('offline, the fix sheet explains and waits', (tester) async {
+    final controller = DashboardController(
+      repository: FakeDashboardRepository(),
+      farmId: 'farm',
+    );
+    addTearDown(controller.dispose);
+    await controller.load();
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: Scaffold(
+        body: FixTaskSheet(
+          controller: controller,
+          zone: controller.dashboard!.focus.single,
+          offline: true,
+          members: const <TaskAssignee>[
+            TaskAssignee(
+                profileId: 'worker-1', fullName: 'Hassan', role: 'worker'),
+          ],
+          onCreated: (_) {},
+        ),
+      ),
+    ));
+    await tester.tap(find.byKey(const Key('fix-task-person-worker-1')));
+    await tester.pump();
+    expect(find.text('Connect to the internet to create this task.'),
+        findsOneWidget);
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const Key('fix-task-create')))
+          .onPressed,
+      isNull,
+    );
   });
 }

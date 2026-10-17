@@ -10,6 +10,16 @@ abstract interface class DashboardRepository {
     String? sectionId,
     int periodDays = 7,
   });
+
+  /// One assigned task for [issueIds] (confirmed, open, not on another
+  /// task); returns the new task's id. Online only.
+  Future<String> createFixTask({
+    required List<String> issueIds,
+    required String assigneeProfileId,
+    required String title,
+    DateTime? scheduledFor,
+    String? opId,
+  });
 }
 
 class SupabaseDashboardRepository implements DashboardRepository {
@@ -41,6 +51,44 @@ class SupabaseDashboardRepository implements DashboardRepository {
             ? OperationFailureKind.authorization
             : OperationFailureKind.unexpected,
         'The dashboard could not be loaded.',
+        cause: error,
+      );
+    }
+  }
+
+  @override
+  Future<String> createFixTask({
+    required List<String> issueIds,
+    required String assigneeProfileId,
+    required String title,
+    DateTime? scheduledFor,
+    String? opId,
+  }) async {
+    try {
+      final result = await _client.rpc<Object?>(
+        'create_issue_fix_task',
+        params: <String, Object?>{
+          'p_tree_issue_ids': issueIds,
+          'p_assignee_profile_id': assigneeProfileId,
+          'p_title': title,
+          'p_scheduled_for': scheduledFor == null
+              ? null
+              : '${scheduledFor.year.toString().padLeft(4, '0')}-'
+                  '${scheduledFor.month.toString().padLeft(2, '0')}-'
+                  '${scheduledFor.day.toString().padLeft(2, '0')}',
+          'p_op_id': opId,
+        },
+      );
+      return result! as String;
+    } on PostgrestException catch (error) {
+      throw OperationFailure(
+        switch (error.code) {
+          '42501' => OperationFailureKind.authorization,
+          '23505' => OperationFailureKind.conflict,
+          '23514' => OperationFailureKind.invalidInput,
+          _ => OperationFailureKind.unexpected,
+        },
+        error.message,
         cause: error,
       );
     }

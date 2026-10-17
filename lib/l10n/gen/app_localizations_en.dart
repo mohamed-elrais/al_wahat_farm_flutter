@@ -3464,4 +3464,115 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dashboardNeverChecked => 'never checked';
+
+  @override
+  String get dashboardFocusEyebrow => 'What first?';
+
+  @override
+  String get dashboardFocusTitle => 'Where to focus';
+
+  @override
+  String get dashboardFocusHint => 'Irrigation zones ranked by how serious, how old and how widespread their problems are.';
+
+  @override
+  String get dashboardFocusNone => 'No problem spots: no open issues in any zone.';
+
+  @override
+  String get dashboardLineProblem => 'Line problem';
+
+  @override
+  String dashboardUrgentCount(int count) {
+    return '$count urgent';
+  }
+
+  @override
+  String dashboardZoneIssues(int issues, int trees, int zoneTrees) {
+    String _temp0 = intl.Intl.pluralLogic(
+      issues,
+      locale: localeName,
+      other: '$issues issues',
+      one: '1 issue',
+    );
+    return '$_temp0 on $trees of $zoneTrees trees';
+  }
+
+  @override
+  String dashboardLineProblemHint(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count trees have',
+      one: '1 tree has',
+    );
+    return '$_temp0 water problems: check the valve and line first';
+  }
+
+  @override
+  String dashboardZoneChecked(String when) {
+    return 'Last checked $when';
+  }
+
+  @override
+  String get dashboardZoneIssuesButton => 'Issues';
+
+  @override
+  String get dashboardZoneMapButton => 'Map';
+
+  @override
+  String dashboardFixTask(int count) {
+    return 'Fix task ($count)';
+  }
+
+  @override
+  String get dashboardProblemMap => 'Open the map with problems';
+
+  @override
+  String dashboardFixTitleLine(String zone) {
+    return 'Check valve and line · $zone';
+  }
+
+  @override
+  String dashboardFixTitle(String type, String zone) {
+    return 'Fix $type · $zone';
+  }
+
+  @override
+  String dashboardFixSheetTitle(String zone) {
+    return 'One fix task for $zone';
+  }
+
+  @override
+  String dashboardFixSheetHint(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count confirmed issues go on one task.',
+      one: '1 confirmed issue goes on the task.',
+    );
+    return '$_temp0 The worker marks each one fixed. Issues still waiting for confirmation are left out.';
+  }
+
+  @override
+  String get dashboardFixTitleLabel => 'Task title';
+
+  @override
+  String get dashboardFixWho => 'Who does it?';
+
+  @override
+  String get dashboardFixWhen => 'When?';
+
+  @override
+  String get dashboardTomorrow => 'Tomorrow';
+
+  @override
+  String get dashboardFixOffline => 'Connect to the internet to create this task.';
+
+  @override
+  String get dashboardFixConflict => 'Someone already put one of these issues on a task. Refresh and try again.';
+
+  @override
+  String get dashboardFixFailed => 'The task could not be created. Try again.';
+
+  @override
+  String get dashboardFixCreate => 'Create the task';
 }

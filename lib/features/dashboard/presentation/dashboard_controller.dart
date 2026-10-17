@@ -8,6 +8,7 @@ import 'package:al_wahat_farm_flutter/features/dashboard/data/dashboard_reposito
 import 'package:al_wahat_farm_flutter/features/dashboard/domain/owner_dashboard.dart';
 import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
 
 enum DashboardStatus { idle, loading, ready, failure }
 
@@ -106,6 +107,25 @@ class DashboardController extends ChangeNotifier {
       _reloadQueued = false;
       await load();
     }
+  }
+
+  /// Makes one fix task for a zone's issues, then reloads so the zone's
+  /// list reflects it. Returns the task id.
+  Future<String> createFixTask({
+    required List<String> issueIds,
+    required String assigneeProfileId,
+    required String title,
+    DateTime? scheduledFor,
+  }) async {
+    final taskId = await _repository.createFixTask(
+      issueIds: issueIds,
+      assigneeProfileId: assigneeProfileId,
+      title: title,
+      scheduledFor: scheduledFor,
+      opId: const Uuid().v4(),
+    );
+    unawaited(load());
+    return taskId;
   }
 
   String _cacheKey(String? section, int period) =>

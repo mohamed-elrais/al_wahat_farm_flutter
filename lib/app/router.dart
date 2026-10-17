@@ -92,6 +92,7 @@ GoRouter createRouter(AppConfig config) {
                 path: '/map',
                 builder: (_, state) => FarmMapScreen(
                   focus: state.uri.queryParameters['focus'],
+                  showIssues: state.uri.queryParameters['issues'] == '1',
                 ),
                 routes: <RouteBase>[
                   GoRoute(
