@@ -1,7 +1,8 @@
 # Map "colour by" and a useful inspection review
 
 Started 2026-10-19 from the owner's requests and an iPhone screenshot of the
-section G inspection review. Nothing is built yet.
+section G inspection review. Owner decisions are recorded at the end;
+nothing is built yet.
 
 ---
 
@@ -40,7 +41,10 @@ section G inspection review. Nothing is built yet.
     - an open issue: the colour of its worst severity, using the
       app-wide severity ramp with the "low" step made distinct from
       healthy green;
-    - "not checked in 14 days": owner decides (question 1).
+    - **grey** for trees with no inspection in the last 14 days (owner
+      decision 1), so "no issue" is never mistaken for "healthy". An open
+      issue still shows its severity colour even when the tree is overdue
+      for a check.
 - **Legend:** a small key at the bottom of the map shows the current
   mode's colours and names: valve numbers, section letters, or
   healthy/low/medium/high/urgent. Tapping it collapses or expands it.
@@ -98,8 +102,8 @@ cards from top to bottom:
 ├ Decision ─────────────────────────────────────────────────────┤
 │ [Approve: confirm 24, dismiss 1]     [Return to inspector]    │
 ├ Next step (after approval) ───────────────────────────────────┤
-│ Zone G-03: 6 issues  [Create fix task]                        │
-│ Zone G-05: 4 issues  [Create fix task]   [Create all]         │
+│ Section G: 24 confirmed issues on 20 trees                    │
+│ [Create one fix task for section G]  (who, when, untick any)  │
 └───────────────────────────────────────────────────────────────┘
 ```
 
@@ -116,8 +120,9 @@ cards from top to bottom:
    - **Each row** has the real photo (tap to zoom), the tree code, the
      issue type with its icon, the severity, whether it is new or still
      there, and the inspector's note.
-   - **The engineer can:** confirm it, change its severity, or mark it
-     "Wrong / not an issue", which dismisses it.
+   - **Every issue starts confirmed** (owner decision 2). The engineer only
+     marks the wrong ones "✕ Wrong / not an issue", which dismisses them,
+     or changes a severity.
    - **Filtering:** chips filter the list by type or severity. Rows are
      grouped by tree when one tree has several issues.
 4. **Decision:**
@@ -127,11 +132,15 @@ cards from top to bottom:
      - wrong ones become **dismissed**.
    - **Return to inspector** keeps the current behaviour; the engineer
      writes which trees to recheck.
-5. **Next step:**
-   - after approval, the confirmed issues are grouped by irrigation zone,
-     with a **Create fix task** button per zone and **Create all**;
-   - this uses the existing `create_issue_fix_task`, which builds one task
-     per zone.
+5. **Next step (owner decision 3):**
+   - after approval, the page offers **one fix task for the section**,
+     with every confirmed issue on it;
+   - the engineer picks who and when, can untick issues to leave out, and
+     the title is filled in ("Fix issues · Section G");
+   - it uses the existing `create_issue_fix_task`, which takes any list of
+     issues, so no database change is needed for this step;
+   - mixed issue types make a "general" task, and the priority is the
+     worst severity.
 6. **The generic photo list is fixed for every task type:** it shows real
    thumbnails with the photo's caption, using the same photo links as the
    rest of the app.
@@ -170,10 +179,16 @@ cards from top to bottom:
 | C3 | The palette button in the header and on the full-screen map (replacing ⊙ and ⟲); goldens of the four modes |
 | R1 | Database: `approve_inspection_review`, with a rolled-back dry run on the section G inspection |
 | R2 | Review page for inspections: summary, map, issue list with photos and decisions |
-| R3 | Approve and return flow; the fix-task step per zone |
+| R3 | Approve and return flow; one fix task for the section |
 | R4 | Real photo thumbnails in the generic review for every task type |
 | Deploy | Database first, then staging and production at the end, as before |
 
-## Owner decisions
+## Owner decisions (2026-10-19)
 
-_To be filled in._
+1. **Health colours:** green for no open issue, the severity colour for the
+   worst open issue, and **grey for trees not inspected in the last 14
+   days**.
+2. **Approving an inspection:** every issue found starts **confirmed**. The
+   engineer only marks wrong ones or changes a severity.
+3. **Fix tasks:** offered **per section**, as one task for the section's
+   confirmed issues, after approval.
