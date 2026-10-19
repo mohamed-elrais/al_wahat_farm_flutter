@@ -1,7 +1,7 @@
 # Inspection walk: shorter header, two palm issues, a useful full map
 
 Started 2026-10-19 from the owner's iPhone screenshots of section B,
-station 1. Nothing is built yet.
+station 1. Owner decisions are recorded at the end; nothing is built yet.
 
 ## 1. One compact header
 
@@ -50,7 +50,7 @@ their "Report issue" buttons to be fully visible above the
 | Arabic | تقزّم | اصفرار الأوراق |
 | Database value | `dwarfism` | `yellow_leaves` |
 | Picture | the tree icon with a down arrow in its corner, like "Tree damage" uses ✕ | a leaf, in a new mustard yellow (dark enough to read on the cream background) |
-| Fix task made for it | owner decides (question 1) | owner decides (question 2) |
+| Fix task made for it | engineer review | engineer review |
 
 The type picker grows from 7 to 9 tiles, which makes a neat 3 × 3 grid on a
 phone.
@@ -122,7 +122,7 @@ gets a ring.
 |---|---|
 | In the current station | The report sheet opens straight away. It is the same sheet as on the main screen, so photos, severity and notes all work |
 | In a station already saved | That station opens, then its report sheet. Changes are saved again when you press next |
-| In a station not reached yet | Owner decides (question 3) |
+| In a station not reached yet | Blocked, with the message "You'll reach this tree at station N", as today; the walk stays in order |
 
 **b. Next and back on the map:**
 - A bottom panel shows the station's two tree chips (code and state; tap
@@ -153,12 +153,17 @@ Each test runs in English and Arabic. The full map also gets a golden.
 |---|---|---|
 | U1 | Compact header; golden of the walk screen at 390 × 844 | no |
 | U2 | Unknown issue types read as "Other" (safety fix), deployed before U3 | no |
-| U3 | Dwarfism and yellow leaves: database migrations with a dry run, app types, pictures, labels, fix tasks | questions 1–2 |
-| U4 | Full map: shared walk controller, tap a tree to report, previous and next, follow the station | question 3 |
+| U3 | Dwarfism and yellow leaves: database migrations with a dry run, app types, pictures, labels, fix tasks | decided |
+| U4 | Full map: shared walk controller, tap a tree to report, previous and next, follow the station | decided |
 
 Each phase is tested, committed, and deployed to staging and production,
 like the earlier plans.
 
-## Owner decisions
+## Owner decisions (2026-10-19)
 
-_To be filled in._
+1. **Dwarfism** creates an engineer review task: the engineer looks first,
+   because dwarfism has many causes.
+2. **Yellow leaves** also creates an engineer review task: yellowing can
+   come from nutrition or from water, so the engineer decides.
+3. **A tree not reached yet**, when tapped on the full map, is blocked with
+   "You'll reach this tree at station N". The walk stays in order.
