@@ -1,7 +1,8 @@
 # Farm map: less crowded at every zoom
 
 Started 2026-10-19 from the owner's iPhone screenshot of the farm map,
-zoomed in on a planted section with issues. Nothing is built yet.
+zoomed in on a planted section with issues. Owner decisions are recorded at
+the end; nothing is built yet.
 
 ## What makes it crowded
 
@@ -74,8 +75,8 @@ now (zoomed in)              proposed (zoomed in)
 
 ### 3. Planting pits
 
-- Owner decides: hide pits by default, or draw them small and faint (see
-  question 2).
+- Planned pits become tiny, faint dots, so the empty areas look calm but
+  still show where trees will go (owner decision 2).
 - In both cases, pits that are dug, prepared or planted keep their status
   colours, because they mean progress.
 
@@ -92,13 +93,17 @@ Zoomed out, numbers never show.
 |---|---|
 | M1 | Screen-sized markers, lines and labels, redrawn only when the zoom crosses a step. Unit tests check that sizes stay constant on screen across zoom levels. Goldens of the whole farm, a section, and a close zoom |
 | M2 | Issue markers: severity-coloured trees, numbers only for 2+ issues when zoomed in. Updated issue-mode tests and goldens |
-| M3 | Pits, per the owner's choice |
+| M3 | Planned pits as tiny faint dots; other pit statuses keep their colours |
 | M4 | Tree numbers when zoomed in close |
 | Check | The owner opens the map on the iPhone at section B with issues on, and pinches from the whole farm down to single trees |
 
 As before, the app is tested and committed after each phase and deployed
 to staging and production at the end. No database changes are needed.
 
-## Owner decisions
+## Owner decisions (2026-10-19)
 
-_To be filled in._
+1. **Issue look:** colour the tree. The dot takes the severity colour, and
+   a number shows inside only for 2 or more issues when zoomed in. No rings
+   or badges.
+2. **Planned pits:** small and faint. Dug, prepared and planted pits keep
+   their colours.
