@@ -21,6 +21,8 @@ enum TreeIssueType {
         other => 'other',
       };
 
+  /// A type this app version doesn't know yet (added to the database after
+  /// it was built) reads as [other], so the issue lists still load.
   factory TreeIssueType.fromJson(String value) => switch (value) {
         'insufficient_irrigation' => insufficientIrrigation,
         'excess_irrigation' => excessIrrigation,
@@ -29,7 +31,7 @@ enum TreeIssueType {
         'pest_or_disease' => pestOrDisease,
         'tree_damage' => treeDamage,
         'other' => other,
-        _ => throw FormatException('Unknown tree issue type: $value'),
+        _ => other,
       };
 
   String get label => switch (this) {

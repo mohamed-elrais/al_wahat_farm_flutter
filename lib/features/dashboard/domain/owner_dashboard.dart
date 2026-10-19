@@ -432,14 +432,8 @@ IssueSeverity? _severity(String value) {
   }
 }
 
-TreeIssueType? _issueType(Object? value) {
-  if (value is! String) return null;
-  try {
-    return TreeIssueType.fromJson(value);
-  } on FormatException {
-    return null;
-  }
-}
+TreeIssueType? _issueType(Object? value) =>
+    value is String ? TreeIssueType.fromJson(value) : null;
 
 OperationPlanType? _planType(Object? value) {
   if (value is! String) return null;

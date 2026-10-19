@@ -115,8 +115,12 @@ void main() {
     expect(review.treeIssueId, 'issue');
   });
 
-  test('rejects obsolete enum values', () {
+  test('rejects obsolete task types', () {
     expect(() => TaskType.fromJson('palm_inspection'), throwsFormatException);
-    expect(() => TreeIssueType.fromJson('palm_damage'), throwsFormatException);
+  });
+
+  test('reads an issue type this version does not know as other', () {
+    expect(TreeIssueType.fromJson('palm_damage'), TreeIssueType.other);
+    expect(TreeIssueType.fromJson('some_future_type'), TreeIssueType.other);
   });
 }
