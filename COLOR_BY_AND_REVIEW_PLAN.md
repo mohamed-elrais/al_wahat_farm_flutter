@@ -22,7 +22,7 @@ nothing is built yet.
 | 1. Irrigation zone (now) | 122 zones | zone colour, as today |
 | 2. Mainline isolation valve | 10 valves, ML-01 to ML-10 | Each valve feeds exactly one submain (01–10), and a tree's zone sits on one submain, so every tree has exactly one valve. (The mosque valve feeds no trees.) |
 | 3. Section | 6 sections with trees (A, B, C, D, F, G) | `tree.section` |
-| 4. Tree health | healthy, or worst open issue | The `health` field is "healthy" on all 1,539 trees, so it is useless. Health has to come from **open issues**, the same rule as the dashboard's health score |
+| 4. Tree health | healthy, diseased, damaged, stunted, yellowing, needs review, not checked | The `health` field is "healthy" on all 1,539 trees today, because nothing ever sets it. From part B on, approving an inspection sets it (see B5), so this mode shows the real status |
 
 ### Proposal
 
@@ -37,13 +37,12 @@ nothing is built yet.
     drawn in their own colour, so you can see which valve feeds which trees.
   - **Sections:** 6 distinct colours (12 kept for future plantings).
   - **Health:**
-    - no open issue: calm green;
-    - an open issue: the colour of its worst severity, using the
-      app-wide severity ramp with the "low" step made distinct from
-      healthy green;
-    - **grey** for trees with no inspection in the last 14 days (owner
-      decision 1), so "no issue" is never mistaken for "healthy". An open
-      issue still shows its severity colour even when the tree is overdue
+    - each health status has its own colour: healthy green, then diseased,
+      damaged, stunted, yellowing, needs monitoring and needs engineer
+      review, the same colours as on the tree page;
+    - **grey** for a *healthy* tree with no inspection in the last 14 days
+      (owner decision 1), so "healthy" is never just "not looked at". A
+      tree with a health problem keeps its colour even when it is overdue
       for a check.
 - **Legend:** a small key at the bottom of the map shows the current
   mode's colours and names: valve numbers, section letters, or
@@ -140,13 +139,15 @@ cards from top to bottom:
    |---|---|---|
    | **a. Water and drippers** | too little water, too much water, dripper problem | **One task per section** with all these trees, type *dripper maintenance* when every issue is a dripper problem, otherwise *irrigation*; title "Water & drippers · Section G" |
    | **b. Harmful weeds** | harmful weed | **A separate weed-control task per section**, then a **follow-up weed task every 14 days** with the trees whose weed issue is still open, until every one is resolved (see below) |
-   | **c. Tree health** | pest or disease, tree damage, dwarfism, yellow leaves | **No task.** Each tree's **health status changes from "healthy"** (see question 1); it shows on the map's health colours, the tree page and the dashboard |
-   | other | "other" | Group c by default (question 4) |
+   | **c. Tree health** | pest or disease, tree damage, dwarfism, yellow leaves | **No task.** The tree's **health status changes** to a new status for its type: **Diseased**, **Damaged**, **Stunted** or **Yellowing**. It shows on the map's health colours, the tree page and the dashboard |
+   | other | "other" | No task; health becomes the existing **Needs engineer review**, so the engineer looks at it |
 
    - **The approval sheet** shows the groups before anything is created:
-     - how many trees each has;
-     - who does each task, chosen by the engineer (question 2);
-     - the task date, by default tomorrow.
+     how many trees each has, and the task date (by default tomorrow).
+   - **Workers:** the water task, the weed task and every weed follow-up go
+     to **all active workers** (owner decision). The list is taken when
+     each task is made, as for schedules, so a new worker also gets later
+     follow-ups.
    - **Already on a task:** an issue that is already on an open task (for
      example "still there" from an earlier inspection) is not put on a
      second one.
@@ -157,21 +158,33 @@ cards from top to bottom:
    **Weed follow-ups (group b):**
    - The hourly job checks each weed task chain.
    - **14 days after the last weed task in the chain is completed**, it
-     creates the next weed-control task (question 3):
+     creates the next weed-control task:
      - only the trees whose weed issue is still open;
-     - same section and same worker, title "Weeds follow-up 2 · Section
-       G".
+     - same section, all active workers, title "Weeds follow-up 2 ·
+       Section G".
+     - If a task runs late, the next one moves later too (owner decision).
    - The chain stops when every weed issue on it is resolved or dismissed.
      The engineer can also stop it from the task page.
    - The 06:00 summary tells the worker about the new task, like any
      scheduled task.
 
    **Tree health (group c):**
-   - Approval sets each tree's `health_status` from its confirmed health
-     issues (question 1).
+   - Approval sets each tree's `health_status` from its open health
+     issues.
+   - **More than one health issue on a tree:** the status follows the most
+     severe one. On a tie the order is Diseased, then Damaged, then
+     Yellowing, then Stunted.
    - **Back to healthy** when the last of those issues is resolved or
-     dismissed, for example by the engineer or by a later inspection that
-     no longer sees it (question 5).
+     dismissed, either by the engineer or by a later inspection that no
+     longer sees it (owner decision).
+   - **New health values in the database:** `diseased`, `damaged`,
+     `stunted` and `yellowing`.
+     - Each gets its own icon and colour in `app_visuals.dart`, and an
+       Arabic and English label: مريضة، تالفة، متقزّمة، مصفرّة.
+     - **Safety first, as with the issue types:** the app learns to read
+       unknown health values (as "needs engineer review") and is deployed
+       **before** any tree gets a new value. Today an unknown value would
+       stop the farm data loading on older app versions.
    - The map's "colour by health" then uses this real status, plus grey for
      trees not inspected in 14 days.
 
@@ -183,7 +196,8 @@ cards from top to bottom:
   2. sets each one open (with any severity change) or dismissed, and
      writes `tree_issue_events`;
   3. creates the water-and-dripper task and the weed task through the
-     existing `create_issue_fix_task` path;
+     existing `create_issue_fix_task` path, assigned to all active
+     workers;
   4. starts a weed chain for the weed task;
   5. sets tree health for group c;
   6. approves the inspection task through the same path as `review_task`.
@@ -193,6 +207,8 @@ cards from top to bottom:
   - `private.run_weed_follow_ups()` runs inside the hourly notification
     job and creates the next task when one is due.
 - **Health:**
+  - four new `tree_health_status` values, added in their own migration
+    first;
   - `private.refresh_tree_health(tree)` works out a tree's health from its
     open health-group issues;
   - it is called on approval and whenever an issue on that tree is
@@ -222,14 +238,15 @@ cards from top to bottom:
 
 | Phase | What |
 |---|---|
+| H0 | Safety: unknown health values read as "needs engineer review"; health statuses get icons and colours (existing and the four new ones); deployed before any tree gets a new status |
 | C1 | Colour sets (valves, sections, health) in `app_visuals.dart`, with distinctness and contrast tests |
 | C2 | Painter colour modes, valve diamonds in their colour, the legend, the choice remembered |
 | C3 | The palette button in the header and on the full-screen map (replacing ⊙ and ⟲); goldens of the four modes |
 | R1 | Database: `approve_inspection_review` (issue decisions, the water task, the weed task and chain, tree health), weed follow-ups in the hourly job, the health trigger; rolled-back dry runs on the section G inspection |
 | R2 | Review page for inspections: summary, map, issue list with photos and decisions |
-| R3 | The approval sheet (groups, worker and date per task) and return; weed chain shown and stoppable on the task page |
+| R3 | The approval sheet (the three groups, their tree counts, the task date) and return; the weed chain shown and stoppable on the task page; the new health statuses on the tree page |
 | R4 | Real photo thumbnails in the generic review for every task type |
-| Deploy | Database first, then staging and production at the end, as before |
+| Deploy | At the end: the database migrations (new enum values first), then staging and production. The first real approval is the waiting section G inspection, done in the new app |
 
 ## Owner decisions (2026-10-19)
 
@@ -246,11 +263,19 @@ cards from top to bottom:
    - pest or disease, tree damage, dwarfism and yellow leaves change the
      tree's health and get no task.
 
-### Open questions
+5. **Group c health:** a new status for each type: Diseased, Damaged,
+   Stunted, Yellowing.
+6. **Workers:** generated tasks and weed follow-ups go to all active
+   workers.
+7. **Weed timing:** the next follow-up is due 14 days after the previous
+   weed task is done.
+8. **Recovery:** a tree is back to healthy when its last health issue is
+   resolved or dismissed, or no longer seen by a later inspection.
 
-1. Which health status do group-c trees get? The database already has
-   *needs monitoring* and *needs engineer review*.
-2. Who is assigned the generated tasks?
-3. When are the 14 days counted from?
-4. Which group does "other" join?
-5. What sets a tree back to healthy?
+### Choices I made (say if you want them different)
+
+- **"Other"** gets no task; the tree becomes *Needs engineer review*.
+- **Several health issues on one tree:** the status follows the most severe
+  one; on a tie, Diseased, then Damaged, then Yellowing, then Stunted.
+- **The task type** of the water task is *dripper maintenance* when every
+  issue is a dripper problem, otherwise *irrigation*.
