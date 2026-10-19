@@ -1329,10 +1329,16 @@ class _MapPanelState extends State<_MapPanel> {
   /// Set when the user turns location on: the first fix centres the map.
   bool _centerOnNextFix = false;
 
+  /// The zoom the markers are sized for, in 25% steps.
+  late final ValueNotifier<double> _markerZoom = ValueNotifier<double>(
+    FarmMapSizes.step(widget.transformation.value.getMaxScaleOnAxis()),
+  );
+
   @override
   void initState() {
     super.initState();
     widget.location?.fix.addListener(_handleFix);
+    widget.transformation.addListener(_handleTransformation);
   }
 
   @override
@@ -1342,12 +1348,24 @@ class _MapPanelState extends State<_MapPanel> {
       oldWidget.location?.fix.removeListener(_handleFix);
       widget.location?.fix.addListener(_handleFix);
     }
+    if (oldWidget.transformation != widget.transformation) {
+      oldWidget.transformation.removeListener(_handleTransformation);
+      widget.transformation.addListener(_handleTransformation);
+      _handleTransformation();
+    }
   }
 
   @override
   void dispose() {
     widget.location?.fix.removeListener(_handleFix);
+    widget.transformation.removeListener(_handleTransformation);
+    _markerZoom.dispose();
     super.dispose();
+  }
+
+  void _handleTransformation() {
+    _markerZoom.value =
+        FarmMapSizes.step(widget.transformation.value.getMaxScaleOnAxis());
   }
 
   Future<void> _toggleLocation() async {
@@ -1531,34 +1549,40 @@ class _MapPanelState extends State<_MapPanel> {
                             child: Stack(
                               children: <Widget>[
                                 RepaintBoundary(
-                                  child: CustomPaint(
-                                    size: MapProjection.canvasSize,
-                                    painter: FarmMapPainter(
-                                      map: widget.map,
-                                      selectedSection: widget.section,
-                                      selectedTreeId: widget.selectedTree?.id,
-                                      plantingPits: widget.plantingPits,
-                                      selectedPlantingPitId:
-                                          widget.selectedPlantingPit?.id,
-                                      showTrees: widget.showTrees,
-                                      showPlantingPits: widget.showPlantingPits,
-                                      showIrrigation: widget.showIrrigation,
-                                      showUtilities: widget.showUtilities,
-                                      showValves: widget.showValves,
-                                      showFlushValves: widget.showFlushValves,
-                                      showWaterSupply: widget.showWaterSupply,
-                                      selectedValveId: widget.selectedValveId,
-                                      highlightZoneUuids: widget.highlightZones,
-                                      highlightSubmains:
-                                          widget.highlightSubmains,
-                                      highlightLine: widget.highlightLine,
-                                      issueMarkers: widget.issueMarkers,
-                                      issueSemanticLabels:
-                                          widget.issueSemanticLabels,
-                                      issueSemanticsTextDirection:
-                                          Directionality.of(context),
-                                      showIssueMatchesOnly:
-                                          widget.showIssueMatchesOnly,
+                                  child: ValueListenableBuilder<double>(
+                                    valueListenable: _markerZoom,
+                                    builder: (context, zoom, _) => CustomPaint(
+                                      size: MapProjection.canvasSize,
+                                      painter: FarmMapPainter(
+                                        zoom: zoom,
+                                        map: widget.map,
+                                        selectedSection: widget.section,
+                                        selectedTreeId: widget.selectedTree?.id,
+                                        plantingPits: widget.plantingPits,
+                                        selectedPlantingPitId:
+                                            widget.selectedPlantingPit?.id,
+                                        showTrees: widget.showTrees,
+                                        showPlantingPits:
+                                            widget.showPlantingPits,
+                                        showIrrigation: widget.showIrrigation,
+                                        showUtilities: widget.showUtilities,
+                                        showValves: widget.showValves,
+                                        showFlushValves: widget.showFlushValves,
+                                        showWaterSupply: widget.showWaterSupply,
+                                        selectedValveId: widget.selectedValveId,
+                                        highlightZoneUuids:
+                                            widget.highlightZones,
+                                        highlightSubmains:
+                                            widget.highlightSubmains,
+                                        highlightLine: widget.highlightLine,
+                                        issueMarkers: widget.issueMarkers,
+                                        issueSemanticLabels:
+                                            widget.issueSemanticLabels,
+                                        issueSemanticsTextDirection:
+                                            Directionality.of(context),
+                                        showIssueMatchesOnly:
+                                            widget.showIssueMatchesOnly,
+                                      ),
                                     ),
                                   ),
                                 ),

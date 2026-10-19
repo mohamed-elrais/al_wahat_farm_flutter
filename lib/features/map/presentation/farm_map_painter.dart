@@ -31,6 +31,7 @@ class FarmMapPainter extends CustomPainter {
     this.issueSemanticLabels,
     this.issueSemanticsTextDirection = TextDirection.ltr,
     this.showIssueMatchesOnly = false,
+    this.zoom = 1,
   });
 
   final ProjectedFarmMap map;
@@ -61,13 +62,11 @@ class FarmMapPainter extends CustomPainter {
   final TextDirection issueSemanticsTextDirection;
   final bool showIssueMatchesOnly;
 
-  static const overviewTreeRadius = 2.7;
-  static const sectionTreeRadius = 4.4;
-  static const selectedTreeRadius = 6.8;
-  static const plantingPitRadius = 4.2;
-  static const valveRadius = 4.2;
-  static const riserRadius = 1.9;
-  static const flushValveRadius = 2.6;
+  /// Screen pixels per canvas unit, in steps (see [FarmMapSizes.step]).
+  final double zoom;
+
+  FarmMapSizes get _sizes =>
+      FarmMapSizes(zoom: zoom, treeGap: FarmMapSizes.treeGapFor(map));
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -77,12 +76,14 @@ class FarmMapPainter extends CustomPainter {
     if (showIrrigation) _drawIrrigation(canvas);
     if (showWaterSupply) _drawWaterSupply(canvas);
     if (showUtilities) _drawUtilities(canvas);
-    _drawLabels(canvas);
     _drawHighlightLine(canvas);
     if (showFlushValves) _drawFlushValves(canvas);
     if (showTrees) _drawTrees(canvas);
     if (showPlantingPits) _drawPlantingPits(canvas);
     if (showValves) _drawValves(canvas);
+    // On top, so they stay readable over planted sections; they hide once
+    // zoomed in close.
+    _drawLabels(canvas);
   }
 
   /// The pipe fed through the selected valve, emphasized above the base
@@ -98,7 +99,7 @@ class FarmMapPainter extends CustomPainter {
         ..color = Colors.white
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
-        ..strokeWidth = 5.4,
+        ..strokeWidth = _sizes.stroke(5.4, 7),
     );
     canvas.drawPoints(
       PointMode.polygon,
@@ -107,7 +108,7 @@ class FarmMapPainter extends CustomPainter {
         ..color = AppColors.waterMain
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
-        ..strokeWidth = 3.2,
+        ..strokeWidth = _sizes.stroke(3.2, 4.5),
     );
   }
 
@@ -116,7 +117,7 @@ class FarmMapPainter extends CustomPainter {
     final grid = Paint()
       ..color = const Color(0x29BDA77C)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
+      ..strokeWidth = _sizes.stroke(1, 1);
     for (double x = 0; x < size.width; x += 18) {
       canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
     }
@@ -148,7 +149,8 @@ class FarmMapPainter extends CustomPainter {
                   ? const Color(0xFF96815A)
                   : const Color(0xFFA9946E)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = boundary ? 2.2 : 1,
+          ..strokeWidth =
+              boundary ? _sizes.stroke(2.2, 3) : _sizes.stroke(1, 1.5),
       );
     }
   }
@@ -172,19 +174,20 @@ class FarmMapPainter extends CustomPainter {
                   : const Color(0xFF7E745E))
               .withOpacity(dim ? 0.25 : 1)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.4,
+          ..strokeWidth = _sizes.stroke(1.4, 2),
       );
     }
   }
 
   void _drawIrrigation(Canvas canvas) {
+    final sizes = _sizes;
     for (final line in map.waterLines) {
       final main = line.name.contains('Mainline');
       final paint = Paint()
         ..color = main ? AppColors.waterMain : AppColors.waterSubmain
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
-        ..strokeWidth = main ? 3 : 1.5;
+        ..strokeWidth = main ? sizes.stroke(3, 4) : sizes.stroke(1.5, 2);
       if (main) {
         canvas.drawPoints(PointMode.polygon, line.points, paint);
       } else {
@@ -212,13 +215,14 @@ class FarmMapPainter extends CustomPainter {
                       : 0.8)
           ..style = PaintingStyle.stroke
           ..strokeCap = StrokeCap.round
-          ..strokeWidth = inZone ? 2.4 : 1.1,
+          ..strokeWidth =
+              inZone ? sizes.stroke(2.4, 3.2) : sizes.stroke(1.1, 1.6),
       );
     }
     for (final riser in map.risers) {
       final dim = _networkDimmed(riser.feature.submain, riser.feature.section);
       canvas.drawRect(
-        Rect.fromCircle(center: riser.point, radius: riserRadius),
+        Rect.fromCircle(center: riser.point, radius: sizes.riserRadius),
         Paint()..color = AppColors.waterMain.withOpacity(dim ? 0.2 : 1),
       );
     }
@@ -236,32 +240,34 @@ class FarmMapPainter extends CustomPainter {
   }
 
   void _drawWaterSupply(Canvas canvas) {
+    final sizes = _sizes;
     final linePaint = Paint()
       ..color = const Color(0xFF3E7C96)
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
-      ..strokeWidth = 2;
+      ..strokeWidth = sizes.stroke(2, 2.5);
     for (final line in map.supplyLines) {
       _drawDashedPolyline(canvas, line.points, linePaint);
     }
     for (final point in map.supplyPoints) {
       canvas.drawCircle(
         point.point,
-        3.4,
+        sizes.valveRadius * 0.8,
         Paint()..color = const Color(0xFF2E5E73),
       );
       canvas.drawCircle(
         point.point,
-        3.4,
+        sizes.valveRadius * 0.8,
         Paint()
           ..color = Colors.white
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1,
+          ..strokeWidth = sizes.px(1),
       );
     }
   }
 
   void _drawFlushValves(Canvas canvas) {
+    final flushValveRadius = _sizes.flushValveRadius;
     for (final flush in map.flushValves) {
       final dim = _networkDimmed(flush.feature.submain, flush.feature.section);
       final paint = Paint()
@@ -277,6 +283,8 @@ class FarmMapPainter extends CustomPainter {
   }
 
   void _drawValves(Canvas canvas) {
+    final sizes = _sizes;
+    final valveRadius = sizes.valveRadius;
     for (final projected in map.valves) {
       final valve = projected.valve;
       final selected =
@@ -287,12 +295,12 @@ class FarmMapPainter extends CustomPainter {
       final fill =
           zone ? (valve.color ?? AppColors.waterMain) : const Color(0xFF32424E);
       final radius =
-          (zone ? valveRadius : valveRadius - 0.7) + (selected ? 2.2 : 0);
+          (zone ? valveRadius : valveRadius * 0.83) * (selected ? 1.5 : 1);
       final center = projected.point;
       if (selected) {
         canvas.drawCircle(
           center,
-          radius + 3.4,
+          radius + sizes.px(3),
           Paint()..color = Colors.white,
         );
       }
@@ -311,7 +319,7 @@ class FarmMapPainter extends CustomPainter {
         Paint()
           ..color = Colors.white.withOpacity(dim ? 0.25 : 0.95)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1,
+          ..strokeWidth = sizes.px(1),
       );
     }
   }
@@ -322,6 +330,7 @@ class FarmMapPainter extends CustomPainter {
       selectedSection != null && section != null && section != selectedSection;
 
   void _drawUtilities(Canvas canvas) {
+    final sizes = _sizes;
     for (final utility in map.utilities) {
       // Gates are short surveyed line features, not buildings.
       if (utility.type == 'gate') {
@@ -332,7 +341,7 @@ class FarmMapPainter extends CustomPainter {
             ..color = utility.strokeColor ?? const Color(0xFF263238)
             ..style = PaintingStyle.stroke
             ..strokeCap = StrokeCap.round
-            ..strokeWidth = 3,
+            ..strokeWidth = sizes.stroke(3, 4),
         );
         continue;
       }
@@ -350,44 +359,47 @@ class FarmMapPainter extends CustomPainter {
         Paint()
           ..color = utility.strokeColor ?? const Color(0xFFFFF5DF)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.2,
+          ..strokeWidth = sizes.stroke(1.2, 1.5),
       );
     }
   }
 
   void _drawLabels(Canvas canvas) {
+    final sizes = _sizes;
+    // Close in, the header names the section and the card would hide trees.
+    if (!sizes.showSectionLabels) return;
+    final k = sizes.labelScale;
     for (final section in map.sections) {
       final dim =
           selectedSection != null && selectedSection != section.section.id;
       if (dim) continue;
       final rect = Rect.fromCenter(
         center: section.label,
-        width: 44,
-        height: 34,
+        width: 44 * k,
+        height: 34 * k,
       );
+      final rrect = RRect.fromRectAndRadius(rect, Radius.circular(10 * k));
+      canvas.drawRRect(rrect, Paint()..color = const Color(0xFFFFFAF0));
       canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, const Radius.circular(10)),
-        Paint()..color = const Color(0xFFFFFAF0),
-      );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, const Radius.circular(10)),
+        rrect,
         Paint()
           ..color = const Color(0xFFBAA98A)
-          ..style = PaintingStyle.stroke,
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = k,
       );
       _text(
         canvas,
         section.section.id,
-        section.label.translate(0, -7),
-        13,
+        section.label.translate(0, -7 * k),
+        13 * k,
         FontWeight.w900,
         AppColors.green,
       );
       _text(
         canvas,
         section.section.treeCount == 0 ? '—' : '${section.section.treeCount}',
-        section.label.translate(0, 8),
-        7,
+        section.label.translate(0, 8 * k),
+        7 * k,
         FontWeight.w700,
         const Color(0xFF897E6B),
       );
@@ -395,6 +407,7 @@ class FarmMapPainter extends CustomPainter {
   }
 
   void _drawTrees(Canvas canvas) {
+    final sizes = _sizes;
     for (final projected in map.trees) {
       if (selectedSection != null &&
           projected.tree.section != selectedSection) {
@@ -407,15 +420,11 @@ class FarmMapPainter extends CustomPainter {
       if (issueMode && showIssueMatchesOnly && !hasIssue && !selected) continue;
       final outsideZone = highlightZoneUuids != null &&
           !highlightZoneUuids!.contains(projected.tree.zoneId);
-      final radius = selected
-          ? selectedTreeRadius
-          : selectedSection == null
-              ? overviewTreeRadius
-              : sectionTreeRadius;
+      final radius = selected ? sizes.selectedTreeRadius : sizes.treeRadius;
       if (selected) {
         canvas.drawCircle(
           projected.point,
-          radius + 2.5,
+          radius + sizes.px(2.5),
           Paint()..color = Colors.white,
         );
       }
@@ -430,11 +439,11 @@ class FarmMapPainter extends CustomPainter {
       if (hasIssue) {
         canvas.drawCircle(
           projected.point,
-          radius + 3.2,
+          radius + sizes.px(3),
           Paint()
             ..color = marker.color
             ..style = PaintingStyle.stroke
-            ..strokeWidth = selected ? 2.4 : 1.8,
+            ..strokeWidth = sizes.px(selected ? 2.4 : 1.8),
         );
         _drawIssueBadge(canvas, projected.point, radius, marker);
       }
@@ -445,7 +454,7 @@ class FarmMapPainter extends CustomPainter {
           Paint()
             ..color = Colors.white.withOpacity(0.9)
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 0.75,
+            ..strokeWidth = sizes.px(0.75),
         );
       }
     }
@@ -457,21 +466,28 @@ class FarmMapPainter extends CustomPainter {
     double treeRadius,
     FarmMapIssueMarker marker,
   ) {
-    final badgeRadius = selectedSection == null ? 4.2 : 5.3;
-    final center = treePoint.translate(treeRadius + 2.8, -treeRadius - 2.8);
-    canvas.drawCircle(center, badgeRadius + 0.9, Paint()..color = Colors.white);
+    final sizes = _sizes;
+    final badgeRadius = sizes.px(5.5);
+    final offset = treeRadius + sizes.px(2.8);
+    final center = treePoint.translate(offset, -offset);
+    canvas.drawCircle(
+      center,
+      badgeRadius + sizes.px(0.9),
+      Paint()..color = Colors.white,
+    );
     canvas.drawCircle(center, badgeRadius, Paint()..color = marker.color);
     _text(
       canvas,
       marker.count > 99 ? '99+' : marker.count.toString(),
       center,
-      marker.count > 9 ? 5.2 : 6.2,
+      sizes.px(marker.count > 9 ? 5.6 : 7),
       FontWeight.w900,
       Colors.white,
     );
   }
 
   void _drawPlantingPits(Canvas canvas) {
+    final sizes = _sizes;
     for (final projected in plantingPits) {
       if (selectedSection != null && projected.sectionCode != selectedSection) {
         continue;
@@ -485,11 +501,11 @@ class FarmMapPainter extends CustomPainter {
         PlantingPitStatus.completed => AppColors.green,
         PlantingPitStatus.cancelled => const Color(0xFF9D9A93),
       };
-      final radius = selected ? plantingPitRadius + 2.2 : plantingPitRadius;
+      final radius = sizes.pitRadius * (selected ? 1.5 : 1);
       if (selected) {
         canvas.drawCircle(
           projected.point,
-          radius + 2.5,
+          radius + sizes.px(2.5),
           Paint()..color = Colors.white,
         );
       }
@@ -501,11 +517,11 @@ class FarmMapPainter extends CustomPainter {
             projected.pit.status == PlantingPitStatus.cancelled ? 0.35 : 0.9,
           )
           ..style = PaintingStyle.stroke
-          ..strokeWidth = selected ? 2.4 : 1.7,
+          ..strokeWidth = sizes.px(selected ? 2.4 : 1.5),
       );
       canvas.drawCircle(
         projected.point,
-        1.2,
+        radius * 0.3,
         Paint()..color = color,
       );
     }
@@ -542,6 +558,9 @@ class FarmMapPainter extends CustomPainter {
   }
 
   void _drawDashedPolyline(Canvas canvas, List<Offset> points, Paint paint) {
+    // Dashes stay about 9 px long on screen when zoomed in.
+    final step = math.min(5.0, 15 / zoom);
+    final dash = step * 0.6;
     for (var i = 0; i < points.length - 1; i++) {
       final start = points[i];
       final end = points[i + 1];
@@ -549,10 +568,10 @@ class FarmMapPainter extends CustomPainter {
       final length = vector.distance;
       if (length == 0) continue;
       final direction = vector / length;
-      for (double distance = 0; distance < length; distance += 5) {
+      for (double distance = 0; distance < length; distance += step) {
         canvas.drawLine(
           start + direction * distance,
-          start + direction * math.min(distance + 3, length),
+          start + direction * math.min(distance + dash, length),
           paint,
         );
       }
@@ -597,7 +616,8 @@ class FarmMapPainter extends CustomPainter {
       oldDelegate.highlightSubmains != highlightSubmains ||
       oldDelegate.highlightLine != highlightLine ||
       oldDelegate.issueMarkers != issueMarkers ||
-      oldDelegate.showIssueMatchesOnly != showIssueMatchesOnly;
+      oldDelegate.showIssueMatchesOnly != showIssueMatchesOnly ||
+      oldDelegate.zoom != zoom;
 
   @override
   bool shouldRebuildSemantics(covariant FarmMapPainter oldDelegate) =>
@@ -615,4 +635,55 @@ class FarmMapIssueMarker {
 
   /// The app-wide severity colour (one ramp on the map and in lists).
   Color get color => severity.visual.color;
+}
+
+/// Marker sizes for the farm map, set in screen pixels and turned into
+/// canvas units for the current [zoom], so zooming in opens space between
+/// trees instead of enlarging everything (MAP_CLARITY_PLAN.md, M1).
+class FarmMapSizes {
+  const FarmMapSizes({required this.zoom, required this.treeGap});
+
+  /// Screen pixels per canvas unit.
+  final double zoom;
+
+  /// The usual distance between neighbouring palms, in canvas units.
+  final double treeGap;
+
+  /// Palms are planted about 8 m apart.
+  static const treeGapMeters = 8.0;
+
+  static double treeGapFor(ProjectedFarmMap map) =>
+      treeGapMeters * map.projection.scale / 111320;
+
+  /// Zoom is redrawn in steps of 25%, so a pinch repaints a few times
+  /// rather than on every frame.
+  static double step(double scale) {
+    const base = 1.25;
+    final exponent = (math.log(scale) / math.log(base)).round();
+    return math.pow(base, exponent).toDouble();
+  }
+
+  /// The gap between trees on screen.
+  double get gapPx => treeGap * zoom;
+
+  /// [pixels] on screen, in canvas units.
+  double px(double pixels) => pixels / zoom;
+
+  /// A line [units] wide on the map that stops growing at [maxPixels].
+  double stroke(double units, double maxPixels) =>
+      math.min(units, maxPixels / zoom);
+
+  double get treeRadius => px((gapPx * 0.35).clamp(1.3, 9.0));
+  double get selectedTreeRadius => treeRadius * 1.5;
+  double get pitRadius => treeRadius * 0.75;
+  double get valveRadius => px((gapPx * 0.45).clamp(2.0, 6.0));
+  double get riserRadius => px((gapPx * 0.2).clamp(0.9, 3.0));
+  double get flushValveRadius => px((gapPx * 0.3).clamp(1.2, 4.5));
+
+  /// Section cards keep today's size zoomed out and a fixed 44 × 34 px on
+  /// screen zoomed in.
+  double get labelScale => math.min(1, 1 / zoom);
+
+  /// Hidden once trees are 30 px apart: the section fills the screen.
+  bool get showSectionLabels => gapPx < 30;
 }

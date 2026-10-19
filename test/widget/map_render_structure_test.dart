@@ -37,9 +37,6 @@ void main() {
     );
     expect(_painter(tester).map.trees, hasLength(1539));
     expect(find.text('Select any tree'), findsOneWidget);
-    expect(FarmMapPainter.overviewTreeRadius, 2.7);
-    expect(FarmMapPainter.sectionTreeRadius, 4.4);
-    expect(FarmMapPainter.selectedTreeRadius, 6.8);
 
     await tester.tap(find.byTooltip('Map layers'));
     await tester.pumpAndSettle();
