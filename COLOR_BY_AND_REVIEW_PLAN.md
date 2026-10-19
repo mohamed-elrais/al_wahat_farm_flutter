@@ -1,8 +1,8 @@
 # Map "colour by" and a useful inspection review
 
 Started 2026-10-19 from the owner's requests and an iPhone screenshot of the
-section G inspection review. Owner decisions are recorded at the end;
-nothing is built yet.
+section G inspection review. Owner decisions and progress are recorded at
+the end.
 
 ---
 
@@ -75,11 +75,12 @@ nothing is built yet.
   (place, date, priority), then **17 identical rows: "مشكلة · مشكلة ·
   time"** with an icon instead of the photo. There is no tree, no issue
   type, no severity and no map, and the photos never load on this screen.
-- **Approving the review does nothing to the issues.** All 25 issues from
-  that inspection, **including 4 urgent**, are still "in review". In the
-  database only a single-issue engineer-review task can move an issue to
-  "open", and the fix-task tool refuses "in review" issues. So nothing an
-  inspection finds can become work today.
+- **Correction (found while building R1):** approving an inspection with
+  the existing `review_task` **does** open its "in review" issues. The 25
+  section G issues, including 4 urgent, are still "in review" only because
+  that inspection hasn't been reviewed yet. What was missing was turning
+  them into work: no tasks were created and no tree health changed, which
+  is what this plan adds.
 
 ### Proposal: an inspection review page
 
@@ -279,3 +280,25 @@ cards from top to bottom:
   one; on a tie, Diseased, then Damaged, then Yellowing, then Stunted.
 - **The task type** of the water task is *dripper maintenance* when every
   issue is a dripper problem, otherwise *irrigation*.
+
+## Progress
+
+| Phase | Status |
+|---|---|
+| H0 | Done (13e74fb). `TreeHealthStatus` gains diseased, damaged, stunted and yellowing, each mirroring its issue's picture; an unknown status reads as "needs engineer review". The tree sheet shows the translated status, and the icons guide lists health. Dwarfism moved to brown so that stunted doesn't look healthy |
+| C1 | Done (90404aa). `MapPalettes`: 10 valve colours, 12 section colours, "not checked" grey |
+| C2–C3 | Done (d5cb525). `MapColorBy` with zone, mainline valve, section and health. The palette button replaces ⊙ and ⟲, and a collapsible key shows the current mode. The choice is stored on the device (`awf_map_color_by`). Every one of the 1,539 trees maps to one of ML-01 to ML-10 |
+| R1 | Done in the database repo (21d0c35). Migrations: the four health values (applied); `last_inspected_at` (applied before the app); `approve_inspection_review`, the health trigger, weed chains and the relaxed `set_task_tree_issues` (applied after the app). The rolled-back dry run on section G: 24 issues opened and 1 dismissed; the water task got 6 issues and the weed task 3, each for 2 workers; 10 trees diseased and 5 damaged; "not seen" brought a tree back to healthy; follow-up (2) took the 2 weed issues still open |
+| R2–R4 | Done (80d101d). The inspection review panel: summary, severity map, issue list with photos and decisions, a preview of what approval does, and Approve. The plain photo list shows real thumbnails (`StoredPhoto`) |
+| R3 (rest) | Done (17a975d). Weed tasks show their follow-up round, and managers can stop the chain |
+| Deploy | Database and app on 2026-10-19, in the safe order: the column, then the app, then the approval migration |
+| People | Approve the waiting section G inspection on the iPhone. Check the two tasks reach the workers and that the map's health colours show the diseased and damaged trees |
+
+**Notes:**
+- **Who a fix task is "claimed by":** on an all-workers task, the issues
+  are claimed by the engineer who approved. Every worker on the task can
+  still see and fix them; only the "claimed by" name shows the engineer.
+- **Older app versions:** an app version from before today's deploy, still
+  cached on a phone, could fail to load the farm once a tree has a new
+  health status. Opening the app again loads the new version.
+
