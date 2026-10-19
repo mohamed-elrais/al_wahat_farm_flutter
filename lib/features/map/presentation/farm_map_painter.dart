@@ -408,6 +408,9 @@ class FarmMapPainter extends CustomPainter {
 
   void _drawTrees(Canvas canvas) {
     final sizes = _sizes;
+    // Close in, each tree shows the number on its label, from its code
+    // (TREE-B-023 -> 23). One layout per distinct number.
+    final numbers = <String, TextPainter>{};
     for (final projected in map.trees) {
       if (selectedSection != null &&
           projected.tree.section != selectedSection) {
@@ -465,7 +468,38 @@ class FarmMapPainter extends CustomPainter {
           Colors.white,
         );
       }
+      if (sizes.showTreeNumbers && !(outsideZone || (issueMode && !hasIssue))) {
+        final label = treeLabelNumber(projected.tree.code);
+        if (label != null) {
+          final painter = numbers.putIfAbsent(
+            label,
+            () => TextPainter(
+              text: TextSpan(
+                text: label,
+                style: TextStyle(
+                  fontSize: sizes.px(9),
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.muted,
+                  fontFamilyFallback: const <String>['Roboto'],
+                ),
+              ),
+              textDirection: TextDirection.ltr,
+            )..layout(),
+          );
+          painter.paint(
+            canvas,
+            projected.point +
+                Offset(-painter.width / 2, radius + sizes.px(1.5)),
+          );
+        }
+      }
     }
+  }
+
+  /// The number printed on a tree's label: TREE-B-023 -> "23".
+  static String? treeLabelNumber(String code) {
+    final number = int.tryParse(code.split('-').last);
+    return number?.toString();
   }
 
   void _drawPlantingPits(Canvas canvas) {
@@ -680,6 +714,9 @@ class FarmMapSizes {
 
   /// Issue counts are drawn inside the dot once it is 7 px across or more.
   bool get showIssueCounts => treeRadius * zoom >= 7;
+
+  /// Tree numbers show once trees are 40 px apart on screen.
+  bool get showTreeNumbers => gapPx >= 40;
 
   /// Hidden once trees are 30 px apart: the section fills the screen.
   bool get showSectionLabels => gapPx < 30;

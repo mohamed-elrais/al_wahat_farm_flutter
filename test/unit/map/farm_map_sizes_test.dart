@@ -65,4 +65,12 @@ void main() {
     }
     expect(at(8).plannedPitRadius * 8, closeTo(2.5, 1e-9));
   });
+
+  test('tree numbers show only close in, from the label code', () {
+    expect(at(3).showTreeNumbers, isFalse);
+    expect(at(5).showTreeNumbers, isTrue);
+    expect(FarmMapPainter.treeLabelNumber('TREE-B-023'), '23');
+    expect(FarmMapPainter.treeLabelNumber('TREE-A-001'), '1');
+    expect(FarmMapPainter.treeLabelNumber('odd'), isNull);
+  });
 }
