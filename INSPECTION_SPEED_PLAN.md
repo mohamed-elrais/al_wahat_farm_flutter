@@ -1,7 +1,7 @@
 # Inspection walk: "Next" never waits for the internet
 
 Started 2026-10-19 after the owner reported that "Next" takes a long time
-with weak internet and with no internet. Nothing is built yet.
+with weak internet and with no internet. Progress is at the end.
 
 ## Why "Next" is slow today (from the code)
 
@@ -108,3 +108,17 @@ offline.
 | S2 | The walk screen reads the phone copy after "Next"; background refresh after sync |
 | S3 | Phone copy first when opening; 15-second limits on inspection network calls |
 | S4 | Tests above; deploy to staging and production |
+
+## Progress
+
+| Phase | Status |
+|---|---|
+| S1 | Done (4adb450). `saveStation`, pause and submit commit to the outbox whenever the phone has a copy of the inspection. Downloads lay unsent stations and status changes over the server copy, and `loadCached` reads the phone copy. Inspection calls give up after 15 s and count as offline. Sync: a save made during a sync goes out in the same sync; "no connection" never uses up an operation's 5 attempts; the app retries by itself 30 s after a connection problem |
+| S2–S3 | Done (469516c). The walk reads the phone copy after Next, pause and submit. Opening shows the phone copy at once, and a background refresh is applied only if the inspector hasn't acted since |
+| S4 | Tests: repository (hanging server; overlay; submit after stations; no copy and offline), sync engine (no connection never fails an operation; a save during a sync; automatic retry), and the walk screen (Next moves on with the server silent). 626 tests pass. Deployed to staging and production on 2026-10-19 |
+| People | On the iPhone, walk a few stations with Wi-Fi off, then on a weak signal. Check the "waiting to sync" chip counts down once the connection is back, and that the stations appear on the review |
+
+**Note:** while stations wait on the phone, the review page (on the
+manager's phone) shows only what has reached the server. The inspector's
+chip shows how many are still waiting.
+
