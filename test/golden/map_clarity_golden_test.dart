@@ -4,6 +4,7 @@ import 'package:al_wahat_farm_flutter/app/theme/app_theme.dart';
 import 'package:al_wahat_farm_flutter/features/issues/domain/tree_issue_draft.dart';
 import 'package:al_wahat_farm_flutter/features/map/domain/projected_map.dart';
 import 'package:al_wahat_farm_flutter/features/map/presentation/farm_map_painter.dart';
+import 'package:al_wahat_farm_flutter/features/map/presentation/farm_map_screen.dart';
 import 'package:al_wahat_farm_flutter/features/planting_pits/domain/planting_pit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -21,6 +22,9 @@ void main() {
   setUpAll(() async {
     await (FontLoader('Inter')
           ..addFont(rootBundle.load('assets/fonts/Inter-Variable.ttf')))
+        .load();
+    await (FontLoader('MaterialIcons')
+          ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf')))
         .load();
     map = await loadComposedFarmMap();
   });
@@ -129,4 +133,30 @@ void main() {
       );
     });
   }
+
+  testWidgets('map clarity: full screen controls on section B', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: FarmMapScreen(mapFuture: Future<ProjectedFarmMap>.value(map)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.fullscreen));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('fullscreen-map-section')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('fullscreen-section-B')));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('../goldens/map_clarity_fullscreen_390x844.png'),
+    );
+  });
 }

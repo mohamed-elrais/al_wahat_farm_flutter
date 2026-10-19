@@ -876,6 +876,53 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
     if (mounted) setState(() {});
   }
 
+  /// Turns one map layer on or off (ids from [_LayersMenu]).
+  void _toggleLayer(String layer) => setState(() {
+        switch (layer) {
+          case 'trees':
+            _trees = !_trees;
+          case 'plantingPits':
+            _plantingPits = !_plantingPits;
+          case 'irrigation':
+            _irrigation = !_irrigation;
+          case 'utilities':
+            _utilities = !_utilities;
+          case 'valves':
+            _valves = !_valves;
+          case 'flushValves':
+            _flushValves = !_flushValves;
+          case 'waterSupply':
+            _waterSupply = !_waterSupply;
+        }
+      });
+
+  /// Shows [section] (null: the whole farm) and drops the tree, pit and
+  /// valve selection.
+  void _showSection(ProjectedFarmMap map, String? section, Size viewport) {
+    setState(() {
+      _section = section;
+      _selectedTree = null;
+      _selectedPlantingPit = null;
+      _selectedValve = null;
+    });
+    _fit(map, section, viewport);
+  }
+
+  /// Tapping empty ground drops the tree, pit or valve selection; the
+  /// section stays.
+  void _clearSelection() {
+    if (_selectedTree == null &&
+        _selectedPlantingPit == null &&
+        _selectedValve == null) {
+      return;
+    }
+    setState(() {
+      _selectedTree = null;
+      _selectedPlantingPit = null;
+      _selectedValve = null;
+    });
+  }
+
   void _fit(ProjectedFarmMap map, String? section, Size viewport) {
     final rect = section == null
         ? Offset.zero & MapProjection.canvasSize
@@ -1893,84 +1940,216 @@ class _FullScreenMapState extends State<_FullScreenMap> {
                   setState(() {});
                 },
                 onTapMiss: () {
-                  if (host._selectedValve != null) {
-                    // The host rebuilds itself; this route re-reads its
-                    // fields on the local setState below.
-                    // ignore: invalid_use_of_protected_member
-                    host.setState(() => host._selectedValve = null);
-                    setState(() {});
-                  }
+                  host._clearSelection();
+                  setState(() {});
                 },
               ),
             ),
             PositionedDirectional(
               top: 10,
+              start: 10,
               end: 10,
-              child: Material(
-                color: AppColors.card.withOpacity(0.92),
-                shape: const CircleBorder(),
-                elevation: 2,
-                child: IconButton(
-                  key: const Key('map-exit-full-screen'),
-                  tooltip: context.l10n.mapExitFullScreen,
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.fullscreen_exit),
-                ),
+              child: _FullScreenControls(
+                host: host,
+                map: widget.map,
+                hasIssues: allIssues.isNotEmpty,
+                issueTreeCount:
+                    allIssues.map((issue) => issue.treeId).toSet().length,
+                onChanged: () => setState(() {}),
               ),
             ),
-            if (allIssues.isNotEmpty)
-              PositionedDirectional(
-                top: 10,
-                start: 10,
-                child: Material(
-                  color: AppColors.card.withOpacity(0.92),
-                  borderRadius: BorderRadius.circular(22),
-                  elevation: 2,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      IconButton(
-                        key: const Key('fullscreen-map-issue-layer'),
-                        tooltip: context.l10n.mapActiveIssueFilter(
-                          allIssues.map((issue) => issue.treeId).toSet().length,
-                        ),
-                        isSelected: host._issueFilter,
-                        onPressed: () {
-                          // ignore: invalid_use_of_protected_member
-                          host.setState(() {
-                            host._issueFilter = !host._issueFilter;
-                            if (!host._issueFilter) {
-                              host._showIssueMatchesOnly = false;
-                            }
-                          });
-                          setState(() {});
-                        },
-                        icon: const Icon(Icons.report_problem_outlined),
-                      ),
-                      if (host._issueFilter)
-                        IconButton(
-                          key: const Key('fullscreen-map-issue-filters'),
-                          tooltip: context.l10n.mapIssueFilters(
-                            host._activeIssueFilterCount,
-                          ),
-                          onPressed: () async {
-                            await host._showIssueFilters(
-                              presentationContext: context,
-                              sections: widget.map.data.sections
-                                  .map((section) => section.id)
-                                  .toList(growable: false),
-                            );
-                            if (mounted) setState(() {});
-                          },
-                          icon: const Icon(Icons.tune),
-                        ),
-                    ],
-                  ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The full-screen map's control bar: the section with ✕ and a list to
+/// switch, reset, layers, issues, and exit. Everything changes the host's
+/// state, so leaving full screen keeps it.
+class _FullScreenControls extends StatelessWidget {
+  const _FullScreenControls({
+    required this.host,
+    required this.map,
+    required this.hasIssues,
+    required this.issueTreeCount,
+    required this.onChanged,
+  });
+
+  final _FarmMapScreenState host;
+  final ProjectedFarmMap map;
+  final bool hasIssues;
+  final int issueTreeCount;
+  final VoidCallback onChanged;
+
+  Size _viewport(BuildContext context) => MediaQuery.sizeOf(context);
+
+  Future<void> _chooseSection(BuildContext context) async {
+    final l10n = context.l10n;
+    final viewport = _viewport(context);
+    // Wrapped so "All" (null) can be told apart from closing the sheet.
+    final picked = await showModalBottomSheet<(String?,)>(
+      context: context,
+      useRootNavigator: true,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          key: const Key('fullscreen-map-section-list'),
+          shrinkWrap: true,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                l10n.mapChooseSection,
+                style: Theme.of(sheetContext).textTheme.titleMedium,
+              ),
+            ),
+            for (final section in <FarmSectionGeometry?>[
+              null,
+              ...map.data.sections,
+            ])
+              ListTile(
+                key: Key('fullscreen-section-${section?.id ?? 'all'}'),
+                leading: const Icon(Icons.grid_view_outlined),
+                title: Text(
+                  section == null
+                      ? l10n.mapAllSections
+                      : l10n.mapSectionName(section.id),
                 ),
+                trailing: host._section == section?.id
+                    ? const Icon(Icons.check, color: AppColors.green)
+                    : null,
+                onTap: () => Navigator.of(sheetContext).pop((section?.id,)),
               ),
           ],
         ),
       ),
+    );
+    if (picked == null) return;
+    host._showSection(map, picked.$1, viewport);
+    onChanged();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final section = host._section;
+    final bar = Material(
+      color: AppColors.card.withOpacity(0.94),
+      borderRadius: BorderRadius.circular(24),
+      elevation: 2,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            IconButton(
+              key: const Key('fullscreen-map-reset'),
+              tooltip: l10n.mapReset,
+              onPressed: () {
+                host._showSection(map, null, _viewport(context));
+                onChanged();
+              },
+              icon: const Icon(Icons.center_focus_strong),
+            ),
+            _LayersMenu(
+              buttonKey: const Key('fullscreen-map-layers'),
+              trees: host._trees,
+              plantingPits: host._plantingPits,
+              irrigation: host._irrigation,
+              utilities: host._utilities,
+              valves: host._valves,
+              flushValves: host._flushValves,
+              waterSupply: host._waterSupply,
+              onToggle: (layer) {
+                host._toggleLayer(layer);
+                onChanged();
+              },
+            ),
+            if (hasIssues) ...<Widget>[
+              IconButton(
+                key: const Key('fullscreen-map-issue-layer'),
+                tooltip: l10n.mapActiveIssueFilter(issueTreeCount),
+                isSelected: host._issueFilter,
+                onPressed: () {
+                  // ignore: invalid_use_of_protected_member
+                  host.setState(() {
+                    host._issueFilter = !host._issueFilter;
+                    if (!host._issueFilter) host._showIssueMatchesOnly = false;
+                  });
+                  onChanged();
+                },
+                icon: const Icon(Icons.report_problem_outlined),
+              ),
+              if (host._issueFilter)
+                IconButton(
+                  key: const Key('fullscreen-map-issue-filters'),
+                  tooltip: l10n.mapIssueFilters(host._activeIssueFilterCount),
+                  onPressed: () async {
+                    await host._showIssueFilters(
+                      presentationContext: context,
+                      sections: map.data.sections
+                          .map((section) => section.id)
+                          .toList(growable: false),
+                    );
+                    onChanged();
+                  },
+                  icon: const Icon(Icons.tune),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+    // Buttons on the first line, the section on the second, so both fit
+    // a phone without scrolling.
+    final sectionChip = Material(
+      color: Colors.transparent,
+      child: InputChip(
+        key: const Key('fullscreen-map-section'),
+        backgroundColor: AppColors.card,
+        elevation: 2,
+        avatar: const Icon(Icons.grid_view_outlined, size: 18),
+        label: Text(
+          section == null ? l10n.mapAllSections : l10n.mapSectionName(section),
+        ),
+        onPressed: () => _chooseSection(context),
+        onDeleted: section == null
+            ? null
+            : () {
+                host._showSection(map, null, _viewport(context));
+                onChanged();
+              },
+        deleteIcon: const Icon(Icons.close, size: 18),
+        deleteIconColor: AppColors.ink,
+        deleteButtonTooltipMessage: l10n.mapShowWholeFarm,
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            bar,
+            const Spacer(),
+            Material(
+              color: AppColors.card.withOpacity(0.94),
+              shape: const CircleBorder(),
+              elevation: 2,
+              child: IconButton(
+                key: const Key('map-exit-full-screen'),
+                tooltip: l10n.mapExitFullScreen,
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.fullscreen_exit),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        sectionChip,
+      ],
     );
   }
 }
@@ -2080,48 +2259,15 @@ class _MapHeader extends StatelessWidget {
           tooltip: context.l10n.mapReset,
           onTap: onReset,
         ),
-        PopupMenuButton<String>(
-          tooltip: context.l10n.mapLayers,
-          icon: const Icon(Icons.layers_outlined),
-          itemBuilder: (_) => <PopupMenuEntry<String>>[
-            CheckedPopupMenuItem(
-              value: 'trees',
-              checked: trees,
-              child: Text(context.l10n.mapLayerTrees),
-            ),
-            CheckedPopupMenuItem(
-              key: const Key('map-layer-planting-pits'),
-              value: 'plantingPits',
-              checked: plantingPits,
-              child: Text(context.l10n.mapLayerPlantingPits),
-            ),
-            CheckedPopupMenuItem(
-              value: 'irrigation',
-              checked: irrigation,
-              child: Text(context.l10n.mapLayerIrrigation),
-            ),
-            CheckedPopupMenuItem(
-              value: 'utilities',
-              checked: utilities,
-              child: Text(context.l10n.mapLayerUtilities),
-            ),
-            CheckedPopupMenuItem(
-              value: 'valves',
-              checked: valves,
-              child: Text(context.l10n.mapLayerValves),
-            ),
-            CheckedPopupMenuItem(
-              value: 'flushValves',
-              checked: flushValves,
-              child: Text(context.l10n.mapLayerFlushValves),
-            ),
-            CheckedPopupMenuItem(
-              value: 'waterSupply',
-              checked: waterSupply,
-              child: Text(context.l10n.mapLayerWaterSupply),
-            ),
-          ],
-          onSelected: (value) {
+        _LayersMenu(
+          trees: trees,
+          plantingPits: plantingPits,
+          irrigation: irrigation,
+          utilities: utilities,
+          valves: valves,
+          flushValves: flushValves,
+          waterSupply: waterSupply,
+          onToggle: (value) {
             if (value == 'trees') onTrees(!trees);
             if (value == 'plantingPits') onPlantingPits(!plantingPits);
             if (value == 'irrigation') onIrrigation(!irrigation);
@@ -2132,6 +2278,78 @@ class _MapHeader extends StatelessWidget {
           },
         ),
       ];
+}
+
+/// The map layers menu, shared by the map header and full screen so the two
+/// always offer the same layers. [onToggle] gets the layer's id.
+class _LayersMenu extends StatelessWidget {
+  const _LayersMenu({
+    required this.trees,
+    required this.plantingPits,
+    required this.irrigation,
+    required this.utilities,
+    required this.valves,
+    required this.flushValves,
+    required this.waterSupply,
+    required this.onToggle,
+    this.buttonKey,
+  });
+
+  final bool trees;
+  final bool plantingPits;
+  final bool irrigation;
+  final bool utilities;
+  final bool valves;
+  final bool flushValves;
+  final bool waterSupply;
+  final ValueChanged<String> onToggle;
+  final Key? buttonKey;
+
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<String>(
+        key: buttonKey,
+        tooltip: context.l10n.mapLayers,
+        icon: const Icon(Icons.layers_outlined),
+        itemBuilder: (_) => <PopupMenuEntry<String>>[
+          CheckedPopupMenuItem(
+            value: 'trees',
+            checked: trees,
+            child: Text(context.l10n.mapLayerTrees),
+          ),
+          CheckedPopupMenuItem(
+            key: const Key('map-layer-planting-pits'),
+            value: 'plantingPits',
+            checked: plantingPits,
+            child: Text(context.l10n.mapLayerPlantingPits),
+          ),
+          CheckedPopupMenuItem(
+            value: 'irrigation',
+            checked: irrigation,
+            child: Text(context.l10n.mapLayerIrrigation),
+          ),
+          CheckedPopupMenuItem(
+            value: 'utilities',
+            checked: utilities,
+            child: Text(context.l10n.mapLayerUtilities),
+          ),
+          CheckedPopupMenuItem(
+            value: 'valves',
+            checked: valves,
+            child: Text(context.l10n.mapLayerValves),
+          ),
+          CheckedPopupMenuItem(
+            value: 'flushValves',
+            checked: flushValves,
+            child: Text(context.l10n.mapLayerFlushValves),
+          ),
+          CheckedPopupMenuItem(
+            value: 'waterSupply',
+            checked: waterSupply,
+            child: Text(context.l10n.mapLayerWaterSupply),
+          ),
+        ],
+        onSelected: onToggle,
+      );
 }
 
 class _Control extends StatelessWidget {

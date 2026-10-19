@@ -1251,6 +1251,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get mapFullScreen => 'ملء الشاشة';
 
   @override
+  String get mapChooseSection => 'اختر قسمًا';
+
+  @override
+  String get mapShowWholeFarm => 'عرض المزرعة كلها';
+
+  @override
   String get mapExitFullScreen => 'الخروج من ملء الشاشة';
 
   @override

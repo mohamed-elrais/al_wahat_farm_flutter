@@ -1239,6 +1239,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapFullScreen => 'Full screen';
 
   @override
+  String get mapChooseSection => 'Choose a section';
+
+  @override
+  String get mapShowWholeFarm => 'Show the whole farm';
+
+  @override
   String get mapExitFullScreen => 'Exit full screen';
 
   @override

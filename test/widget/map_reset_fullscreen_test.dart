@@ -2,6 +2,7 @@ import 'package:al_wahat_farm_flutter/app/theme/app_theme.dart';
 import 'package:al_wahat_farm_flutter/features/map/domain/projected_map.dart';
 import 'package:al_wahat_farm_flutter/features/map/presentation/farm_map_painter.dart';
 import 'package:al_wahat_farm_flutter/features/map/presentation/farm_map_screen.dart';
+import 'package:al_wahat_farm_flutter/l10n/gen/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -10,9 +11,17 @@ import '../support/projected_farm_map_fixture.dart';
 Future<ProjectedFarmMap> _loadMap(WidgetTester tester) async =>
     (await tester.runAsync(loadComposedFarmMap))!;
 
-Widget _app(ProjectedFarmMap map, {String? focus, bool visible = true}) =>
+Widget _app(
+  ProjectedFarmMap map, {
+  String? focus,
+  bool visible = true,
+  Locale? locale,
+}) =>
     MaterialApp(
       theme: AppTheme.light,
+      locale: locale,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
         // Mirrors the shell's IndexedStack: hidden branches keep their
         // state but have tickers disabled.
@@ -122,5 +131,115 @@ void main() {
     expect(find.byKey(const Key('map-exit-full-screen')), findsNothing);
     expect(_painter(tester).selectedValveId, target.valve.assetId);
     expect(controller.value, cameraAfterFullScreenZoom);
+  });
+
+  // MAP_CLARITY_PLAN.md M5: full screen gets the section, reset and layers.
+  Future<ProjectedFarmMap> openFullScreen(
+    WidgetTester tester, {
+    Locale? locale,
+  }) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final map = await _loadMap(tester);
+    await tester.pumpWidget(_app(map, locale: locale));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.fullscreen));
+    await tester.pumpAndSettle();
+    return map;
+  }
+
+  testWidgets('full screen: a tapped tree and its section clear with ✕',
+      (tester) async {
+    final map = await openFullScreen(tester);
+    // Zoom to section B (from the chip's list) so a tap lands on a tree.
+    await tester.tap(find.byKey(const Key('fullscreen-map-section')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('fullscreen-section-B')));
+    await tester.pumpAndSettle();
+    final canvas = tester.renderObject<RenderBox>(
+      find
+          .byWidgetPredicate(
+            (widget) =>
+                widget is CustomPaint && widget.painter is FarmMapPainter,
+          )
+          .last,
+    );
+    // A section B tree in open view, clear of the control bar.
+    const open = Rect.fromLTRB(30, 160, 360, 700);
+    final tree = map.trees.firstWhere(
+      (tree) =>
+          tree.tree.section == 'B' &&
+          open.contains(canvas.localToGlobal(tree.point)),
+    );
+    await tester.tapAt(canvas.localToGlobal(tree.point));
+    await tester.pumpAndSettle();
+    // Close whatever the tree opened, staying in full screen.
+    if (find.byType(BottomSheet).evaluate().isNotEmpty) {
+      Navigator.of(tester.element(find.byType(BottomSheet))).pop();
+      await tester.pumpAndSettle();
+    }
+    expect(_painter(tester).selectedSection, 'B');
+    expect(_painter(tester).selectedTreeId, tree.tree.id);
+    final chip = find.byKey(const Key('fullscreen-map-section'));
+    expect(
+      find.descendant(of: chip, matching: find.text('Section B')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byTooltip('Show the whole farm'));
+    await tester.pumpAndSettle();
+    expect(_painter(tester).selectedSection, isNull);
+    expect(_painter(tester).selectedTreeId, isNull);
+    expect(
+      find.descendant(of: chip, matching: find.text('All 12 sections')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('map-exit-full-screen')), findsOneWidget);
+  });
+
+  testWidgets('full screen: switch section from the list, then reset',
+      (tester) async {
+    await openFullScreen(tester);
+    await tester.tap(find.byKey(const Key('fullscreen-map-section')));
+    await tester.pumpAndSettle();
+    expect(
+        find.byKey(const Key('fullscreen-map-section-list')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('fullscreen-section-C')));
+    await tester.pumpAndSettle();
+    expect(_painter(tester).selectedSection, 'C');
+
+    await tester.tap(find.byKey(const Key('fullscreen-map-reset')));
+    await tester.pumpAndSettle();
+    expect(_painter(tester).selectedSection, isNull);
+  });
+
+  testWidgets('full screen: layers change and stay after leaving',
+      (tester) async {
+    await openFullScreen(tester);
+    expect(_painter(tester).showIrrigation, isTrue);
+    await tester.tap(find.byKey(const Key('fullscreen-map-layers')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(CheckedPopupMenuItem<String>, 'Irrigation network'),
+    );
+    await tester.pumpAndSettle();
+    expect(_painter(tester).showIrrigation, isFalse);
+
+    await tester.tap(find.byKey(const Key('map-exit-full-screen')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('map-exit-full-screen')), findsNothing);
+    expect(_painter(tester).showIrrigation, isFalse);
+  });
+
+  testWidgets('full screen controls read in Arabic', (tester) async {
+    await openFullScreen(tester, locale: const Locale('ar'));
+    expect(find.text('جميع الأقسام الـ 12'), findsWidgets);
+    await tester.tap(find.byKey(const Key('fullscreen-map-section')));
+    await tester.pumpAndSettle();
+    expect(find.text('اختر قسمًا'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('fullscreen-section-B')));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('عرض المزرعة كلها'), findsOneWidget);
   });
 }

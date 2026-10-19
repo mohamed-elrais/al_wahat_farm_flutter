@@ -2319,6 +2319,18 @@ abstract class AppLocalizations {
   /// **'Full screen'**
   String get mapFullScreen;
 
+  /// No description provided for @mapChooseSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a section'**
+  String get mapChooseSection;
+
+  /// No description provided for @mapShowWholeFarm.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the whole farm'**
+  String get mapShowWholeFarm;
+
   /// No description provided for @mapExitFullScreen.
   ///
   /// In en, this message translates to:
