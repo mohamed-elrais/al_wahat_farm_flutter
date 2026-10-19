@@ -351,9 +351,16 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
             mode == _Mode.station ||
             mode == _Mode.takeOver);
 
+    final theme = Theme.of(context);
+    final progressText = l10n.inspectionProgress(
+      session.inspectedTrees,
+      session.totalTrees,
+    );
     final list = ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
       children: <Widget>[
+        // One compact header: the section and pause; then station and trees
+        // checked on one line over a thin progress bar.
         Row(
           children: <Widget>[
             WahatBackButton(
@@ -364,23 +371,60 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
             ),
             const SizedBox(width: 6),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Eyebrow(l10n.inspectionRunnerEyebrow),
-                  Text(
-                    l10n.inspectionRunnerTitle,
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
-                  if (section != null)
-                    Text(
-                      section.name,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                ],
+              // The line below already says "inspected", so the section
+              // name is enough here.
+              child: Text(
+                section?.name ?? l10n.inspectionRunnerTitle,
+                key: const Key('inspection-header-title'),
+                style: theme.textTheme.titleLarge,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
+            if (mode == _Mode.station)
+              // Large text keeps the title readable with an icon-only pause.
+              MediaQuery.textScaleFactorOf(context) > 1.3
+                  ? IconButton(
+                      tooltip: l10n.inspectionPause,
+                      onPressed: _busy ? null : _pause,
+                      icon: const Icon(Icons.pause),
+                    )
+                  : TextButton.icon(
+                      onPressed: _busy ? null : _pause,
+                      icon: const Icon(Icons.pause),
+                      label: Text(l10n.inspectionPause),
+                    ),
           ],
+        ),
+        const SizedBox(height: 4),
+        Wrap(
+          children: <Widget>[
+            if (mode == _Mode.station && station != null) ...<Widget>[
+              Text(
+                l10n.inspectionStation(station, session.totalStations),
+                key: const Key('inspection-station'),
+                style: theme.textTheme.titleSmall
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              Text(
+                ' · ',
+                style: theme.textTheme.titleSmall
+                    ?.copyWith(color: AppColors.muted),
+              ),
+            ],
+            Text(
+              progressText,
+              style: theme.textTheme.bodyMedium
+                  ?.copyWith(color: AppColors.muted),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        LinearProgressIndicator(
+          minHeight: 3,
+          value: session.totalTrees == 0
+              ? 0
+              : session.inspectedTrees / session.totalTrees,
         ),
         if (hasPendingSync) ...<Widget>[
           const SizedBox(height: 8),
@@ -395,22 +439,11 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
             ),
           ),
         ],
-        const SizedBox(height: 12),
-        LinearProgressIndicator(
-          value: session.totalTrees == 0
-              ? 0
-              : session.inspectedTrees / session.totalTrees,
-        ),
-        const SizedBox(height: 6),
-        Text(l10n.inspectionProgress(
-          session.inspectedTrees,
-          session.totalTrees,
-        )),
         if (_error != null) ...<Widget>[
           const SizedBox(height: 10),
           Text('$_error', style: const TextStyle(color: AppColors.issue)),
         ],
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         ...switch (mode) {
           // A manager sees where the assigned inspector has got to.
           _Mode.takeOver => <Widget>[
@@ -441,22 +474,6 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
               WahatCard(child: Text(l10n.taskStatusCancelled)),
             ],
           _Mode.station => <Widget>[
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Text(
-                      l10n.inspectionStation(station!, session.totalStations),
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                  ),
-                  TextButton.icon(
-                    onPressed: _busy ? null : _pause,
-                    icon: const Icon(Icons.pause),
-                    label: Text(l10n.inspectionPause),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
               if (showWalk) ...<Widget>[
                 _walkCard(walk, station, canJump: true),
                 const SizedBox(height: 10),

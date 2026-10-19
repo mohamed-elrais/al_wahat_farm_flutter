@@ -13,6 +13,7 @@ import 'package:al_wahat_farm_flutter/core/widgets/option_visuals.dart';
 import 'package:al_wahat_farm_flutter/features/auth/domain/operational_context.dart';
 import 'package:al_wahat_farm_flutter/features/auth/presentation/authenticated_gate.dart';
 import 'package:al_wahat_farm_flutter/features/farm/data/farm_hierarchy_repository.dart';
+import 'package:al_wahat_farm_flutter/features/farm/presentation/farm_hierarchy_gate.dart';
 import 'package:al_wahat_farm_flutter/features/inspections/data/inspection_repository.dart';
 import 'package:al_wahat_farm_flutter/features/inspections/domain/inspection_models.dart';
 import 'package:al_wahat_farm_flutter/features/inspections/domain/inspection_route.dart';
@@ -28,6 +29,7 @@ import 'package:al_wahat_farm_flutter/features/tasks/domain/task_evidence.dart';
 import 'package:al_wahat_farm_flutter/l10n/gen/app_localizations.dart';
 import 'package:al_wahat_farm_flutter/shared/models/farm_role.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/farm_hierarchy_fixture.dart';
@@ -69,6 +71,7 @@ class _Location implements LocationService {
 }
 
 late InspectionRoute _route;
+late FarmHierarchySnapshot _snapshot;
 
 InspectionDetails _detailsAt(int current, {Set<int> alsoSaved = const {}}) {
   final now = DateTime.utc(2026, 10, 14, 8);
@@ -117,6 +120,7 @@ Widget _app(
   LocalCacheStore? store,
   Widget Function(Widget runner)? wrap,
   FarmMapData? map,
+  Locale? locale,
 }) {
   final cache = store ?? InMemoryCacheStore();
   return AppServicesScope(
@@ -132,6 +136,8 @@ Widget _app(
       repository: repository,
       child: MaterialApp(
         theme: AppTheme.light,
+        debugShowCheckedModeBanner: false,
+        locale: locale,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: (wrap ?? (runner) => runner)(
@@ -153,7 +159,7 @@ void main() {
   late int aisleThree;
 
   setUpAll(() async {
-    final snapshot = await DefaultFarmHierarchyRepository(
+    final snapshot = _snapshot = await DefaultFarmHierarchyRepository(
       CanonicalFarmHierarchyDataSource.load(),
       MemoryFarmHierarchyCache(),
     ).load(CanonicalFarmHierarchyDataSource.farmId);
@@ -506,5 +512,32 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Irrigation line'), findsNothing);
     expect(find.text('Current station'), findsOneWidget);
+  });
+
+  testWidgets('walk screen golden: compact header, full-width map', (
+    tester,
+  ) async {
+    for (final (family, asset) in <(String, String)>[
+      ('Inter', 'assets/fonts/Inter-Variable.ttf'),
+      ('LibreBaskerville', 'assets/fonts/LibreBaskerville-Variable.ttf'),
+      ('NotoSansArabic', 'assets/fonts/NotoSansArabic-Variable.ttf'),
+      ('MaterialIcons', 'fonts/MaterialIcons-Regular.otf'),
+    ]) {
+      await (FontLoader(family)..addFont(rootBundle.load(asset))).load();
+    }
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_app(
+      _Repository(_detailsAt(1)),
+      locale: const Locale('ar'),
+      wrap: (runner) => FarmHierarchyScope(snapshot: _snapshot, child: runner),
+    ));
+    await tester.pumpAndSettle();
+
+    await expectLater(
+      find.byType(InspectionRunnerScreen),
+      matchesGoldenFile('../goldens/inspection_walk_ar_390x844.png'),
+    );
   });
 }
