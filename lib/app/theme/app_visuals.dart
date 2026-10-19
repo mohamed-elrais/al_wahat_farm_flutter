@@ -88,6 +88,56 @@ abstract final class OptionColors {
   ];
 }
 
+/// Colour-by palettes for the farm map (COLOR_BY_AND_REVIEW_PLAN.md C1).
+/// Fixed, so the same valve or section always has the same colour.
+abstract final class MapPalettes {
+  /// Mainline isolation valves ML-01 to ML-10, by number.
+  static const isolationValves = <Color>[
+    Color(0xFF1F77B4),
+    Color(0xFFD62728),
+    Color(0xFF2CA02C),
+    Color(0xFF9467BD),
+    Color(0xFFC96A00),
+    Color(0xFF8C564B),
+    Color(0xFFC2378F),
+    Color(0xFF127F8F),
+    Color(0xFF7A8B00),
+    Color(0xFF1B3F8B),
+  ];
+
+  static const sections = <String, Color>{
+    'A': Color(0xFF2E7D32),
+    'B': Color(0xFF1565C0),
+    'C': Color(0xFFC62828),
+    'D': Color(0xFF6A1B9A),
+    'E': Color(0xFF8D6E63),
+    'F': Color(0xFFD35400),
+    'G': Color(0xFF00838F),
+    'L': Color(0xFFAD1457),
+    'M': Color(0xFF558B2F),
+    'N': Color(0xFF4E342E),
+    'O': Color(0xFF283593),
+    'Q': Color(0xFF9E7700),
+  };
+
+  /// A healthy tree with no inspection in the last 14 days: "not known",
+  /// lighter than every status colour.
+  static const notChecked = Color(0xFFC4BFB5);
+
+  /// Trees on no known valve, zone or section.
+  static const unknown = Color(0xFF9D9A93);
+
+  /// ML-01 -> the first colour; null for any other valve.
+  static Color? isolationValve(String assetId) {
+    final match = RegExp(r'-ML-(\d+)$').firstMatch(assetId);
+    final number = match == null ? null : int.tryParse(match.group(1)!);
+    if (number == null || number < 1) return null;
+    return isolationValves[(number - 1) % isolationValves.length];
+  }
+
+  static Color section(String code) => sections[code] ?? unknown;
+}
+
 abstract final class _Family {
   static const irrigation = OptionVisual(Icons.water_drop, OptionColors.water);
   static const fertilizer =
