@@ -4,14 +4,28 @@ enum TreeHealthStatus {
   healthy,
   needsMonitoring,
   needsEngineerReview,
-  inactive;
+  inactive,
 
+  /// Set by an approved inspection from its health issues (2026-10-19,
+  /// COLOR_BY_AND_REVIEW_PLAN.md): pest or disease, tree damage, dwarfism,
+  /// yellow leaves.
+  diseased,
+  damaged,
+  stunted,
+  yellowing;
+
+  /// A status this app version doesn't know yet reads as needing the
+  /// engineer, so the farm data still loads.
   factory TreeHealthStatus.fromJson(String value) => switch (value) {
         'healthy' => healthy,
         'needs_monitoring' => needsMonitoring,
         'needs_engineer_review' => needsEngineerReview,
         'inactive' => inactive,
-        _ => throw FormatException('Unknown tree health status: $value'),
+        'diseased' => diseased,
+        'damaged' => damaged,
+        'stunted' => stunted,
+        'yellowing' => yellowing,
+        _ => needsEngineerReview,
       };
 
   String get wireValue => switch (this) {
@@ -19,6 +33,10 @@ enum TreeHealthStatus {
         needsMonitoring => 'needs_monitoring',
         needsEngineerReview => 'needs_engineer_review',
         inactive => 'inactive',
+        diseased => 'diseased',
+        damaged => 'damaged',
+        stunted => 'stunted',
+        yellowing => 'yellowing',
       };
 }
 

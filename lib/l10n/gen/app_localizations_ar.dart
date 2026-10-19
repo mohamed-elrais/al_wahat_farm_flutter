@@ -1280,6 +1280,30 @@ class AppLocalizationsAr extends AppLocalizations {
   String get treeDetailRowTree => 'الصف / الشجرة';
 
   @override
+  String get healthHealthy => 'سليمة';
+
+  @override
+  String get healthNeedsMonitoring => 'تحتاج متابعة';
+
+  @override
+  String get healthNeedsEngineerReview => 'تحتاج مراجعة المهندس';
+
+  @override
+  String get healthInactive => 'غير نشطة';
+
+  @override
+  String get healthDiseased => 'مريضة';
+
+  @override
+  String get healthDamaged => 'تالفة';
+
+  @override
+  String get healthStunted => 'متقزّمة';
+
+  @override
+  String get healthYellowing => 'مصفرّة';
+
+  @override
   String get treeDetailHealth => 'الحالة الصحية';
 
   @override

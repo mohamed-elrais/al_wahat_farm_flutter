@@ -10,6 +10,7 @@ import 'package:al_wahat_farm_flutter/features/reviews/domain/engineer_review.da
 import 'package:al_wahat_farm_flutter/features/schedules/domain/schedule_models.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/domain/farm_task.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/domain/task_draft.dart';
+import 'package:al_wahat_farm_flutter/features/farm/domain/farm_hierarchy.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -30,6 +31,13 @@ class IconsGuideScreen extends StatelessWidget {
         l10n.issueTypeLabel,
         [
           for (final v in TreeIssueType.values)
+            (v.visual, v.localizedLabel(l10n)),
+        ],
+      ),
+      (
+        l10n.treeDetailHealth,
+        [
+          for (final v in TreeHealthStatus.values)
             (v.visual, v.localizedLabel(l10n)),
         ],
       ),

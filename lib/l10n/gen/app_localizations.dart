@@ -2373,6 +2373,54 @@ abstract class AppLocalizations {
   /// **'Row / tree'**
   String get treeDetailRowTree;
 
+  /// No description provided for @healthHealthy.
+  ///
+  /// In en, this message translates to:
+  /// **'Healthy'**
+  String get healthHealthy;
+
+  /// No description provided for @healthNeedsMonitoring.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs monitoring'**
+  String get healthNeedsMonitoring;
+
+  /// No description provided for @healthNeedsEngineerReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs engineer review'**
+  String get healthNeedsEngineerReview;
+
+  /// No description provided for @healthInactive.
+  ///
+  /// In en, this message translates to:
+  /// **'Inactive'**
+  String get healthInactive;
+
+  /// No description provided for @healthDiseased.
+  ///
+  /// In en, this message translates to:
+  /// **'Diseased'**
+  String get healthDiseased;
+
+  /// No description provided for @healthDamaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Damaged'**
+  String get healthDamaged;
+
+  /// No description provided for @healthStunted.
+  ///
+  /// In en, this message translates to:
+  /// **'Stunted'**
+  String get healthStunted;
+
+  /// No description provided for @healthYellowing.
+  ///
+  /// In en, this message translates to:
+  /// **'Yellowing'**
+  String get healthYellowing;
+
   /// No description provided for @treeDetailHealth.
   ///
   /// In en, this message translates to:

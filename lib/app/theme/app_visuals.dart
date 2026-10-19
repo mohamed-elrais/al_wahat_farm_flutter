@@ -1,4 +1,5 @@
 import 'package:al_wahat_farm_flutter/features/dashboard/domain/dashboard_attention.dart';
+import 'package:al_wahat_farm_flutter/features/farm/domain/farm_hierarchy.dart';
 import 'package:al_wahat_farm_flutter/features/inventory/domain/inventory_models.dart';
 import 'package:al_wahat_farm_flutter/features/issues/domain/issue_workspace.dart';
 import 'package:al_wahat_farm_flutter/features/issues/domain/tree_issue.dart';
@@ -62,6 +63,7 @@ abstract final class OptionColors {
   static const tree = Color(0xFF285C36);
   static const treeDamage = Color(0xFFA23B72);
   static const yellowLeaves = Color(0xFF94760A);
+  static const stunted = Color(0xFF7D5230);
   static const engineer = Color(0xFF3F51A3);
   static const general = Color(0xFF6E7168);
   static const tool = Color(0xFF4A5560);
@@ -87,9 +89,9 @@ abstract final class OptionColors {
 }
 
 abstract final class _Family {
-  static const irrigation =
-      OptionVisual(Icons.water_drop, OptionColors.water);
-  static const fertilizer = OptionVisual(Icons.compost, OptionColors.fertilizer);
+  static const irrigation = OptionVisual(Icons.water_drop, OptionColors.water);
+  static const fertilizer =
+      OptionVisual(Icons.compost, OptionColors.fertilizer);
   static const weed = OptionVisual(Icons.grass, OptionColors.weed);
   static const pest = OptionVisual(Icons.pest_control, OptionColors.pest);
   static const disease = OptionVisual(Icons.coronavirus, OptionColors.disease);
@@ -149,13 +151,32 @@ extension TreeIssueTypeVisual on TreeIssueType {
           ),
         TreeIssueType.dwarfism => const OptionVisual(
             Icons.park,
-            OptionColors.tree,
+            OptionColors.stunted,
             corner: Icons.arrow_downward,
           ),
         TreeIssueType.yellowLeaves =>
           const OptionVisual(Icons.eco, OptionColors.yellowLeaves),
         TreeIssueType.other =>
           const OptionVisual(Icons.help, OptionColors.general),
+      };
+}
+
+/// Tree health mirrors the issue that set it (diseased = pest or disease,
+/// and so on), so a tree's health and its issue look the same.
+extension TreeHealthStatusVisual on TreeHealthStatus {
+  OptionVisual get visual => switch (this) {
+        TreeHealthStatus.healthy =>
+          const OptionVisual(Icons.park, OptionColors.good),
+        TreeHealthStatus.needsMonitoring =>
+          const OptionVisual(Icons.visibility, OptionColors.dripper),
+        TreeHealthStatus.needsEngineerReview =>
+          const OptionVisual(Icons.engineering, OptionColors.engineer),
+        TreeHealthStatus.inactive =>
+          const OptionVisual(Icons.block, OptionColors.stopped),
+        TreeHealthStatus.diseased => TreeIssueType.pestOrDisease.visual,
+        TreeHealthStatus.damaged => TreeIssueType.treeDamage.visual,
+        TreeHealthStatus.stunted => TreeIssueType.dwarfism.visual,
+        TreeHealthStatus.yellowing => TreeIssueType.yellowLeaves.visual,
       };
 }
 

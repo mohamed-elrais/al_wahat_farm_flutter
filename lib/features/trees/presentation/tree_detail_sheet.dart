@@ -4,6 +4,7 @@ import 'package:al_wahat_farm_flutter/core/l10n/domain_labels.dart';
 import 'package:al_wahat_farm_flutter/core/l10n/l10n.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/option_visuals.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/wahat_card.dart';
+import 'package:al_wahat_farm_flutter/features/farm/domain/farm_hierarchy.dart';
 import 'package:al_wahat_farm_flutter/features/issues/domain/issue_workspace.dart';
 import 'package:al_wahat_farm_flutter/features/issues/domain/tree_issue.dart';
 import 'package:al_wahat_farm_flutter/features/issues/domain/tree_issue_draft.dart';
@@ -337,7 +338,10 @@ class TreeDetailContent extends StatelessWidget {
               value: '${tree.rowNumber ?? '—'} / ${tree.treeNumber ?? '—'}',
             ),
             _Detail(
-                label: context.l10n.treeDetailHealth, value: tree.healthStatus),
+              label: context.l10n.treeDetailHealth,
+              value: TreeHealthStatus.fromJson(tree.healthStatus)
+                  .localizedLabel(context.l10n),
+            ),
             _Detail(label: context.l10n.detailType, value: tree.type),
             _Detail(
               label: context.l10n.treeDetailZone,

@@ -1,4 +1,5 @@
 import 'package:al_wahat_farm_flutter/l10n/gen/app_localizations.dart';
+import 'package:al_wahat_farm_flutter/features/farm/domain/farm_hierarchy.dart';
 import 'package:al_wahat_farm_flutter/features/inventory/domain/inventory_models.dart';
 import 'package:al_wahat_farm_flutter/features/issues/domain/issue_workspace.dart';
 import 'package:al_wahat_farm_flutter/features/issues/domain/tree_issue.dart';
@@ -95,6 +96,19 @@ extension TreeIssueTypeL10n on TreeIssueType {
         TreeIssueType.dwarfism => l10n.issueTypeDwarfism,
         TreeIssueType.yellowLeaves => l10n.issueTypeYellowLeaves,
         TreeIssueType.other => l10n.issueTypeOther,
+      };
+}
+
+extension TreeHealthStatusL10n on TreeHealthStatus {
+  String localizedLabel(AppLocalizations l10n) => switch (this) {
+        TreeHealthStatus.healthy => l10n.healthHealthy,
+        TreeHealthStatus.needsMonitoring => l10n.healthNeedsMonitoring,
+        TreeHealthStatus.needsEngineerReview => l10n.healthNeedsEngineerReview,
+        TreeHealthStatus.inactive => l10n.healthInactive,
+        TreeHealthStatus.diseased => l10n.healthDiseased,
+        TreeHealthStatus.damaged => l10n.healthDamaged,
+        TreeHealthStatus.stunted => l10n.healthStunted,
+        TreeHealthStatus.yellowing => l10n.healthYellowing,
       };
 }
 

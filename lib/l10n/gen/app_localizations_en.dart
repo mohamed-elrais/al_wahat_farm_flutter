@@ -1268,6 +1268,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get treeDetailRowTree => 'Row / tree';
 
   @override
+  String get healthHealthy => 'Healthy';
+
+  @override
+  String get healthNeedsMonitoring => 'Needs monitoring';
+
+  @override
+  String get healthNeedsEngineerReview => 'Needs engineer review';
+
+  @override
+  String get healthInactive => 'Inactive';
+
+  @override
+  String get healthDiseased => 'Diseased';
+
+  @override
+  String get healthDamaged => 'Damaged';
+
+  @override
+  String get healthStunted => 'Stunted';
+
+  @override
+  String get healthYellowing => 'Yellowing';
+
+  @override
   String get treeDetailHealth => 'Health';
 
   @override
