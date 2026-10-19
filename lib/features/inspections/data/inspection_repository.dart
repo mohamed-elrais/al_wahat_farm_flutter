@@ -17,6 +17,7 @@ import 'package:al_wahat_farm_flutter/features/tasks/data/task_repository.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/domain/farm_task.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/domain/task_draft.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/domain/task_evidence.dart';
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
@@ -267,20 +268,92 @@ class OfflineInspectionRepository implements InspectionRepository {
     );
   }
 
+  /// The server's copy, with every station still waiting on this phone laid
+  /// over it, so a fresh download never shows unsent stations as undone.
+  /// Falls back to the phone's copy when the network fails or is too slow.
   @override
   Future<InspectionDetails> loadByTask(String taskId) async {
     final resolvedTaskId = await resolveTaskId(_cache, taskId);
     try {
-      final details = await _inner.loadByTask(resolvedTaskId);
+      final remote = await _inner.loadByTask(resolvedTaskId);
+      final details = await _withPendingOverlay(remote);
       await _cacheDetails(_cache, details, aliases: <String>[taskId]);
       return details;
     } catch (_) {
-      final raw = await _cache.read(cacheKey(taskId));
-      if (raw == null) rethrow;
+      final cached = await loadCached(taskId);
+      if (cached == null) rethrow;
+      return cached;
+    }
+  }
+
+  /// This phone's copy of the inspection, already showing every station
+  /// saved here; null when the phone has none. Never touches the network.
+  Future<InspectionDetails?> loadCached(String taskId) async {
+    final raw = await _cache.read(cacheKey(taskId));
+    if (raw == null) return null;
+    try {
       return InspectionDetails.fromJson(
         Map<String, Object?>.from(jsonDecode(raw) as Map),
       );
+    } catch (_) {
+      return null;
     }
+  }
+
+  Future<InspectionDetails> _withPendingOverlay(
+    InspectionDetails details,
+  ) async {
+    final operations = <PendingMutation>[
+      ...await _outbox.pending(),
+      ...await _outbox.failed(),
+    ]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    Map<String, Object?>? json;
+    for (final operation in operations) {
+      final sessionId = operation.payload['sessionId'];
+      if (sessionId is! String) continue;
+      if (sessionId != details.session.id &&
+          await resolveSessionId(_cache, sessionId) != details.session.id) {
+        continue;
+      }
+      json ??= Map<String, Object?>.from(
+        jsonDecode(jsonEncode(details.toJson())) as Map,
+      );
+      switch (operation.kind) {
+        case PendingMutationKind.saveInspectionStation:
+          final results = (operation.payload['results']! as List<Object?>)
+              .map((item) => InspectionTreeResult.fromJson(
+                    Map<String, Object?>.from(item! as Map),
+                  ))
+              .toList(growable: false);
+          final refs = <String, String>{
+            for (final raw
+                in (operation.payload['photoRefs'] as List<Object?>?) ??
+                    const <Object?>[])
+              (raw! as Map)['logical_key']! as String:
+                  (raw as Map)['blob_key']! as String,
+          };
+          _applyStation(
+            json,
+            details.session.id,
+            (operation.payload['stationIndex']! as num).toInt(),
+            results,
+            refs,
+          );
+        case PendingMutationKind.setInspectionStatus:
+          _applyStatus(json, operation.payload['status']! as String);
+        case PendingMutationKind.submitInspection:
+          _applyStatus(json, InspectionSessionStatus.submitted.wireValue);
+        default:
+          break;
+      }
+    }
+    return json == null ? details : InspectionDetails.fromJson(json);
+  }
+
+  static void _applyStatus(Map<String, Object?> json, String status) {
+    final session = Map<String, Object?>.from(json['session']! as Map);
+    session['status'] = status;
+    json['session'] = session;
   }
 
   @override
@@ -353,7 +426,11 @@ class OfflineInspectionRepository implements InspectionRepository {
         taskId == null ? null : await resolveTaskId(_cache, taskId);
     final forceQueue = _isUnresolvedLocal(sessionId, resolvedSessionId) ||
         (taskId != null && _isUnresolvedLocal(taskId, resolvedTaskId!));
-    if (_connectivity.isOnline && !forceQueue) {
+    // Saved on the phone first, always (INSPECTION_SPEED_PLAN.md): the walk
+    // moves on at once and the sync sends it in the background. Straight
+    // to the server only when this phone has no copy to save into.
+    final hasPhoneCopy = await _cachedJson(sessionId) != null;
+    if (!hasPhoneCopy && _connectivity.isOnline && !forceQueue) {
       final paths = <String, String>{};
       for (final entry in photos.entries) {
         paths[entry.key] = await _evidenceStorage.upload(
@@ -465,7 +542,12 @@ class OfflineInspectionRepository implements InspectionRepository {
     required Future<void> Function() optimistic,
     bool forceQueue = false,
   }) async {
-    if (_connectivity.isOnline && !forceQueue) {
+    // Phone first, like stations; the server only when there's no phone
+    // copy to show the change on.
+    final sessionId = payload['sessionId'];
+    final hasPhoneCopy =
+        sessionId is String && await _cachedJson(sessionId) != null;
+    if (!hasPhoneCopy && _connectivity.isOnline && !forceQueue) {
       try {
         await online();
         return;
@@ -509,6 +591,19 @@ class OfflineInspectionRepository implements InspectionRepository {
     final json =
         raw == null ? null : Map<String, Object?>.from(jsonDecode(raw) as Map);
     if (json == null) return null;
+    _applyStation(json, sessionId, stationIndex, results, pendingPhotoRefs);
+    return (key: key, value: jsonEncode(json));
+  }
+
+  /// Marks [stationIndex]'s trees inspected in an inspection's JSON, with
+  /// their issues as observations.
+  static void _applyStation(
+    Map<String, Object?> json,
+    String sessionId,
+    int stationIndex,
+    List<InspectionTreeResult> results,
+    Map<String, String> pendingPhotoRefs,
+  ) {
     final byTree = <String, InspectionTreeResult>{
       for (final result in results) result.treeId: result,
     };
@@ -571,7 +666,6 @@ class OfflineInspectionRepository implements InspectionRepository {
         items.where((item) => item['status'] == 'inspected').length;
     session['revision'] = (session['revision']! as num).toInt() + 1;
     json['session'] = session;
-    return (key: key, value: jsonEncode(json));
   }
 
   Future<Map<String, Object?>?> _cachedJson(String sessionId) async {
@@ -1009,9 +1103,26 @@ List<InspectionTreeResult> _withInspectionPhotoPaths(
         )
         .toList(growable: false);
 
+/// How long one inspection network call may take before it counts as
+/// offline (INSPECTION_SPEED_PLAN.md): a weak connection must never hold up
+/// the walk or the sync for minutes.
+const inspectionNetworkTimeout = Duration(seconds: 15);
+
 Future<T> _guard<T>(Future<T> Function() operation) async {
   try {
-    return await operation();
+    return await operation().timeout(inspectionNetworkTimeout);
+  } on TimeoutException catch (error) {
+    throw OperationFailure(
+      OperationFailureKind.offline,
+      'The connection is too slow right now.',
+      cause: error,
+    );
+  } on http.ClientException catch (error) {
+    throw OperationFailure(
+      OperationFailureKind.offline,
+      'There is no connection right now.',
+      cause: error,
+    );
   } on PostgrestException catch (error) {
     throw switch (error.code) {
       '42501' => OperationFailure(OperationFailureKind.authorization,

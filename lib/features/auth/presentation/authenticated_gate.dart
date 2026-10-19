@@ -142,6 +142,8 @@ class _AuthenticatedGateState extends State<AuthenticatedGate> {
           PendingMutationKind.submitInspection: inspectionExecutor,
         }),
         connectivity: services.connectivity,
+        // Weak connections: try again on our own (INSPECTION_SPEED_PLAN.md).
+        retryDelay: const Duration(seconds: 30),
       )..start();
       _syncEngine = syncEngine;
       _foregroundTrigger = SyncForegroundTrigger(

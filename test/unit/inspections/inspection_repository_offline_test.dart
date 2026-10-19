@@ -443,6 +443,197 @@ void main() {
     expect(base.submittedOpId, 'submit-op');
     expect(await outbox.pending(), isEmpty);
   });
+
+  // INSPECTION_SPEED_PLAN.md: "Next" never waits for the internet.
+  test(
+      'weak internet: Next saves on the phone at once, even while the '
+      'server hangs; downloads keep unsent stations; submit goes last',
+      () async {
+    final connectivity = ConnectivityController(_OnlineConnectivity());
+    await connectivity.start();
+    addTearDown(connectivity.dispose);
+    final outbox = InMemoryOutboxStore();
+    final cache = InMemoryCacheStore();
+    final server = _HangingServer();
+    // The background sync can't reach the server either.
+    final syncConnectivity = ConnectivityController(_OfflineConnectivity());
+    await syncConnectivity.start();
+    addTearDown(syncConnectivity.dispose);
+    final repository = OfflineInspectionRepository(
+      inner: server,
+      cache: cache,
+      outbox: outbox,
+      connectivity: connectivity,
+      syncEngine: SyncEngine(
+        outbox: outbox,
+        executor: _NoopExecutor(),
+        connectivity: syncConnectivity,
+      ),
+      evidenceStorage: _FakeEvidenceStorage(),
+      pendingPhotos: InMemoryPendingPhotoStore(),
+      userId: 'worker-id',
+    );
+
+    // Opening downloads the inspection and keeps a phone copy.
+    final opened = await repository.loadByTask('task-id');
+    expect(opened.items.every((i) => i.status == InspectionItemStatus.pending),
+        isTrue);
+
+    final observedAt = DateTime.utc(2026, 10, 19);
+    final saving = repository.saveStation(
+      'session-id',
+      1,
+      <InspectionTreeResult>[
+        InspectionTreeResult(
+          treeId: 'tree-1',
+          noNewIssueFound: true,
+          clientObservedAt: observedAt,
+          selectedIssues: const <InspectionSelectedIssue>[],
+        ),
+        InspectionTreeResult(
+          treeId: 'tree-2',
+          noNewIssueFound: false,
+          clientObservedAt: observedAt,
+          selectedIssues: const <InspectionSelectedIssue>[
+            InspectionSelectedIssue(
+              type: TreeIssueType.harmfulWeed,
+              severity: IssueSeverity.low,
+            ),
+          ],
+        ),
+      ],
+      taskId: 'task-id',
+      farmId: 'farm-id',
+    );
+    // Finishes without the server answering.
+    await saving.timeout(const Duration(seconds: 1));
+    expect(server.saveCalls, 0);
+    expect(
+      (await outbox.pending()).map((op) => op.kind),
+      <PendingMutationKind>[PendingMutationKind.saveInspectionStation],
+    );
+
+    // The walk reads the phone copy: station 1 is done.
+    final local = (await repository.loadCached('task-id'))!;
+    expect(
+        local
+            .station(1)
+            .every((i) => i.status == InspectionItemStatus.inspected),
+        isTrue);
+    expect(local.observations.single.type, TreeIssueType.harmfulWeed);
+
+    // A fresh download (the server hasn't got it yet) still shows it done.
+    final downloaded = await repository.loadByTask('task-id');
+    expect(
+      downloaded
+          .station(1)
+          .every((i) => i.status == InspectionItemStatus.inspected),
+      isTrue,
+    );
+    expect(downloaded.session.inspectedTrees, 2);
+
+    // Submitting is also on the phone, after the station.
+    await repository
+        .submit('session-id', opId: 'submit-op')
+        .timeout(const Duration(seconds: 1));
+    expect(server.submitCalls, 0);
+    expect(
+      (await outbox.pending()).map((op) => op.kind),
+      <PendingMutationKind>[
+        PendingMutationKind.saveInspectionStation,
+        PendingMutationKind.submitInspection,
+      ],
+    );
+    expect((await repository.loadCached('task-id'))!.session.status,
+        InspectionSessionStatus.submitted);
+  });
+
+  test('no phone copy and no connection: opening fails rather than hangs',
+      () async {
+    final connectivity = ConnectivityController(_OfflineConnectivity());
+    await connectivity.start();
+    addTearDown(connectivity.dispose);
+    final outbox = InMemoryOutboxStore();
+    final repository = OfflineInspectionRepository(
+      inner: _FakeInspectionRepository(),
+      cache: InMemoryCacheStore(),
+      outbox: outbox,
+      connectivity: connectivity,
+      syncEngine: SyncEngine(
+        outbox: outbox,
+        executor: _NoopExecutor(),
+        connectivity: connectivity,
+      ),
+      evidenceStorage: _FakeEvidenceStorage(),
+      pendingPhotos: InMemoryPendingPhotoStore(),
+      userId: 'worker-id',
+    );
+    expect(await repository.loadCached('task-id'), isNull);
+    await expectLater(repository.loadByTask('task-id'), throwsA(anything));
+  });
+}
+
+/// A server that answers downloads but never answers a save or submit, like
+/// a phone on a connection that reaches nothing.
+class _HangingServer extends _FakeInspectionRepository {
+  int saveCalls = 0;
+  int submitCalls = 0;
+
+  @override
+  Future<InspectionDetails> loadByTask(String taskId) async {
+    final at = DateTime.utc(2026, 10, 19);
+    return InspectionDetails(
+      session: InspectionSession(
+        id: 'session-id',
+        farmId: 'farm-id',
+        sectionId: 'section-id',
+        taskId: 'task-id',
+        inspectorProfileId: 'worker-id',
+        createdByProfileId: 'manager-id',
+        startingTreeId: 'tree-1',
+        status: InspectionSessionStatus.inProgress,
+        routeVersion: 1,
+        totalStations: 1,
+        totalTrees: 2,
+        inspectedTrees: 0,
+        requiresIssuePhoto: false,
+        revision: 1,
+        createdAt: at,
+        updatedAt: at,
+      ),
+      items: <InspectionSessionItem>[
+        for (final item in _creationDraft().route.items)
+          InspectionSessionItem(
+            id: 'item-${item.sequenceIndex}',
+            sessionId: 'session-id',
+            routeItem: item,
+            status: InspectionItemStatus.pending,
+            noNewIssueFound: false,
+          ),
+      ],
+    );
+  }
+
+  @override
+  Future<void> saveStation(
+    String sessionId,
+    int stationIndex,
+    List<InspectionTreeResult> results, {
+    String? opId,
+    Map<String, PreparedTaskEvidence> photos = const {},
+    String? userId,
+    String? farmId,
+    String? taskId,
+  }) {
+    saveCalls++;
+    return Completer<void>().future;
+  }
+
+  @override
+  Future<void> submit(String sessionId, {String? note, String? opId}) {
+    submitCalls++;
+    return Completer<void>().future;
+  }
 }
 
 InspectionCreationDraft _creationDraft() => InspectionCreationDraft(

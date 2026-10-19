@@ -52,6 +52,7 @@ Future<(SyncEngine, ConnectivityController, _FakeConnectivityService)> _engine(
   MutationExecutor executor, {
   NetworkStatus status = NetworkStatus.online,
   int maxAttempts = 5,
+  Duration? retryDelay,
 }) async {
   final service = _FakeConnectivityService(status);
   final connectivity = ConnectivityController(service);
@@ -61,6 +62,7 @@ Future<(SyncEngine, ConnectivityController, _FakeConnectivityService)> _engine(
     executor: executor,
     connectivity: connectivity,
     maxAttempts: maxAttempts,
+    retryDelay: retryDelay,
   );
   return (engine, connectivity, service);
 }
@@ -117,7 +119,8 @@ void main() {
     expect(executor.succeeded, isEmpty); // 'b' not attempted (order preserved)
     final aAfter = (await outbox.pending()).first;
     expect(aAfter.opId, 'a');
-    expect(aAfter.attempts, 1);
+    // No connection isn't the operation's fault: it doesn't use an attempt.
+    expect(aAfter.attempts, 0);
 
     failFirst = false;
     final second = await engine.sync();
@@ -201,5 +204,76 @@ void main() {
     await Future<void>.delayed(Duration.zero);
 
     expect(executor.succeeded, <String>['a']);
+  });
+
+  // INSPECTION_SPEED_PLAN.md: weak connections.
+  test('no connection never exhausts an operation; other errors still do',
+      () async {
+    final outbox = InMemoryOutboxStore();
+    await outbox.enqueue(_op('a'));
+    var kind = OperationFailureKind.offline;
+    final executor = _Executor((op) async {
+      throw OperationFailure(kind, 'no');
+    });
+    final (engine, connectivity, service) =
+        await _engine(outbox, executor, maxAttempts: 2);
+    addTearDown(connectivity.dispose);
+    addTearDown(service.close);
+
+    for (var i = 0; i < 5; i++) {
+      expect(await engine.sync(), SyncOutcome.deferred);
+    }
+    expect(await outbox.failedCount(), 0);
+    expect(await outbox.pendingCount(), 1);
+
+    kind = OperationFailureKind.unexpected;
+    await engine.sync();
+    await engine.sync();
+    expect(await outbox.failedCount(), 1);
+  });
+
+  test('a save made during a sync goes out in the same sync', () async {
+    final outbox = InMemoryOutboxStore();
+    await outbox.enqueue(_op('a'));
+    late SyncEngine engine;
+    final executor = _Executor((op) async {
+      if (op.opId == 'a') {
+        await outbox.enqueue(_op('b'));
+        expect(await engine.sync(), SyncOutcome.alreadyRunning);
+      }
+    });
+    final (built, connectivity, service) = await _engine(outbox, executor);
+    engine = built;
+    addTearDown(connectivity.dispose);
+    addTearDown(service.close);
+
+    expect(await engine.sync(), SyncOutcome.drained);
+    expect(executor.succeeded, <String>['a', 'b']);
+    expect(await outbox.pendingCount(), 0);
+  });
+
+  test('after a connection problem it tries again by itself', () async {
+    final outbox = InMemoryOutboxStore();
+    await outbox.enqueue(_op('a'));
+    var fail = true;
+    final executor = _Executor((op) async {
+      if (fail) {
+        throw const OperationFailure(OperationFailureKind.offline, 'slow');
+      }
+    });
+    final (engine, connectivity, service) = await _engine(
+      outbox,
+      executor,
+      retryDelay: const Duration(milliseconds: 20),
+    );
+    addTearDown(engine.dispose);
+    addTearDown(connectivity.dispose);
+    addTearDown(service.close);
+
+    expect(await engine.sync(), SyncOutcome.deferred);
+    fail = false;
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    expect(executor.succeeded, <String>['a']);
+    expect(await outbox.pendingCount(), 0);
   });
 }

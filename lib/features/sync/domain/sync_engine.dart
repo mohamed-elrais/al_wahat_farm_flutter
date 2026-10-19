@@ -27,6 +27,7 @@ class SyncEngine extends ChangeNotifier {
     required MutationExecutor executor,
     required ConnectivityController connectivity,
     this.maxAttempts = 5,
+    this.retryDelay,
   })  : _outbox = outbox,
         _executor = executor,
         _connectivity = connectivity;
@@ -35,6 +36,16 @@ class SyncEngine extends ChangeNotifier {
   final MutationExecutor _executor;
   final ConnectivityController _connectivity;
   final int maxAttempts;
+
+  /// When set, a sync that stopped on a connection problem tries again
+  /// after this long, instead of waiting for the next save or reconnect
+  /// (INSPECTION_SPEED_PLAN.md). Null in tests.
+  final Duration? retryDelay;
+  Timer? _retryTimer;
+
+  /// A sync was asked for while one was running: run again when it ends,
+  /// so a save made meanwhile goes out too.
+  bool _again = false;
 
   bool _running = false;
   bool _started = false;
@@ -70,7 +81,13 @@ class SyncEngine extends ChangeNotifier {
   }
 
   Future<SyncOutcome> sync() async {
-    if (_running) return SyncOutcome.alreadyRunning;
+    if (_running) {
+      _again = true;
+      unawaited(refresh());
+      return SyncOutcome.alreadyRunning;
+    }
+    _retryTimer?.cancel();
+    _retryTimer = null;
     if (_connectivity.isOffline) {
       await refresh();
       return SyncOutcome.offline;
@@ -89,6 +106,16 @@ class SyncEngine extends ChangeNotifier {
           if (_isTerminal(error.kind)) {
             await _outbox.markFailed(op.opId, error: error.message);
             hadFailures = true;
+          } else if (error.kind == OperationFailureKind.offline) {
+            // No connection isn't the operation's fault: it never runs out
+            // of attempts for it, it just waits.
+            await _outbox.recordAttempt(
+              op.opId,
+              attempts: op.attempts,
+              error: error.message,
+            );
+            deferred = true;
+            break;
           } else if (op.attempts + 1 >= maxAttempts) {
             await _outbox.markFailed(op.opId, error: error.message);
             hadFailures = true;
@@ -127,7 +154,19 @@ class SyncEngine extends ChangeNotifier {
       _failedCount = await _outbox.failedCount();
       notifyListeners();
     }
-    if (deferred) return SyncOutcome.deferred;
+    if (deferred) {
+      _again = false;
+      final delay = retryDelay;
+      if (delay != null) {
+        _retryTimer?.cancel();
+        _retryTimer = Timer(delay, () => unawaited(sync()));
+      }
+      return SyncOutcome.deferred;
+    }
+    if (_again) {
+      _again = false;
+      return sync();
+    }
     if (hadFailures) return SyncOutcome.hadFailures;
     return SyncOutcome.drained;
   }
@@ -171,6 +210,7 @@ class SyncEngine extends ChangeNotifier {
 
   @override
   void dispose() {
+    _retryTimer?.cancel();
     if (_started) _connectivity.removeListener(_onConnectivityChanged);
     super.dispose();
   }
