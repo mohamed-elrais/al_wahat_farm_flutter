@@ -1,7 +1,8 @@
 # Farm map: less crowded at every zoom
 
 Started 2026-10-19 from the owner's iPhone screenshot of the farm map,
-zoomed in on a planted section with issues. Owner decisions are recorded at
+zoomed in on a planted section with issues; the full-screen controls (5)
+were added the same day. Owner decisions are recorded at
 the end; nothing is built yet.
 
 ## What makes it crowded
@@ -87,6 +88,40 @@ shows its number in that section (for example "23"), small and grey beside
 the dot. That helps find a tree in the field without tapping each one.
 Zoomed out, numbers never show.
 
+### 5. Full-screen map: the same controls as the normal map
+
+**Now:**
+- The full-screen map has only the issue button, the issue filters and
+  exit.
+- Tapping a tree there also selects its section. Other sections fade and
+  their trees disappear.
+- There are no section chips, no "All", no reset and no layers button, so
+  you can't undo the selection or change layers without leaving full
+  screen.
+- Tapping empty ground clears only a selected valve, not a tree or a pit.
+
+**Proposal:** a slim control bar at the top of the full-screen map.
+
+```
+┌──────────────────────────────────────────┐
+│ [Section B ✕]  [⟲]  [◫ layers]  [⚠][⚙]  [⤡] │
+└──────────────────────────────────────────┘
+```
+
+- **Section chip:** shows the selected section with ✕ to go back to the
+  whole farm. Tapping the chip itself opens the section list (All, A, B, …)
+  to switch section without leaving full screen.
+- **Reset (⟲):** clears the section, tree, pit and valve selection and fits
+  the whole farm, like the reset on the normal map.
+- **Layers:** the same menu as the normal map (trees, pits, irrigation,
+  utilities, valves, flush valves, water supply). It becomes one shared
+  widget so the two can't drift apart.
+- **Issues and filters** stay as they are. **Exit** stays in its corner.
+- **Tapping empty ground** clears the selected tree, pit or valve. The
+  section stays until you press ✕ or reset.
+- Everything changes the same state as the normal map, so leaving full
+  screen keeps the same section, layers and selection.
+
 ## Phases
 
 | Phase | What |
@@ -95,6 +130,7 @@ Zoomed out, numbers never show.
 | M2 | Issue markers: severity-coloured trees, numbers only for 2+ issues when zoomed in. Updated issue-mode tests and goldens |
 | M3 | Planned pits as tiny faint dots; other pit statuses keep their colours |
 | M4 | Tree numbers when zoomed in close |
+| M5 | Full-screen controls: section chip with ✕ and a section list, reset, the shared layers menu, and tapping empty ground to clear a selection. Widget tests: clear a section, switch section, toggle a layer in full screen and find it still set after leaving; also in Arabic |
 | Check | The owner opens the map on the iPhone at section B with issues on, and pinches from the whole farm down to single trees |
 
 As before, the app is tested and committed after each phase and deployed
