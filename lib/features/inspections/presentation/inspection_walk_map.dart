@@ -33,6 +33,7 @@ class InspectionWalkMap extends StatelessWidget {
     this.network,
     this.onTapTree,
     this.selectedTreeId,
+    this.treeColors,
     super.key,
   });
 
@@ -52,6 +53,10 @@ class InspectionWalkMap extends StatelessWidget {
 
   /// A tree drawn with a ring, such as the one being reported.
   final String? selectedTreeId;
+
+  /// Colours for some trees instead of their mark's, such as the worst
+  /// issue severity in an inspection review.
+  final Map<String, Color>? treeColors;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -73,6 +78,7 @@ class InspectionWalkMap extends StatelessWidget {
                     fix: fix,
                     network: network,
                     selectedTreeId: selectedTreeId,
+                    treeColors: treeColors,
                   ),
                 );
                 final onTapTree = this.onTapTree;
@@ -304,6 +310,7 @@ class _WalkPainter extends CustomPainter {
     required this.fix,
     required this.network,
     this.selectedTreeId,
+    this.treeColors,
   });
 
   final InspectionWalk walk;
@@ -312,6 +319,7 @@ class _WalkPainter extends CustomPainter {
   final LocationFix? fix;
   final WalkNetwork? network;
   final String? selectedTreeId;
+  final Map<String, Color>? treeColors;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -388,6 +396,11 @@ class _WalkPainter extends CustomPainter {
     final flagged = Paint()..color = AppColors.issue;
     for (final item in geometry.located) {
       if (item.stationIndex == currentStation) continue;
+      if (treeColors?[item.treeId] case final color?) {
+        canvas.drawCircle(geometry.item(item)!, radius * 1.3,
+            Paint()..color = color);
+        continue;
+      }
       final paint = switch (marks[item.treeId]) {
         InspectionTreeMark.done => done,
         InspectionTreeMark.flagged => flagged,
@@ -582,7 +595,8 @@ class _WalkPainter extends CustomPainter {
       oldDelegate.currentStation != currentStation ||
       oldDelegate.fix != fix ||
       oldDelegate.network != network ||
-      oldDelegate.selectedTreeId != selectedTreeId;
+      oldDelegate.selectedTreeId != selectedTreeId ||
+      oldDelegate.treeColors != treeColors;
 }
 
 /// Colour key for [InspectionWalkMap].

@@ -1,6 +1,5 @@
 import 'package:al_wahat_farm_flutter/core/errors/operation_failure.dart';
 import 'package:al_wahat_farm_flutter/features/reviews/domain/engineer_review.dart';
-import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 abstract interface class EngineerReviewRepository {
@@ -53,8 +52,8 @@ Future<T> _guard<T>(Future<T> Function() operation) async {
 /// Maps the `review_task` backend contract's error codes onto actionable
 /// [OperationFailure]s. A worker who reaches the RPC boundary is rejected by
 /// row-level security with `42501`, which surfaces here as an authorization
-/// failure rather than an opaque database error.
-@visibleForTesting
+/// failure rather than an opaque database error. Also used by the
+/// inspection approval, which shares these codes.
 OperationFailure translateReviewError(PostgrestException error) =>
     switch (error.code) {
       '42501' => OperationFailure(

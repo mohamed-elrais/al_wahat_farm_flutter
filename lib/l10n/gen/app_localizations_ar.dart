@@ -3871,4 +3871,112 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get dashboardAllSchedules => 'كل الجداول';
+
+  @override
+  String get inspectionReviewSummaryTitle => 'ملخص الفحص';
+
+  @override
+  String inspectionReviewTime(String start, String end, int minutes) {
+    return '$start–$end ($minutes دقيقة)';
+  }
+
+  @override
+  String inspectionReviewCoverage(int done, int total, int stations) {
+    return '$done من $total شجرة · $stations محطة';
+  }
+
+  @override
+  String inspectionReviewFound(int found, int still, int notSeen) {
+    return '$found جديدة · $still ما زالت موجودة · $notSeen لم تعد تُرى';
+  }
+
+  @override
+  String get inspectionReviewMapTitle => 'أماكن المشكلات';
+
+  @override
+  String inspectionReviewIssuesTitle(int count) {
+    return 'المشكلات المكتشفة ($count)';
+  }
+
+  @override
+  String get inspectionReviewAll => 'الكل';
+
+  @override
+  String get inspectionReviewNew => 'جديدة';
+
+  @override
+  String get inspectionReviewStill => 'ما زالت موجودة';
+
+  @override
+  String inspectionReviewNotSeenTitle(int count) {
+    return 'لم تعد تُرى ($count)';
+  }
+
+  @override
+  String get inspectionReviewWrong => 'خطأ';
+
+  @override
+  String get inspectionReviewWrongHint => 'ليست مشكلة: استبعادها';
+
+  @override
+  String get inspectionReviewKeep => 'إبقاء';
+
+  @override
+  String get inspectionReviewChangeSeverity => 'تغيير الخطورة';
+
+  @override
+  String get inspectionReviewNextTitle => 'ما يحدث عند الاعتماد';
+
+  @override
+  String inspectionReviewWaterLine(int trees) {
+    return '$trees شجرة ← مهمة واحدة للمياه والنقاطات لكل العمال';
+  }
+
+  @override
+  String inspectionReviewWeedLine(int trees) {
+    return '$trees شجرة ← مهمة أعشاب لكل العمال، ثم كل 14 يومًا حتى تُحل';
+  }
+
+  @override
+  String inspectionReviewHealthLine(int trees) {
+    return '$trees شجرة ← تتغير حالتها الصحية دون مهمة';
+  }
+
+  @override
+  String inspectionReviewDate(String date) {
+    return 'موعد المهام: $date';
+  }
+
+  @override
+  String get inspectionReviewApprove => 'اعتماد الفحص';
+
+  @override
+  String get inspectionReviewApproved => 'تم اعتماد الفحص وإنشاء المهام للعمال.';
+
+  @override
+  String inspectionReviewWaterTitle(String section) {
+    return 'مياه ونقاطات · القسم $section';
+  }
+
+  @override
+  String inspectionReviewWeedTitle(String section) {
+    return 'أعشاب ضارة · القسم $section';
+  }
+
+  @override
+  String get inspectionReviewApproveFailed => 'تعذّر حفظ الاعتماد. تحقق من الاتصال وحاول مرة أخرى.';
+
+  @override
+  String get inspectionReviewNeedsConnection => 'الاعتماد يحتاج إلى اتصال.';
+
+  @override
+  String get inspectionReviewNoIssues => 'لم تُكتشف مشكلات. الاعتماد لا يغيّر شيئًا في الأشجار.';
+
+  @override
+  String get inspectionReviewLoadFailed => 'تعذّر تحميل الفحص.';
+
+  @override
+  String inspectionReviewTreeFilter(String code) {
+    return 'الشجرة $code';
+  }
 }

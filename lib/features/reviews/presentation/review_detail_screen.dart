@@ -22,6 +22,13 @@ import 'package:al_wahat_farm_flutter/features/tasks/domain/task_evidence.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/presentation/task_widgets.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/presentation/task_workspace_controller.dart';
 import 'package:al_wahat_farm_flutter/shared/models/farm_role.dart';
+import 'package:al_wahat_farm_flutter/core/media/photo_links.dart';
+import 'package:al_wahat_farm_flutter/core/media/stored_photo.dart';
+import 'package:al_wahat_farm_flutter/features/inspections/data/inspection_repository.dart';
+import 'package:al_wahat_farm_flutter/features/inspections/presentation/inspection_repository_scope.dart';
+import 'package:al_wahat_farm_flutter/features/reviews/data/inspection_approval_repository.dart';
+import 'package:al_wahat_farm_flutter/features/reviews/presentation/inspection_review_panel.dart';
+import 'package:al_wahat_farm_flutter/features/tasks/domain/task_draft.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -35,11 +42,19 @@ class ReviewDetailScreen extends StatefulWidget {
     this.role,
     this.userId,
     this.farmId,
+    this.inspections,
+    this.approvals,
+    this.photoLinks,
     super.key,
   });
 
   final String taskId;
   final ReviewController? controller;
+
+  /// For inspection tasks; default from the app's scope and Supabase.
+  final InspectionRepository? inspections;
+  final InspectionApprovalRepository? approvals;
+  final PhotoLinkProvider? photoLinks;
   final TaskWorkspaceController? workspace;
   final FarmHierarchy? hierarchy;
   final FarmRole? role;
@@ -149,6 +164,9 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
       );
     }
     final task = details.task;
+    final inspections = task.type == TaskType.treeInspection
+        ? widget.inspections ?? InspectionRepositoryScope.maybeOf(context)
+        : null;
     return ListView(
       key: const Key('review-detail-list'),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
@@ -243,10 +261,28 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        TaskIssueWorkCard(
-          taskId: task.id,
-          readOnly: true,
-        ),
+        if (inspections != null) ...<Widget>[
+          InspectionReviewPanel(
+            taskId: task.id,
+            inspections: inspections,
+            approvals: widget.approvals ?? _supabaseApprovals(),
+            canApprove: controller.canDecide,
+            hierarchy: _hierarchy,
+            links: widget.photoLinks,
+            isOnline: () =>
+                AppServicesScope.maybeOf(context)?.connectivity.isOnline ??
+                true,
+            onApproved: () async {
+              await controller.load();
+              await controller.onReviewed?.call();
+            },
+          ),
+          const SizedBox(height: 12),
+        ] else
+          TaskIssueWorkCard(
+            taskId: task.id,
+            readOnly: true,
+          ),
         if (task.relatedTreeIssueId != null) ...<Widget>[
           WahatCard(
             child: Row(
@@ -261,18 +297,30 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
           ),
           const SizedBox(height: 12),
         ],
-        _EvidenceCard(photos: details.photos),
-        const SizedBox(height: 12),
+        if (inspections == null) ...<Widget>[
+          _EvidenceCard(photos: details.photos, links: widget.photoLinks),
+          const SizedBox(height: 12),
+        ],
         _ReviewHistoryCard(reviews: controller.reviews),
         const SizedBox(height: 12),
         _DecisionCard(
           controller: controller,
+          // An inspection is approved in its panel, which creates the work.
+          showApprove: inspections == null,
           onDecide: (decision) => _showDecisionSheet(controller, decision),
         ),
         const SizedBox(height: 12),
         _ActivityCard(activity: details.activity),
       ],
     );
+  }
+
+  InspectionApprovalRepository? _supabaseApprovals() {
+    try {
+      return SupabaseInspectionApprovalRepository(Supabase.instance.client);
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> _showDecisionSheet(
@@ -319,10 +367,15 @@ class _DeniedReview extends StatelessWidget {
 }
 
 class _DecisionCard extends StatelessWidget {
-  const _DecisionCard({required this.controller, required this.onDecide});
+  const _DecisionCard({
+    required this.controller,
+    required this.onDecide,
+    this.showApprove = true,
+  });
 
   final ReviewController controller;
   final ValueChanged<EngineerReviewDecision> onDecide;
+  final bool showApprove;
 
   @override
   Widget build(BuildContext context) {
@@ -341,16 +394,18 @@ class _DecisionCard extends StatelessWidget {
           else ...<Widget>[
             Text(context.l10n.decisionPrompt),
             const SizedBox(height: 12),
-            FilledButton.icon(
-              key: const Key('review-approve-button'),
-              onPressed: canDecide
-                  ? () => onDecide(EngineerReviewDecision.approved)
-                  : null,
-              icon: Icon(EngineerReviewDecision.approved.visual.icon),
-              label: Text(EngineerReviewDecision.approved
-                  .localizedActionLabel(context.l10n)),
-            ),
-            const SizedBox(height: 10),
+            if (showApprove) ...<Widget>[
+              FilledButton.icon(
+                key: const Key('review-approve-button'),
+                onPressed: canDecide
+                    ? () => onDecide(EngineerReviewDecision.approved)
+                    : null,
+                icon: Icon(EngineerReviewDecision.approved.visual.icon),
+                label: Text(EngineerReviewDecision.approved
+                    .localizedActionLabel(context.l10n)),
+              ),
+              const SizedBox(height: 10),
+            ],
             OutlinedButton.icon(
               key: const Key('review-return-button'),
               onPressed: canDecide
@@ -358,7 +413,8 @@ class _DecisionCard extends StatelessWidget {
                   : null,
               icon: Icon(
                 EngineerReviewDecision.returnedForCorrection.visual.icon,
-                color: EngineerReviewDecision.returnedForCorrection.visual.color,
+                color:
+                    EngineerReviewDecision.returnedForCorrection.visual.color,
               ),
               label: Text(EngineerReviewDecision.returnedForCorrection
                   .localizedActionLabel(context.l10n)),
@@ -532,9 +588,10 @@ class _ReviewHistoryCard extends StatelessWidget {
 }
 
 class _EvidenceCard extends StatelessWidget {
-  const _EvidenceCard({required this.photos});
+  const _EvidenceCard({required this.photos, this.links});
 
   final List<TaskPhoto> photos;
+  final PhotoLinkProvider? links;
 
   @override
   Widget build(BuildContext context) => WahatCard(
@@ -550,9 +607,18 @@ class _EvidenceCard extends StatelessWidget {
               for (final photo in photos)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const CircleAvatar(
-                    backgroundColor: AppColors.softGreen,
-                    child: Icon(Icons.photo_outlined),
+                  minLeadingWidth: 56,
+                  leading: StoredPhoto(
+                    key: Key('review-photo-${photo.id}'),
+                    path: photo.storagePath,
+                    size: 56,
+                    links: links,
+                    semanticLabel: photo.caption,
+                    fallback: const CircleAvatar(
+                      radius: 28,
+                      backgroundColor: AppColors.softGreen,
+                      child: Icon(Icons.photo_outlined),
+                    ),
                   ),
                   title: Text(photo.caption ??
                       photo.photoType.localizedLabel(context.l10n)),

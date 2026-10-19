@@ -3784,4 +3784,112 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dashboardAllSchedules => 'All schedules';
+
+  @override
+  String get inspectionReviewSummaryTitle => 'Inspection summary';
+
+  @override
+  String inspectionReviewTime(String start, String end, int minutes) {
+    return '$start–$end ($minutes min)';
+  }
+
+  @override
+  String inspectionReviewCoverage(int done, int total, int stations) {
+    return '$done of $total trees · $stations stations';
+  }
+
+  @override
+  String inspectionReviewFound(int found, int still, int notSeen) {
+    return '$found new · $still still there · $notSeen no longer seen';
+  }
+
+  @override
+  String get inspectionReviewMapTitle => 'Where the issues are';
+
+  @override
+  String inspectionReviewIssuesTitle(int count) {
+    return 'Issues found ($count)';
+  }
+
+  @override
+  String get inspectionReviewAll => 'All';
+
+  @override
+  String get inspectionReviewNew => 'New';
+
+  @override
+  String get inspectionReviewStill => 'Still there';
+
+  @override
+  String inspectionReviewNotSeenTitle(int count) {
+    return 'No longer seen ($count)';
+  }
+
+  @override
+  String get inspectionReviewWrong => 'Wrong';
+
+  @override
+  String get inspectionReviewWrongHint => 'Not an issue: dismiss it';
+
+  @override
+  String get inspectionReviewKeep => 'Keep';
+
+  @override
+  String get inspectionReviewChangeSeverity => 'Change severity';
+
+  @override
+  String get inspectionReviewNextTitle => 'What approval does';
+
+  @override
+  String inspectionReviewWaterLine(int trees) {
+    return '$trees trees → one water and dripper task for all workers';
+  }
+
+  @override
+  String inspectionReviewWeedLine(int trees) {
+    return '$trees trees → one weed task for all workers, then every 14 days until fixed';
+  }
+
+  @override
+  String inspectionReviewHealthLine(int trees) {
+    return '$trees trees → their health changes; no task';
+  }
+
+  @override
+  String inspectionReviewDate(String date) {
+    return 'Task date: $date';
+  }
+
+  @override
+  String get inspectionReviewApprove => 'Approve inspection';
+
+  @override
+  String get inspectionReviewApproved => 'Inspection approved. Tasks were created for the workers.';
+
+  @override
+  String inspectionReviewWaterTitle(String section) {
+    return 'Water and drippers · Section $section';
+  }
+
+  @override
+  String inspectionReviewWeedTitle(String section) {
+    return 'Harmful weeds · Section $section';
+  }
+
+  @override
+  String get inspectionReviewApproveFailed => 'The approval could not be saved. Check the connection and try again.';
+
+  @override
+  String get inspectionReviewNeedsConnection => 'Approving needs a connection.';
+
+  @override
+  String get inspectionReviewNoIssues => 'No issues found. Approving changes nothing on the trees.';
+
+  @override
+  String get inspectionReviewLoadFailed => 'The inspection could not be loaded.';
+
+  @override
+  String inspectionReviewTreeFilter(String code) {
+    return 'Tree $code';
+  }
 }

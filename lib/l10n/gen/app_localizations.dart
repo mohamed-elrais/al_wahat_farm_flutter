@@ -6398,6 +6398,174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'All schedules'**
   String get dashboardAllSchedules;
+
+  /// No description provided for @inspectionReviewSummaryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspection summary'**
+  String get inspectionReviewSummaryTitle;
+
+  /// No description provided for @inspectionReviewTime.
+  ///
+  /// In en, this message translates to:
+  /// **'{start}–{end} ({minutes} min)'**
+  String inspectionReviewTime(String start, String end, int minutes);
+
+  /// No description provided for @inspectionReviewCoverage.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total} trees · {stations} stations'**
+  String inspectionReviewCoverage(int done, int total, int stations);
+
+  /// No description provided for @inspectionReviewFound.
+  ///
+  /// In en, this message translates to:
+  /// **'{found} new · {still} still there · {notSeen} no longer seen'**
+  String inspectionReviewFound(int found, int still, int notSeen);
+
+  /// No description provided for @inspectionReviewMapTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Where the issues are'**
+  String get inspectionReviewMapTitle;
+
+  /// No description provided for @inspectionReviewIssuesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Issues found ({count})'**
+  String inspectionReviewIssuesTitle(int count);
+
+  /// No description provided for @inspectionReviewAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get inspectionReviewAll;
+
+  /// No description provided for @inspectionReviewNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get inspectionReviewNew;
+
+  /// No description provided for @inspectionReviewStill.
+  ///
+  /// In en, this message translates to:
+  /// **'Still there'**
+  String get inspectionReviewStill;
+
+  /// No description provided for @inspectionReviewNotSeenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No longer seen ({count})'**
+  String inspectionReviewNotSeenTitle(int count);
+
+  /// No description provided for @inspectionReviewWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong'**
+  String get inspectionReviewWrong;
+
+  /// No description provided for @inspectionReviewWrongHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Not an issue: dismiss it'**
+  String get inspectionReviewWrongHint;
+
+  /// No description provided for @inspectionReviewKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep'**
+  String get inspectionReviewKeep;
+
+  /// No description provided for @inspectionReviewChangeSeverity.
+  ///
+  /// In en, this message translates to:
+  /// **'Change severity'**
+  String get inspectionReviewChangeSeverity;
+
+  /// No description provided for @inspectionReviewNextTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What approval does'**
+  String get inspectionReviewNextTitle;
+
+  /// No description provided for @inspectionReviewWaterLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{trees} trees → one water and dripper task for all workers'**
+  String inspectionReviewWaterLine(int trees);
+
+  /// No description provided for @inspectionReviewWeedLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{trees} trees → one weed task for all workers, then every 14 days until fixed'**
+  String inspectionReviewWeedLine(int trees);
+
+  /// No description provided for @inspectionReviewHealthLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{trees} trees → their health changes; no task'**
+  String inspectionReviewHealthLine(int trees);
+
+  /// No description provided for @inspectionReviewDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Task date: {date}'**
+  String inspectionReviewDate(String date);
+
+  /// No description provided for @inspectionReviewApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve inspection'**
+  String get inspectionReviewApprove;
+
+  /// No description provided for @inspectionReviewApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspection approved. Tasks were created for the workers.'**
+  String get inspectionReviewApproved;
+
+  /// No description provided for @inspectionReviewWaterTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Water and drippers · Section {section}'**
+  String inspectionReviewWaterTitle(String section);
+
+  /// No description provided for @inspectionReviewWeedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Harmful weeds · Section {section}'**
+  String inspectionReviewWeedTitle(String section);
+
+  /// No description provided for @inspectionReviewApproveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The approval could not be saved. Check the connection and try again.'**
+  String get inspectionReviewApproveFailed;
+
+  /// No description provided for @inspectionReviewNeedsConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Approving needs a connection.'**
+  String get inspectionReviewNeedsConnection;
+
+  /// No description provided for @inspectionReviewNoIssues.
+  ///
+  /// In en, this message translates to:
+  /// **'No issues found. Approving changes nothing on the trees.'**
+  String get inspectionReviewNoIssues;
+
+  /// No description provided for @inspectionReviewLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The inspection could not be loaded.'**
+  String get inspectionReviewLoadFailed;
+
+  /// No description provided for @inspectionReviewTreeFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Tree {code}'**
+  String inspectionReviewTreeFilter(String code);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
