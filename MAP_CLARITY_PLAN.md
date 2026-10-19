@@ -1,0 +1,104 @@
+# Farm map: less crowded at every zoom
+
+Started 2026-10-19 from the owner's iPhone screenshot of the farm map,
+zoomed in on a planted section with issues. Nothing is built yet.
+
+## What makes it crowded
+
+Measured in the code and on the live data (read-only):
+
+1. **Sizes are fixed to the map, not the screen.**
+   - Palms are about 8 m apart, which is about 9 map units.
+   - Every marker is sized in map units: a tree's radius is 4.4, an issue
+     ring 7.6, a pit 4.2, a pipe 1.5–3 wide.
+   - Zooming in therefore enlarges the markers exactly as much as the gaps
+     between them. The crowding is the same at every zoom, which is what
+     the screenshot shows.
+   - At the closest zoom (8×) a tree's issue ring is about 120 px wide on
+     screen, while trees are about 72 px apart. The pipes become 12–24 px
+     bands, and the valve diamonds cover the trees beside them.
+2. **Each tree with an issue draws three things:** the tree dot, a coloured
+   ring around it, and a number badge to its upper right. The ring and badge
+   reach over the neighbouring trees, so the numbers overlap ("2" behind
+   "1" in the screenshot).
+3. **1,876 planting pits are on the map, all of them "planned".**
+   - That is more pits than trees (1,539).
+   - Each is a grey ring with a dot, and they fill the unplanted areas
+     shown at the top and right of the screenshot.
+   - The pits layer is on by default.
+4. **Section labels** (a 44 × 34 card with the letter and tree count) also
+   grow with zoom and cover trees in the middle of the section.
+
+## The fix
+
+### 1. Sizes follow the screen, up to the room available
+
+Every marker gets a size in screen pixels, which is then turned into map
+units for the current zoom. This is already done for the blue "you are
+here" dot.
+
+| Thing | On screen |
+|---|---|
+| Tree | radius = 35% of the screen gap between trees, between 1.5 and 9 px |
+| Tree with an issue | a little larger than a tree (see 2) |
+| Pit | about 70% of a tree, thin outline |
+| Valve diamond | 6 px, 8 px when selected |
+| Mainline / submain / branch line | 3 / 1.5 / 1.2 px |
+| Section label | fixed 44 × 34 px; hidden once zoomed in so far that the section fills the screen (the header already names the section) |
+
+**Effect:** zoomed out, the farm looks as it does today. Zoomed in, trees
+stay small dots with clear space between them, so zooming in finally
+separates them.
+
+**Speed:**
+- The map is redrawn only when the zoom crosses a step (every 25%), not on
+  every frame of a pinch. That keeps it smooth on the iPhone 11.
+- Tap tolerances already scale with zoom, so taps keep working.
+
+### 2. One calm marker per tree with an issue
+
+- **The tree dot itself takes the severity colour,** from the same scale as
+  in the lists: urgent red, high orange, medium mustard, low green. This
+  replaces the separate ring and badge. Trees without issues fade, as they
+  do now in issue mode.
+- **The number of issues** shows inside the dot only when the tree has 2
+  or more issues and you are zoomed in enough for it to be readable. A
+  single issue needs no number.
+- **The selected tree** gets a white ring, as now.
+
+```
+now (zoomed in)              proposed (zoomed in)
+ ((●))①((●))②                 ●    ●    ②    ●
+((●))((●))①                   ●    ●    ●    ●
+```
+
+### 3. Planting pits
+
+- Owner decides: hide pits by default, or draw them small and faint (see
+  question 2).
+- In both cases, pits that are dug, prepared or planted keep their status
+  colours, because they mean progress.
+
+### 4. Detail when close (small extra)
+
+When zoomed in far enough that trees are at least 40 px apart, each tree
+shows its number in that section (for example "23"), small and grey beside
+the dot. That helps find a tree in the field without tapping each one.
+Zoomed out, numbers never show.
+
+## Phases
+
+| Phase | What |
+|---|---|
+| M1 | Screen-sized markers, lines and labels, redrawn only when the zoom crosses a step. Unit tests check that sizes stay constant on screen across zoom levels. Goldens of the whole farm, a section, and a close zoom |
+| M2 | Issue markers: severity-coloured trees, numbers only for 2+ issues when zoomed in. Updated issue-mode tests and goldens |
+| M3 | Pits, per the owner's choice |
+| M4 | Tree numbers when zoomed in close |
+| Check | The owner opens the map on the iPhone at section B with issues on, and pinches from the whole farm down to single trees |
+
+As before, the app is tested and committed after each phase and deployed
+to staging and production at the end. No database changes are needed.
+
+## Owner decisions
+
+_To be filled in._
