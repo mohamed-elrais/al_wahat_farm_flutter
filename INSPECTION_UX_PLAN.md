@@ -1,7 +1,7 @@
 # Inspection walk: shorter header, two palm issues, a useful full map
 
 Started 2026-10-19 from the owner's iPhone screenshots of section B,
-station 1. Owner decisions are recorded at the end; nothing is built yet.
+station 1. Owner decisions and progress are recorded at the end.
 
 ## 1. One compact header
 
@@ -167,3 +167,15 @@ like the earlier plans.
    come from nutrition or from water, so the engineer decides.
 3. **A tree not reached yet**, when tapped on the full map, is blocked with
    "You'll reach this tree at station N". The walk stays in order.
+
+## Progress
+
+| Phase | Status |
+|---|---|
+| U1 | Done (6361598). The header is the section name and pause on one line, then the station and trees inspected over a thin bar. "Tree inspection" was dropped from the top line because the progress line already says "inspected". Pause turns icon-only at large text sizes. Arabic golden `inspection_walk_ar_390x844.png` |
+| U2 | Done (5bbfa88). Unknown issue types read as "Other" |
+| U3 | Done: app 612899c, database 77119f5. Dwarfism is a tree in tree green with a down arrow; yellow leaves is a leaf in mustard. Both create engineer review tasks. The live database was changed in two steps: the enum values first, then a rolled-back dry run of the second migration (fix tasks engineer review; titles "مشكلة جديدة: تقزّم" and "New issue: Yellow leaves"), then the real migration |
+| U4 | Done (3e70e3b). The walk screen shares its state with the full map through `InspectionWalkControls`. The map opens zoomed so the trees fill about 90% of the height, centred on the station without showing empty canvas. It follows each station change while zoomed in, and closes when the walk leaves its stations. Tests: reporting from the map, trees further along blocked, next and back, Arabic panel, golden `inspection_full_map_ar_390x844.png` |
+| Deploy | Database applied 2026-10-19; app deployed to staging and production after all four phases, as the owner asked |
+| People | On the iPhone: walk a few stations from the full map, report a tree from it, and report a dwarfism or yellow-leaves issue, then check the engineer review task it creates |
+
