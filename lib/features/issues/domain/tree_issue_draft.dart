@@ -9,6 +9,12 @@ enum TreeIssueType {
   harmfulWeed,
   pestOrDisease,
   treeDamage,
+
+  /// A palm that stays short (added 2026-10-19).
+  dwarfism,
+
+  /// Yellowing fronds (added 2026-10-19).
+  yellowLeaves,
   other;
 
   String get wireValue => switch (this) {
@@ -18,6 +24,8 @@ enum TreeIssueType {
         harmfulWeed => 'harmful_weed',
         pestOrDisease => 'pest_or_disease',
         treeDamage => 'tree_damage',
+        dwarfism => 'dwarfism',
+        yellowLeaves => 'yellow_leaves',
         other => 'other',
       };
 
@@ -30,6 +38,8 @@ enum TreeIssueType {
         'harmful_weed' => harmfulWeed,
         'pest_or_disease' => pestOrDisease,
         'tree_damage' => treeDamage,
+        'dwarfism' => dwarfism,
+        'yellow_leaves' => yellowLeaves,
         'other' => other,
         _ => other,
       };
@@ -41,6 +51,8 @@ enum TreeIssueType {
         harmfulWeed => 'Harmful weed',
         pestOrDisease => 'Pest or disease',
         treeDamage => 'Tree damage',
+        dwarfism => 'Dwarfism',
+        yellowLeaves => 'Yellow leaves',
         other => 'Other',
       };
 }

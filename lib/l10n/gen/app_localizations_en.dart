@@ -493,6 +493,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get issueTypeTreeDamage => 'Tree damage';
 
   @override
+  String get issueTypeDwarfism => 'Dwarfism';
+
+  @override
+  String get issueTypeYellowLeaves => 'Yellow leaves';
+
+  @override
   String get issueTypeOther => 'Other';
 
   @override

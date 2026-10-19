@@ -1005,6 +1005,18 @@ abstract class AppLocalizations {
   /// **'Tree damage'**
   String get issueTypeTreeDamage;
 
+  /// No description provided for @issueTypeDwarfism.
+  ///
+  /// In en, this message translates to:
+  /// **'Dwarfism'**
+  String get issueTypeDwarfism;
+
+  /// No description provided for @issueTypeYellowLeaves.
+  ///
+  /// In en, this message translates to:
+  /// **'Yellow leaves'**
+  String get issueTypeYellowLeaves;
+
   /// No description provided for @issueTypeOther.
   ///
   /// In en, this message translates to:

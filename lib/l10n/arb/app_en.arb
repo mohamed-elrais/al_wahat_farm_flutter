@@ -192,6 +192,8 @@
   "issueTypeHarmfulWeed": "Harmful weed",
   "issueTypePestOrDisease": "Pest or disease",
   "issueTypeTreeDamage": "Tree damage",
+  "issueTypeDwarfism": "Dwarfism",
+  "issueTypeYellowLeaves": "Yellow leaves",
   "issueTypeOther": "Other",
   "reviewDecisionApproved": "Approved",
   "reviewDecisionReturned": "Returned for correction",

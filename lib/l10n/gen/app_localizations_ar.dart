@@ -496,6 +496,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get issueTypeTreeDamage => 'تلف في الشجرة';
 
   @override
+  String get issueTypeDwarfism => 'تقزّم';
+
+  @override
+  String get issueTypeYellowLeaves => 'اصفرار الأوراق';
+
+  @override
   String get issueTypeOther => 'أخرى';
 
   @override

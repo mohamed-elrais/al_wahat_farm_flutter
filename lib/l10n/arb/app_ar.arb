@@ -180,6 +180,8 @@
   "issueTypeHarmfulWeed": "أعشاب ضارة",
   "issueTypePestOrDisease": "آفة أو مرض",
   "issueTypeTreeDamage": "تلف في الشجرة",
+  "issueTypeDwarfism": "تقزّم",
+  "issueTypeYellowLeaves": "اصفرار الأوراق",
   "issueTypeOther": "أخرى",
   "reviewDecisionApproved": "معتمدة",
   "reviewDecisionReturned": "أُعيدت للتصحيح",

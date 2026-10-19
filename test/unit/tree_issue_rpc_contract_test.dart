@@ -18,7 +18,7 @@ void main() {
     });
   });
 
-  test('issue types match the database enum (merged 2026-10-14)', () {
+  test('issue types match the database enum (palm types 2026-10-19)', () {
     expect(
       TreeIssueType.values.map((type) => type.wireValue),
       <String>[
@@ -28,6 +28,8 @@ void main() {
         'harmful_weed',
         'pest_or_disease',
         'tree_damage',
+        'dwarfism',
+        'yellow_leaves',
         'other',
       ],
     );

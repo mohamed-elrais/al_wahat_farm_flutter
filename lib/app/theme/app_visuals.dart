@@ -61,6 +61,7 @@ abstract final class OptionColors {
   static const disease = Color(0xFF7B4B94);
   static const tree = Color(0xFF285C36);
   static const treeDamage = Color(0xFFA23B72);
+  static const yellowLeaves = Color(0xFF94760A);
   static const engineer = Color(0xFF3F51A3);
   static const general = Color(0xFF6E7168);
   static const tool = Color(0xFF4A5560);
@@ -146,6 +147,13 @@ extension TreeIssueTypeVisual on TreeIssueType {
             OptionColors.treeDamage,
             corner: Icons.close,
           ),
+        TreeIssueType.dwarfism => const OptionVisual(
+            Icons.park,
+            OptionColors.tree,
+            corner: Icons.arrow_downward,
+          ),
+        TreeIssueType.yellowLeaves =>
+          const OptionVisual(Icons.eco, OptionColors.yellowLeaves),
         TreeIssueType.other =>
           const OptionVisual(Icons.help, OptionColors.general),
       };
