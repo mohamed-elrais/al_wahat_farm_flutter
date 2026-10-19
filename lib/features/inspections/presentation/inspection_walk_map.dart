@@ -31,7 +31,8 @@ class InspectionWalkMap extends StatelessWidget {
     required this.semanticsLabel,
     this.fix,
     this.network,
-    this.onTapStation,
+    this.onTapTree,
+    this.selectedTreeId,
     super.key,
   });
 
@@ -46,8 +47,11 @@ class InspectionWalkMap extends StatelessWidget {
   final String semanticsLabel;
   final LocationFix? fix;
 
-  /// When set, taps pick the station of the nearest tree.
-  final ValueChanged<int>? onTapStation;
+  /// When set, taps pick the nearest tree within a finger's width.
+  final ValueChanged<InspectionRouteItem>? onTapTree;
+
+  /// A tree drawn with a ring, such as the one being reported.
+  final String? selectedTreeId;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -68,19 +72,19 @@ class InspectionWalkMap extends StatelessWidget {
                     currentStation: currentStation,
                     fix: fix,
                     network: network,
+                    selectedTreeId: selectedTreeId,
                   ),
                 );
-                final onTapStation = this.onTapStation;
-                if (onTapStation == null) return painter;
+                final onTapTree = this.onTapTree;
+                if (onTapTree == null) return painter;
                 return GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTapUp: (details) {
-                    final station =
-                        _WalkGeometry(walk, size, network).stationAt(
+                    final tree = _WalkGeometry(walk, size, network).treeAt(
                       details.localPosition,
                       tolerance: 26 / _viewerScale(context),
                     );
-                    if (station != null) onTapStation(station);
+                    if (tree != null) onTapTree(tree);
                   },
                   child: painter,
                 );
@@ -97,6 +101,34 @@ class InspectionWalkMap extends StatelessWidget {
     WalkNetwork? network,
   ]) =>
       _WalkGeometry.heightFor(walk, width, network);
+
+  /// Where [station]'s trees are centred on a canvas of [size], or null
+  /// when they have no coordinates.
+  static Offset? stationPoint(
+    InspectionWalk walk,
+    Size size,
+    int station, [
+    WalkNetwork? network,
+  ]) =>
+      _WalkGeometry(walk, size, network).stationCenter(station);
+
+  /// Where the section's trees are drawn on a canvas of [size], with a
+  /// small margin; the whole canvas when no tree has coordinates.
+  static Rect treesRect(
+    InspectionWalk walk,
+    Size size, [
+    WalkNetwork? network,
+  ]) {
+    final geometry = _WalkGeometry(walk, size, network);
+    if (geometry.located.isEmpty) return Offset.zero & size;
+    final points = geometry.located.map((item) => geometry.item(item)!);
+    return Rect.fromLTRB(
+      points.map((p) => p.dx).reduce(math.min),
+      points.map((p) => p.dy).reduce(math.min),
+      points.map((p) => p.dx).reduce(math.max),
+      points.map((p) => p.dy).reduce(math.max),
+    ).inflate(_WalkGeometry.padding);
+  }
 
   static double _viewerScale(BuildContext context) =>
       context
@@ -250,7 +282,7 @@ class _WalkGeometry {
     return center == null ? null : project(center.latitude, center.longitude);
   }
 
-  int? stationAt(Offset point, {required double tolerance}) {
+  InspectionRouteItem? treeAt(Offset point, {required double tolerance}) {
     InspectionRouteItem? nearest;
     var best = tolerance;
     for (final item in located) {
@@ -260,7 +292,7 @@ class _WalkGeometry {
         nearest = item;
       }
     }
-    return nearest?.stationIndex;
+    return nearest;
   }
 }
 
@@ -271,6 +303,7 @@ class _WalkPainter extends CustomPainter {
     required this.currentStation,
     required this.fix,
     required this.network,
+    this.selectedTreeId,
   });
 
   final InspectionWalk walk;
@@ -278,6 +311,7 @@ class _WalkPainter extends CustomPainter {
   final int currentStation;
   final LocationFix? fix;
   final WalkNetwork? network;
+  final String? selectedTreeId;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -383,6 +417,23 @@ class _WalkPainter extends CustomPainter {
       if (point == null) continue;
       canvas.drawCircle(point, radius + 2.6, currentFill);
       canvas.drawCircle(point, radius + 2.6, ring);
+    }
+
+    // The tree being reported.
+    final selected = selectedTreeId == null
+        ? null
+        : geometry.located
+            .where((item) => item.treeId == selectedTreeId)
+            .firstOrNull;
+    if (selected != null) {
+      canvas.drawCircle(
+        geometry.item(selected)!,
+        radius + 6,
+        Paint()
+          ..color = AppColors.ink
+          ..strokeWidth = 2.4
+          ..style = PaintingStyle.stroke,
+      );
     }
 
     final fix = this.fix;
@@ -530,7 +581,8 @@ class _WalkPainter extends CustomPainter {
       oldDelegate.marks != marks ||
       oldDelegate.currentStation != currentStation ||
       oldDelegate.fix != fix ||
-      oldDelegate.network != network;
+      oldDelegate.network != network ||
+      oldDelegate.selectedTreeId != selectedTreeId;
 }
 
 /// Colour key for [InspectionWalkMap].
@@ -647,28 +699,72 @@ class _LegendDot extends StatelessWidget {
       );
 }
 
-/// Full-screen, zoomable [InspectionWalkMap]. Pops with the station the
-/// inspector tapped, when [canOpenStation] allows it.
+/// One tree of the current station, as the full map's panel shows it.
+class InspectionWalkTree {
+  const InspectionWalkTree({
+    required this.item,
+    required this.issueCount,
+  });
+
+  final InspectionRouteItem item;
+
+  /// Issues chosen for this tree at this station; 0 means healthy.
+  final int issueCount;
+}
+
+/// What the full map needs to walk with the inspector: the walk screen's
+/// live station and trees, and its own actions, so both screens always
+/// agree and saving stays in one place. Listeners hear every change.
+abstract class InspectionWalkControls implements Listenable {
+  /// False once the walk leaves its stations (all saved, paused); the full
+  /// map then closes.
+  bool get walking;
+  int get station;
+  int get stationCount;
+  Map<String, InspectionTreeMark> get marks;
+
+  /// The current station's trees, physical left first.
+  List<InspectionWalkTree> get trees;
+  bool get busy;
+  bool get canGoBack;
+
+  /// Turn instructions at the start or end of an aisle.
+  List<String> get turns;
+  String? get error;
+
+  Future<void> next();
+  Future<void> previous();
+
+  /// Opens the report sheet for [item], first moving to its station when
+  /// that station is saved or next in line. Returns why it can't, for a
+  /// tree further along the walk.
+  Future<String?> report(InspectionRouteItem item);
+}
+
+/// Full-screen, zoomable [InspectionWalkMap].
+///
+/// With [controls] it is a second way to walk: it opens zoomed in on the
+/// current station and follows it, a tap on a tree reports it, and a panel
+/// shows the station's trees with previous and next. Without, it only
+/// shows the walk.
 class InspectionWalkMapPage extends StatefulWidget {
   const InspectionWalkMapPage({
     required this.walk,
     required this.marks,
     required this.currentStation,
     required this.fix,
-    required this.canOpenStation,
-    required this.blockedMessage,
+    this.controls,
     this.network,
     super.key,
   });
 
   final InspectionWalk walk;
+
+  /// Used when there are no [controls].
   final Map<String, InspectionTreeMark> marks;
   final int currentStation;
   final ValueListenable<LocationFix?> fix;
-
-  /// Null when stations cannot be opened from the map (before starting).
-  final bool Function(int station)? canOpenStation;
-  final String blockedMessage;
+  final InspectionWalkControls? controls;
   final WalkNetwork? network;
 
   @override
@@ -677,18 +773,109 @@ class InspectionWalkMapPage extends StatefulWidget {
 
 class _InspectionWalkMapPageState extends State<InspectionWalkMapPage> {
   final _transformation = TransformationController();
+  Size? _viewport;
+  int? _focusedStation;
+  String? _selectedTreeId;
+
+  int get _station => widget.controls?.station ?? widget.currentStation;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controls?.addListener(_onControls);
+  }
 
   @override
   void dispose() {
+    widget.controls?.removeListener(_onControls);
     _transformation.dispose();
     super.dispose();
+  }
+
+  void _onControls() {
+    if (!mounted) return;
+    if (widget.controls?.walking == false) {
+      Navigator.of(context).maybePop();
+      return;
+    }
+    setState(() {});
+    if (_station != _focusedStation) _follow();
+  }
+
+  /// Opens zoomed in so the section fills most of the height, centred on
+  /// the current station.
+  void _focusFirst(Size viewport) {
+    if (widget.controls == null || _viewport == viewport) return;
+    final first = _viewport == null;
+    _viewport = viewport;
+    final trees =
+        InspectionWalkMap.treesRect(widget.walk, viewport, widget.network);
+    final scale = (viewport.height * 0.9 / trees.height).clamp(1.0, 3.0);
+    // The first time the viewer isn't built yet; after that (a rotation) it
+    // listens to the controller, so wait for the frame.
+    if (first) {
+      _center(scale);
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _center(scale);
+      });
+    }
+  }
+
+  /// Keeps the current station in view when zoomed in.
+  void _follow() {
+    final scale = _transformation.value.getMaxScaleOnAxis();
+    if (scale > 1.01) _center(scale);
+    _focusedStation = _station;
+  }
+
+  void _center(double scale) {
+    final viewport = _viewport;
+    if (viewport == null) return;
+    _focusedStation = _station;
+    final point = InspectionWalkMap.stationPoint(
+      widget.walk,
+      viewport,
+      _station,
+      widget.network,
+    );
+    if (point == null) return;
+    // Centre the station, but never past the trees: no empty band shows
+    // while the trees are bigger than the screen, else they're centred.
+    final trees =
+        InspectionWalkMap.treesRect(widget.walk, viewport, widget.network);
+    double axis(double view, double at, double min, double max) {
+      if ((max - min) * scale <= view) return view / 2 - (min + max) / 2 * scale;
+      return (view / 2 - at * scale).clamp(view - max * scale, -min * scale);
+    }
+
+    final dx = axis(viewport.width, point.dx, trees.left, trees.right);
+    final dy = axis(viewport.height, point.dy, trees.top, trees.bottom);
+    _transformation.value = Matrix4.identity()
+      ..translate(dx, dy)
+      ..scale(scale);
+  }
+
+  Future<void> _report(InspectionRouteItem item) async {
+    final controls = widget.controls;
+    if (controls == null || controls.busy) return;
+    setState(() => _selectedTreeId = item.treeId);
+    final blocked = await controls.report(item);
+    if (!mounted) return;
+    setState(() => _selectedTreeId = null);
+    if (blocked != null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(blocked)));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final walk = widget.walk;
-    final currentStation = widget.currentStation;
+    final controls = widget.controls;
+    final currentStation = _station;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.inspectionMapTitle)),
       body: SafeArea(
@@ -697,44 +884,37 @@ class _InspectionWalkMapPageState extends State<InspectionWalkMapPage> {
           children: <Widget>[
             Expanded(
               child: ClipRect(
-                child: InteractiveViewer(
-                  key: const Key('inspection-walk-map-viewer'),
-                  transformationController: _transformation,
-                  maxScale: 8,
-                  child: ValueListenableBuilder<LocationFix?>(
-                    valueListenable: widget.fix,
-                    builder: (context, fix, _) => InspectionWalkMap(
-                      key: const Key('inspection-walk-map-full'),
-                      walk: walk,
-                      marks: widget.marks,
-                      network: widget.network,
-                      currentStation: currentStation,
-                      fix: fix,
-                      semanticsLabel: l10n.inspectionMapSemantics(
-                        currentStation,
-                        walk.stations.length,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    _focusFirst(constraints.biggest);
+                    return InteractiveViewer(
+                      key: const Key('inspection-walk-map-viewer'),
+                      transformationController: _transformation,
+                      maxScale: 8,
+                      child: ValueListenableBuilder<LocationFix?>(
+                        valueListenable: widget.fix,
+                        builder: (context, fix, _) => InspectionWalkMap(
+                          key: const Key('inspection-walk-map-full'),
+                          walk: walk,
+                          marks: controls?.marks ?? widget.marks,
+                          network: widget.network,
+                          currentStation: currentStation,
+                          fix: fix,
+                          selectedTreeId: _selectedTreeId,
+                          semanticsLabel: l10n.inspectionMapSemantics(
+                            currentStation,
+                            walk.stations.length,
+                          ),
+                          onTapTree: controls == null ? null : _report,
+                        ),
                       ),
-                      onTapStation: widget.canOpenStation == null
-                          ? null
-                          : (station) {
-                              if (widget.canOpenStation!(station)) {
-                                Navigator.of(context).pop(station);
-                              } else {
-                                ScaffoldMessenger.of(context)
-                                  ..hideCurrentSnackBar()
-                                  ..showSnackBar(
-                                    SnackBar(
-                                        content: Text(widget.blockedMessage)),
-                                  );
-                              }
-                            },
-                    ),
-                  ),
+                    );
+                  },
                 ),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
@@ -745,16 +925,219 @@ class _InspectionWalkMapPageState extends State<InspectionWalkMapPage> {
                       showNetwork: widget.network != null,
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    l10n.inspectionMapTapHint,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
+                  if (controls != null) ...<Widget>[
+                    const SizedBox(height: 6),
+                    Text(
+                      l10n.inspectionMapWalkHint,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
                 ],
               ),
             ),
+            if (controls != null) _WalkPanel(controls: controls, onReport: _report),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The station's trees and the walk buttons under the full map.
+class _WalkPanel extends StatelessWidget {
+  const _WalkPanel({required this.controls, required this.onReport});
+
+  final InspectionWalkControls controls;
+  final ValueChanged<InspectionRouteItem> onReport;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final trees = controls.trees;
+    final allHealthy = trees.every((tree) => tree.issueCount == 0);
+    final error = controls.error;
+    final ambient = Directionality.of(context);
+    return DecoratedBox(
+      key: const Key('inspection-map-panel'),
+      decoration: const BoxDecoration(
+        color: AppColors.card,
+        border: Border(top: BorderSide(color: AppColors.line)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(
+              l10n.inspectionStation(controls.station, controls.stationCount),
+              key: const Key('inspection-map-station'),
+              style: theme.textTheme.titleSmall
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            if (controls.turns.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 6),
+              Container(
+                key: const Key('inspection-map-turn'),
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppColors.softGreen,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    const Icon(Icons.u_turn_left, color: AppColors.green),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        controls.turns.join('\n'),
+                        style: const TextStyle(
+                          color: AppColors.ink,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
+            // Physical left stays on the left in Arabic, like the map.
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: Row(
+                children: <Widget>[
+                  for (var index = 0; index < trees.length; index++) ...<Widget>[
+                    if (index > 0) const SizedBox(width: 8),
+                    Expanded(
+                      child: Directionality(
+                        textDirection: ambient,
+                        child: _TreeChip(
+                          tree: trees[index],
+                          onTap: controls.busy
+                              ? null
+                              : () => onReport(trees[index].item),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (error != null) ...<Widget>[
+              const SizedBox(height: 6),
+              Text(error, style: const TextStyle(color: AppColors.issue)),
+            ],
+            const SizedBox(height: 8),
+            Row(
+              children: <Widget>[
+                if (controls.canGoBack) ...<Widget>[
+                  OutlinedButton.icon(
+                    key: const Key('inspection-map-previous'),
+                    onPressed: controls.busy ? null : controls.previous,
+                    icon: const Icon(Icons.arrow_back),
+                    label: Text(l10n.commonBack),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                Expanded(
+                  child: FilledButton.icon(
+                    key: const Key('inspection-map-next'),
+                    onPressed: controls.busy ? null : controls.next,
+                    icon: controls.busy
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Icon(
+                            allHealthy ? Icons.done_all : Icons.arrow_forward,
+                          ),
+                    label: Text(
+                      allHealthy
+                          ? l10n.inspectionAllHealthyNext
+                          : l10n.inspectionSaveNext,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A station tree under the full map: which side, its code and state. A
+/// tap reports it.
+class _TreeChip extends StatelessWidget {
+  const _TreeChip({required this.tree, required this.onTap});
+
+  final InspectionWalkTree tree;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final item = tree.item;
+    final healthy = tree.issueCount == 0;
+    final color = healthy ? AppColors.green : AppColors.issue;
+    return OutlinedButton(
+      key: Key('inspection-map-tree-${item.treeId}'),
+      onPressed: onTap,
+      style: OutlinedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(
+            switch (item.side) {
+              InspectionRouteSide.left => Icons.west,
+              InspectionRouteSide.right => Icons.east,
+              InspectionRouteSide.single => Icons.north,
+            },
+            size: 16,
+            color: AppColors.green,
+          ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    item.treeCode,
+                    style: const TextStyle(
+                      color: AppColors.ink,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Text(
+                  healthy
+                      ? l10n.inspectionHealthy
+                      : l10n.inspectionIssueCount(tree.issueCount),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Icon(
+            healthy ? Icons.add_circle_outline : Icons.report_problem_outlined,
+            size: 20,
+            color: color,
+          ),
+        ],
       ),
     );
   }

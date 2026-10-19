@@ -1183,6 +1183,8 @@
   "inspectionMapLegendLine": "خط ري",
   "inspectionMapLegendValve": "محبس",
   "inspectionMapLegendFlush": "محبس غسيل",
+  "inspectionMapWalkHint": "اضغط على شجرة للإبلاغ عن مشكلة. الشجرة التي فحصتها تفتح محطتها.",
+  "inspectionTreeAhead": "ستصل إلى هذه الشجرة في المحطة {station}. تُحفظ المحطات بترتيب المشي.",
   "inspectionMapTapHint": "اضغط على شجرة فحصتها لتعود إلى محطتها.",
   "inspectionJumpBlocked": "أكمل المحطة {station} أولًا. تُحفظ المحطات بترتيب المشي.",
   "inspectionLocationHere": "أنت عند هذه المحطة (دقة الموقع ±{accuracy} م).",

@@ -2746,6 +2746,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get inspectionMapLegendFlush => 'محبس غسيل';
 
   @override
+  String get inspectionMapWalkHint => 'اضغط على شجرة للإبلاغ عن مشكلة. الشجرة التي فحصتها تفتح محطتها.';
+
+  @override
+  String inspectionTreeAhead(int station) {
+    return 'ستصل إلى هذه الشجرة في المحطة $station. تُحفظ المحطات بترتيب المشي.';
+  }
+
+  @override
   String get inspectionMapTapHint => 'اضغط على شجرة فحصتها لتعود إلى محطتها.';
 
   @override

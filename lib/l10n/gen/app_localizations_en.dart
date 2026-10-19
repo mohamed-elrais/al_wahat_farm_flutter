@@ -2729,6 +2729,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inspectionMapLegendFlush => 'Flush valve';
 
   @override
+  String get inspectionMapWalkHint => 'Tap a tree to report a problem. A tree you already checked opens its station.';
+
+  @override
+  String inspectionTreeAhead(int station) {
+    return 'You\'ll reach this tree at station $station. Stations are saved in walking order.';
+  }
+
+  @override
   String get inspectionMapTapHint => 'Tap a tree you already inspected to go back to its station.';
 
   @override

@@ -4893,6 +4893,18 @@ abstract class AppLocalizations {
   /// **'Flush valve'**
   String get inspectionMapLegendFlush;
 
+  /// No description provided for @inspectionMapWalkHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a tree to report a problem. A tree you already checked opens its station.'**
+  String get inspectionMapWalkHint;
+
+  /// No description provided for @inspectionTreeAhead.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ll reach this tree at station {station}. Stations are saved in walking order.'**
+  String inspectionTreeAhead(int station);
+
   /// No description provided for @inspectionMapTapHint.
   ///
   /// In en, this message translates to:

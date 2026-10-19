@@ -21,6 +21,7 @@ import 'package:al_wahat_farm_flutter/features/inspections/domain/inspection_rou
 import 'package:al_wahat_farm_flutter/features/inspections/domain/inspection_walk.dart';
 import 'package:al_wahat_farm_flutter/features/inspections/presentation/inspection_repository_scope.dart';
 import 'package:al_wahat_farm_flutter/features/inspections/presentation/inspection_runner_screen.dart';
+import 'package:al_wahat_farm_flutter/features/inspections/presentation/inspection_walk_map.dart';
 import 'package:al_wahat_farm_flutter/features/issues/domain/tree_issue_draft.dart';
 import 'package:al_wahat_farm_flutter/features/map/domain/farm_map_data.dart';
 import 'package:al_wahat_farm_flutter/features/sync/data/outbox_store.dart';
@@ -348,27 +349,29 @@ void main() {
         isNull);
   });
 
-  testWidgets('the full map opens a saved station and blocks skipping ahead',
-      (tester) async {
-    phone(tester);
-    final station = aisleThree + 1;
-    final repository = _Repository(_detailsAt(station));
-    await tester.pumpWidget(_app(repository));
-    await tester.pumpAndSettle();
-
+  /// Opens the full map and resets its zoom, returning where a tree is.
+  Future<Offset Function(InspectionRouteItem)> openFullMap(
+    WidgetTester tester,
+  ) async {
     await tester.tap(find.byKey(const Key('inspection-open-map')));
     await tester.pumpAndSettle();
-    expect(find.text('Inspection map'), findsOneWidget);
-    expect(find.text('Current station'), findsOneWidget);
+    final viewer = tester.widget<InteractiveViewer>(
+      find.byKey(const Key('inspection-walk-map-viewer')),
+    );
+    // Walking, it opens zoomed in on the station.
+    expect(
+      viewer.transformationController!.value.getMaxScaleOnAxis(),
+      greaterThan(1),
+    );
+    viewer.transformationController!.value = Matrix4.identity();
+    await tester.pump();
 
-    final map = find.byKey(const Key('inspection-walk-map-full'));
-    final box = tester.getRect(map);
-
+    final box = tester.getRect(find.byKey(const Key('inspection-walk-map-full')));
     final located = _route.items;
     final latitudes = located.map((item) => item.latitude!).toList();
     final longitudes = located.map((item) => item.longitude!).toList();
     // The page projects with one uniform scale; mirror it to find trees.
-    Offset project(InspectionRouteItem item) {
+    return (InspectionRouteItem item) {
       double mean(List<double> values) =>
           values.reduce((a, b) => a + b) / values.length;
       final lat0 = mean(latitudes);
@@ -384,32 +387,125 @@ void main() {
       final width = maxX - minX;
       final height = maxY - minY;
       final scale = math.min(
-        (box.width - 32) / width,
-        (box.height - 32) / height,
+        (box.width - 24) / width,
+        (box.height - 24) / height,
       );
       final ox = (box.width - width * scale) / 2 - minX * scale;
       final oy = (box.height + height * scale) / 2 + minY * scale;
       final x = (item.longitude! - lng0) * cosine * 111320;
       final y = (item.latitude! - lat0) * 111320;
       return box.topLeft + Offset(ox + x * scale, oy - y * scale);
-    }
+    };
+  }
 
-    final earlier = project(walk.station(station - 3).first);
-    final later = project(walk.station(station + 20).first);
+  testWidgets('the full map reports trees and blocks trees further along',
+      (tester) async {
+    phone(tester);
+    final station = aisleThree + 1;
+    final repository = _Repository(_detailsAt(station));
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
 
-    await tester.tapAt(later);
+    final project = await openFullMap(tester);
+    expect(find.text('Inspection map'), findsOneWidget);
+    final panel = find.byKey(const Key('inspection-map-panel'));
+    expect(
+      find.descendant(of: panel, matching: find.text('Station $station of 153')),
+      findsOneWidget,
+    );
+
+    // Further along the walk: blocked, the map stays.
+    await tester.tapAt(project(walk.station(station + 20).first));
     await tester.pump();
     expect(
-      find.text('Finish station $station first. Stations are saved in '
-          'walking order.'),
+      find.text("You'll reach this tree at station ${station + 20}. "
+          'Stations are saved in walking order.'),
       findsOneWidget,
     );
     await tester.pumpAndSettle(const Duration(seconds: 5));
 
-    await tester.tapAt(earlier);
+    // The current station: its report sheet opens over the map.
+    await tester.tapAt(project(walk.station(station).first));
     await tester.pumpAndSettle();
-    expect(find.text('Inspection map'), findsNothing);
-    expect(find.text('Station ${station - 3} of 153'), findsOneWidget);
+    expect(find.byKey(const Key('inspection-issue-done')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('inspection-issue-done')));
+    await tester.pumpAndSettle();
+
+    // A saved station: it opens, then its sheet; the map stays open.
+    await tester.tapAt(project(walk.station(station - 3).first));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('inspection-issue-done')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('inspection-issue-done')));
+    await tester.pumpAndSettle();
+    expect(find.text('Inspection map'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: panel,
+        matching: find.text('Station ${station - 3} of 153'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the full map walks: trees, next and back in the panel',
+      (tester) async {
+    phone(tester);
+    final station = aisleThree + 1;
+    final repository = _Repository(_detailsAt(station));
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+    await openFullMap(tester);
+
+    final trees = walk.station(station);
+    for (final tree in trees) {
+      expect(
+        find.byKey(Key('inspection-map-tree-${tree.treeId}')),
+        findsOneWidget,
+      );
+    }
+    expect(find.text('Healthy'), findsNWidgets(trees.length));
+
+    await tester.tap(find.byKey(const Key('inspection-map-next')));
+    await tester.pumpAndSettle();
+    expect(repository.saved[station], hasLength(trees.length));
+    expect(
+      repository.saved[station]!.every((result) => result.noNewIssueFound),
+      isTrue,
+    );
+
+    await tester.tap(find.byKey(const Key('inspection-map-previous')));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('inspection-map-panel')),
+        matching: find.text('Station ${station - 1} of 153'),
+      ),
+      findsOneWidget,
+    );
+    // The main screen moved with it.
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('inspection-station')), findsOneWidget);
+    expect(find.text('Station ${station - 1} of 153'), findsOneWidget);
+  });
+
+  testWidgets('the full map panel reads in Arabic', (tester) async {
+    phone(tester);
+    final station = aisleThree + 1;
+    await tester.pumpWidget(_app(
+      _Repository(_detailsAt(station)),
+      locale: const Locale('ar'),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('inspection-open-map')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('المحطة $station من 153'), findsWidgets);
+    expect(
+      find.text('اضغط على شجرة للإبلاغ عن مشكلة. الشجرة التي فحصتها تفتح محطتها.'),
+      findsOneWidget,
+    );
+    expect(find.text('كلها سليمة · التالي'), findsWidgets);
   });
 
   testWidgets('the action bar stays above the floating navigation bar',
@@ -538,6 +634,14 @@ void main() {
     await expectLater(
       find.byType(InspectionRunnerScreen),
       matchesGoldenFile('../goldens/inspection_walk_ar_390x844.png'),
+    );
+
+    // The full map opens zoomed in on the station, with the walk panel.
+    await tester.tap(find.byKey(const Key('inspection-open-map')));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(InspectionWalkMapPage),
+      matchesGoldenFile('../goldens/inspection_full_map_ar_390x844.png'),
     );
   });
 }

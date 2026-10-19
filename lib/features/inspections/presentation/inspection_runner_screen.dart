@@ -84,6 +84,16 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
   WalkNetwork? _network;
   InspectionWalk? _networkWalk;
 
+  /// Set while the full map walks with this screen.
+  _MapControls? _mapControls;
+
+  /// Every change also reaches the open full map.
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _mapControls?.changed();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -574,16 +584,7 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
   }) {
     final l10n = context.l10n;
     final step = walk.step(station);
-    final rows = step.rows;
-    final turns = <String>[
-      if (step.startsAisle && step.aisle > 1)
-        if (rows.length >= 2)
-          l10n.inspectionAisleStart(rows[0], rows[1])
-        else if (rows.length == 1)
-          l10n.inspectionAisleStartSingle(rows.single),
-      if (step.nextAisle case final nextAisle?)
-        l10n.inspectionAisleEnd(nextAisle),
-    ];
+    final turns = _turns(walk, station);
     return WahatCard(
       key: const Key('inspection-walk-card'),
       padding: const EdgeInsets.all(12),
@@ -707,6 +708,22 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
         ],
       ),
     );
+  }
+
+  /// Turn instructions at the start or end of an aisle.
+  List<String> _turns(InspectionWalk walk, int station) {
+    final l10n = context.l10n;
+    final step = walk.step(station);
+    final rows = step.rows;
+    return <String>[
+      if (step.startsAisle && step.aisle > 1)
+        if (rows.length >= 2)
+          l10n.inspectionAisleStart(rows[0], rows[1])
+        else if (rows.length == 1)
+          l10n.inspectionAisleStartSingle(rows.single),
+      if (step.nextAisle case final nextAisle?)
+        l10n.inspectionAisleEnd(nextAisle),
+    ];
   }
 
   Widget _locationLine(InspectionWalk walk, int station, LocationFix? fix) {
@@ -1141,11 +1158,11 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
   Future<void> _openMap({required bool canJump}) async {
     final walk = _walk;
     final station = _stationIndex;
-    final details = _details;
-    if (walk == null || station == null || details == null) return;
-    final firstPending = _firstPendingStation(details);
-    final picked = await Navigator.of(context, rootNavigator: true).push<int>(
-      MaterialPageRoute<int>(
+    if (walk == null || station == null || _details == null) return;
+    final controls = canJump ? _MapControls(this) : null;
+    _mapControls = controls;
+    await Navigator.of(context, rootNavigator: true).push<void>(
+      MaterialPageRoute<void>(
         fullscreenDialog: true,
         builder: (_) => InspectionWalkMapPage(
           walk: walk,
@@ -1153,15 +1170,30 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
           network: _walkNetwork,
           currentStation: station,
           fix: _location.fix,
-          canOpenStation: canJump
-              ? (candidate) =>
-                  candidate <= firstPending || _stationSaved(details, candidate)
-              : null,
-          blockedMessage: context.l10n.inspectionJumpBlocked(firstPending),
+          controls: controls,
         ),
       ),
     );
-    if (picked != null && mounted) await _jumpTo(picked);
+    if (identical(_mapControls, controls)) _mapControls = null;
+    controls?.dispose();
+  }
+
+  /// From the full map: report [item], moving to its station first when
+  /// that station is saved or next in line.
+  Future<String?> _reportFromMap(InspectionRouteItem item) async {
+    final details = _details;
+    if (_busy || details == null) return null;
+    final station = item.stationIndex;
+    if (station != _stationIndex) {
+      final firstPending = _firstPendingStation(details);
+      if (station > firstPending && !_stationSaved(details, station)) {
+        return context.l10n.inspectionTreeAhead(station);
+      }
+      await _jumpTo(station);
+      if (!mounted || _stationIndex != station) return null;
+    }
+    await _openIssueSheet(item, _details!.session);
+    return null;
   }
 
   Future<void> _reviewPreviousStation() async {
@@ -1581,4 +1613,76 @@ class _Failure extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The walk screen's state and actions, for the full map.
+class _MapControls extends ChangeNotifier implements InspectionWalkControls {
+  _MapControls(this._state);
+
+  final _InspectionRunnerScreenState _state;
+
+  void changed() => notifyListeners();
+
+  @override
+  bool get walking {
+    final details = _state._details;
+    if (details == null || _state._stationIndex == null) return false;
+    return _state._mode(details, canTakeOver: false) == _Mode.station;
+  }
+
+  @override
+  int get station => _state._stationIndex ?? 1;
+
+  @override
+  int get stationCount => _state._details?.session.totalStations ?? 0;
+
+  @override
+  Map<String, InspectionTreeMark> get marks => _state._marks;
+
+  @override
+  List<InspectionWalkTree> get trees {
+    final details = _state._details;
+    final station = _state._stationIndex;
+    if (details == null || station == null) return const [];
+    final items = List<InspectionSessionItem>.of(details.station(station))
+      ..sort(
+        (a, b) => a.routeItem.side.index.compareTo(b.routeItem.side.index),
+      );
+    return <InspectionWalkTree>[
+      for (final item in items)
+        InspectionWalkTree(
+          item: item.routeItem,
+          issueCount: _state._selected[item.routeItem.treeId]?.length ?? 0,
+        ),
+    ];
+  }
+
+  @override
+  bool get busy => _state._busy;
+
+  @override
+  bool get canGoBack => (_state._stationIndex ?? 1) > 1;
+
+  @override
+  List<String> get turns {
+    final walk = _state._walk;
+    final station = _state._stationIndex;
+    if (walk == null || station == null || !walk.stations.contains(station)) {
+      return const [];
+    }
+    return _state._turns(walk, station);
+  }
+
+  @override
+  String? get error => _state._error == null ? null : '${_state._error}';
+
+  @override
+  Future<void> next() => _state._saveStation();
+
+  @override
+  Future<void> previous() => _state._goPreviousStation();
+
+  @override
+  Future<String?> report(InspectionRouteItem item) =>
+      _state._reportFromMap(item);
 }
