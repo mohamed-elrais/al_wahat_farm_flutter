@@ -420,7 +420,13 @@ class FarmMapPainter extends CustomPainter {
       if (issueMode && showIssueMatchesOnly && !hasIssue && !selected) continue;
       final outsideZone = highlightZoneUuids != null &&
           !highlightZoneUuids!.contains(projected.tree.zoneId);
-      final radius = selected ? sizes.selectedTreeRadius : sizes.treeRadius;
+      // A tree with an issue is one dot in its severity colour: no ring or
+      // badge reaching over its neighbours (owner decision 2026-10-19).
+      final radius = selected
+          ? sizes.selectedTreeRadius
+          : hasIssue
+              ? sizes.issueTreeRadius
+              : sizes.treeRadius;
       if (selected) {
         canvas.drawCircle(
           projected.point,
@@ -432,21 +438,12 @@ class FarmMapPainter extends CustomPainter {
         projected.point,
         radius,
         Paint()
-          ..color = outsideZone || (issueMode && !hasIssue)
-              ? projected.tree.color.withOpacity(0.15)
-              : projected.tree.color,
+          ..color = hasIssue
+              ? marker.color
+              : outsideZone || issueMode
+                  ? projected.tree.color.withOpacity(0.15)
+                  : projected.tree.color,
       );
-      if (hasIssue) {
-        canvas.drawCircle(
-          projected.point,
-          radius + sizes.px(3),
-          Paint()
-            ..color = marker.color
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = sizes.px(selected ? 2.4 : 1.8),
-        );
-        _drawIssueBadge(canvas, projected.point, radius, marker);
-      }
       if (!selected) {
         canvas.drawCircle(
           projected.point,
@@ -454,36 +451,21 @@ class FarmMapPainter extends CustomPainter {
           Paint()
             ..color = Colors.white.withOpacity(0.9)
             ..style = PaintingStyle.stroke
-            ..strokeWidth = sizes.px(0.75),
+            ..strokeWidth = sizes.px(hasIssue ? 1.2 : 0.75),
+        );
+      }
+      // One issue needs no number; two or more show it once readable.
+      if (hasIssue && marker.count > 1 && sizes.showIssueCounts) {
+        _text(
+          canvas,
+          marker.count > 9 ? '9+' : '${marker.count}',
+          projected.point,
+          radius * 1.15,
+          FontWeight.w900,
+          Colors.white,
         );
       }
     }
-  }
-
-  void _drawIssueBadge(
-    Canvas canvas,
-    Offset treePoint,
-    double treeRadius,
-    FarmMapIssueMarker marker,
-  ) {
-    final sizes = _sizes;
-    final badgeRadius = sizes.px(5.5);
-    final offset = treeRadius + sizes.px(2.8);
-    final center = treePoint.translate(offset, -offset);
-    canvas.drawCircle(
-      center,
-      badgeRadius + sizes.px(0.9),
-      Paint()..color = Colors.white,
-    );
-    canvas.drawCircle(center, badgeRadius, Paint()..color = marker.color);
-    _text(
-      canvas,
-      marker.count > 99 ? '99+' : marker.count.toString(),
-      center,
-      sizes.px(marker.count > 9 ? 5.6 : 7),
-      FontWeight.w900,
-      Colors.white,
-    );
   }
 
   void _drawPlantingPits(Canvas canvas) {
@@ -674,6 +656,7 @@ class FarmMapSizes {
       math.min(units, maxPixels / zoom);
 
   double get treeRadius => px((gapPx * 0.35).clamp(1.3, 9.0));
+  double get issueTreeRadius => treeRadius * 1.2;
   double get selectedTreeRadius => treeRadius * 1.5;
   double get pitRadius => treeRadius * 0.75;
   double get valveRadius => px((gapPx * 0.45).clamp(2.0, 6.0));
@@ -683,6 +666,9 @@ class FarmMapSizes {
   /// Section cards keep today's size zoomed out and a fixed 44 × 34 px on
   /// screen zoomed in.
   double get labelScale => math.min(1, 1 / zoom);
+
+  /// Issue counts are drawn inside the dot once it is 7 px across or more.
+  bool get showIssueCounts => treeRadius * zoom >= 7;
 
   /// Hidden once trees are 30 px apart: the section fills the screen.
   bool get showSectionLabels => gapPx < 30;

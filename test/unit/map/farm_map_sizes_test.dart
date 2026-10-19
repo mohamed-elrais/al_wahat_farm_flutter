@@ -51,4 +51,11 @@ void main() {
     expect(FarmMapSizes.step(1.2), 1.25);
     expect(FarmMapSizes.step(8), closeTo(7.45, 0.01));
   });
+
+  test('issue numbers show only once the dot is big enough to read', () {
+    expect(at(0.5).showIssueCounts, isFalse);
+    expect(at(2).showIssueCounts, isFalse);
+    expect(at(3).showIssueCounts, isTrue);
+    expect(at(3).issueTreeRadius, greaterThan(at(3).treeRadius));
+  });
 }
