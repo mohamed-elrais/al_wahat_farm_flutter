@@ -6566,6 +6566,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tree {code}'**
   String inspectionReviewTreeFilter(String code);
+
+  /// No description provided for @taskWeedFollowUps.
+  ///
+  /// In en, this message translates to:
+  /// **'Weed follow-ups'**
+  String get taskWeedFollowUps;
+
+  /// No description provided for @taskWeedRound.
+  ///
+  /// In en, this message translates to:
+  /// **'Round {round}. The next check is 14 days after this task is done, for trees that still have weeds.'**
+  String taskWeedRound(int round);
+
+  /// No description provided for @taskWeedStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow-ups stopped.'**
+  String get taskWeedStopped;
+
+  /// No description provided for @taskWeedResolved.
+  ///
+  /// In en, this message translates to:
+  /// **'All weeds fixed. No more follow-ups.'**
+  String get taskWeedResolved;
+
+  /// No description provided for @taskWeedStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop follow-ups'**
+  String get taskWeedStop;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

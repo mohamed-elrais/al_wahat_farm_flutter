@@ -3979,4 +3979,21 @@ class AppLocalizationsAr extends AppLocalizations {
   String inspectionReviewTreeFilter(String code) {
     return 'الشجرة $code';
   }
+
+  @override
+  String get taskWeedFollowUps => 'متابعة الأعشاب';
+
+  @override
+  String taskWeedRound(int round) {
+    return 'الجولة $round. المتابعة التالية بعد 14 يومًا من إنهاء هذه المهمة، للأشجار التي ما زالت بها أعشاب.';
+  }
+
+  @override
+  String get taskWeedStopped => 'توقفت المتابعة.';
+
+  @override
+  String get taskWeedResolved => 'أُزيلت كل الأعشاب. لا متابعة بعد الآن.';
+
+  @override
+  String get taskWeedStop => 'إيقاف المتابعة';
 }

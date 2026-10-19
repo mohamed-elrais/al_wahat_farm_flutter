@@ -45,6 +45,8 @@ class TaskDetailScreen extends StatefulWidget {
     this.photoUrls,
     this.inventoryController,
     this.planTitle,
+    this.weedChain,
+    this.stopWeedChain,
     super.key,
   });
 
@@ -70,6 +72,11 @@ class TaskDetailScreen extends StatefulWidget {
   /// injectable for tests. When null, it is read from `operation_plans`.
   final Future<String?> Function(String planId)? planTitle;
 
+  /// The weed follow-up chain this task is the latest of, if any; default
+  /// from Supabase (COLOR_BY_AND_REVIEW_PLAN.md B5).
+  final Future<WeedChainInfo?> Function(String taskId)? weedChain;
+  final Future<void> Function(String taskId)? stopWeedChain;
+
   @override
   State<TaskDetailScreen> createState() => _TaskDetailScreenState();
 }
@@ -85,6 +92,76 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   InventoryController? _inventory;
   bool _ownsInventory = false;
   final Map<String, Future<String?>> _planTitles = <String, Future<String?>>{};
+  Future<WeedChainInfo?>? _weedChain;
+  bool _stoppingWeeds = false;
+
+  Future<WeedChainInfo?> _weedChainFor(String taskId) =>
+      _weedChain ??= () async {
+        try {
+          final lookup = widget.weedChain;
+          if (lookup != null) return await lookup(taskId);
+          final row = await Supabase.instance.client
+              .from('weed_follow_up_chains')
+              .select('round, stopped_at, stopped_reason')
+              .eq('last_task_id', taskId)
+              .maybeSingle();
+          return row == null ? null : WeedChainInfo.fromJson(row);
+        } catch (_) {
+          return null;
+        }
+      }();
+
+  Future<void> _stopWeeds(String taskId) async {
+    setState(() => _stoppingWeeds = true);
+    try {
+      final stop = widget.stopWeedChain;
+      if (stop != null) {
+        await stop(taskId);
+      } else {
+        await Supabase.instance.client
+            .rpc<void>('stop_weed_follow_ups', params: {'p_task_id': taskId});
+      }
+      _weedChain = null;
+    } catch (_) {
+      // The row below keeps showing the chain; trying again is harmless.
+    } finally {
+      if (mounted) setState(() => _stoppingWeeds = false);
+    }
+  }
+
+  Widget _weedChainRow(FarmTask task, bool canManage) =>
+      FutureBuilder<WeedChainInfo?>(
+        future: _weedChainFor(task.id),
+        builder: (context, snapshot) {
+          final chain = snapshot.data;
+          if (chain == null) return const SizedBox.shrink();
+          final l10n = context.l10n;
+          final text = switch (chain.stoppedReason) {
+            null => l10n.taskWeedRound(chain.round),
+            'resolved' => l10n.taskWeedResolved,
+            _ => l10n.taskWeedStopped,
+          };
+          return _DetailRow(
+            key: const Key('task-weed-follow-ups'),
+            icon: Icons.event_repeat_outlined,
+            label: l10n.taskWeedFollowUps,
+            content: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(text),
+                if (canManage && chain.stoppedReason == null)
+                  TextButton.icon(
+                    key: const Key('task-weed-stop'),
+                    onPressed:
+                        _stoppingWeeds ? null : () => _stopWeeds(task.id),
+                    icon: const Icon(Icons.stop_circle_outlined),
+                    label: Text(l10n.taskWeedStop),
+                  ),
+              ],
+            ),
+          );
+        },
+      );
 
   TaskPhotoUrlProvider? get _photoUrlProvider {
     if (!_photoUrlsResolved) {
@@ -373,6 +450,8 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                 label: context.l10n.detailPriority,
                 content: TaskPriorityLabel(task.priority, fontSize: 14),
               ),
+              if (task.type == TaskType.harmfulWeedControl)
+                _weedChainRow(task, role.canManageTasks),
               if (role.canManageTasks && planId != null)
                 FutureBuilder<String?>(
                   future: _planTitleFor(planId),
@@ -1410,6 +1489,7 @@ class _DetailRow extends StatelessWidget {
     required this.label,
     this.value = '',
     this.content,
+    super.key,
   });
 
   final IconData icon;
@@ -1551,3 +1631,20 @@ String _stageLabel(AppLocalizations l10n, TaskMutationStage stage) =>
 /// ", " in English and "، " in Arabic.
 String _listSeparator(BuildContext context) =>
     Localizations.localeOf(context).languageCode == 'ar' ? '، ' : ', ';
+
+/// A weed follow-up chain as the task page shows it.
+class WeedChainInfo {
+  const WeedChainInfo({required this.round, this.stoppedReason});
+
+  factory WeedChainInfo.fromJson(Map<String, Object?> json) => WeedChainInfo(
+        round: (json['round'] as num?)?.toInt() ?? 1,
+        stoppedReason: json['stopped_at'] == null
+            ? null
+            : (json['stopped_reason'] as String? ?? 'stopped'),
+      );
+
+  final int round;
+
+  /// Null while follow-ups continue; 'resolved', 'stopped' or 'cancelled'.
+  final String? stoppedReason;
+}

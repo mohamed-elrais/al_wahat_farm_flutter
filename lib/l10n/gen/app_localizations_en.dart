@@ -3892,4 +3892,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String inspectionReviewTreeFilter(String code) {
     return 'Tree $code';
   }
+
+  @override
+  String get taskWeedFollowUps => 'Weed follow-ups';
+
+  @override
+  String taskWeedRound(int round) {
+    return 'Round $round. The next check is 14 days after this task is done, for trees that still have weeds.';
+  }
+
+  @override
+  String get taskWeedStopped => 'Follow-ups stopped.';
+
+  @override
+  String get taskWeedResolved => 'All weeds fixed. No more follow-ups.';
+
+  @override
+  String get taskWeedStop => 'Stop follow-ups';
 }

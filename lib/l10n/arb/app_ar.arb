@@ -1638,5 +1638,10 @@
   "inspectionReviewNeedsConnection": "الاعتماد يحتاج إلى اتصال.",
   "inspectionReviewNoIssues": "لم تُكتشف مشكلات. الاعتماد لا يغيّر شيئًا في الأشجار.",
   "inspectionReviewLoadFailed": "تعذّر تحميل الفحص.",
-  "inspectionReviewTreeFilter": "الشجرة {code}"
+  "inspectionReviewTreeFilter": "الشجرة {code}",
+  "taskWeedFollowUps": "متابعة الأعشاب",
+  "taskWeedRound": "الجولة {round}. المتابعة التالية بعد 14 يومًا من إنهاء هذه المهمة، للأشجار التي ما زالت بها أعشاب.",
+  "taskWeedStopped": "توقفت المتابعة.",
+  "taskWeedResolved": "أُزيلت كل الأعشاب. لا متابعة بعد الآن.",
+  "taskWeedStop": "إيقاف المتابعة"
 }

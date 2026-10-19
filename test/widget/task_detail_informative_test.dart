@@ -106,6 +106,8 @@ class _Harness {
     required FarmRole role,
     required String viewer,
     Locale? locale,
+    Future<WeedChainInfo?> Function(String)? weedChain,
+    Future<void> Function(String)? stopWeedChain,
   }) {
     final repository = viewer == 'manager-id' ? manager : worker;
     final controller = TaskDetailController(
@@ -132,6 +134,8 @@ class _Harness {
         assignableMembers: store.members,
         inventoryController: inventory,
         planTitle: (id) async => id == _planId ? 'Weekly feed' : null,
+        weedChain: weedChain ?? (_) async => null,
+        stopWeedChain: stopWeedChain,
       ),
     );
   }
@@ -224,5 +228,56 @@ void main() {
         startsWith('أنجزها Field Worker · '));
     expect(_text(tester, 'task-result-used'), startsWith('تم استخدام 2 '));
     expect(find.text('من الجدول'), findsOneWidget);
+  });
+
+  // COLOR_BY_AND_REVIEW_PLAN.md B5: weed tasks show their follow-ups.
+  testWidgets('a weed task shows its follow-ups; managers can stop them',
+      (tester) async {
+    _tall(tester);
+    final h = _Harness();
+    addTearDown(h.inventory.dispose);
+    final taskId = await h.manager.create(
+      const TaskDraft(
+        farmId: 'farm-id',
+        type: TaskType.harmfulWeedControl,
+        title: 'Harmful weeds · Section G (2)',
+        assigneeProfileIds: <String>['worker-id'],
+      ),
+    );
+    final stopped = <String>[];
+    var chain = const WeedChainInfo(round: 2);
+
+    await tester.pumpWidget(h.app(
+      taskId,
+      role: FarmRole.agriculturalEngineer,
+      viewer: 'manager-id',
+      weedChain: (_) async => chain,
+      stopWeedChain: (id) async {
+        stopped.add(id);
+        chain = const WeedChainInfo(round: 2, stoppedReason: 'stopped');
+      },
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('task-weed-follow-ups')), findsOneWidget);
+    expect(find.textContaining('Round 2.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('task-weed-stop')));
+    await tester.pumpAndSettle();
+    expect(stopped, <String>[taskId]);
+    expect(find.text('Follow-ups stopped.'), findsOneWidget);
+    expect(find.byKey(const Key('task-weed-stop')), findsNothing);
+
+    // Workers see the follow-ups but cannot stop them.
+    chain = const WeedChainInfo(round: 1);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(h.app(
+      taskId,
+      role: FarmRole.worker,
+      viewer: 'worker-id',
+      weedChain: (_) async => chain,
+    ));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Round 1.'), findsOneWidget);
+    expect(find.byKey(const Key('task-weed-stop')), findsNothing);
   });
 }

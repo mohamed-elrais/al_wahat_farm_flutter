@@ -1864,5 +1864,11 @@
   "inspectionReviewNoIssues": "No issues found. Approving changes nothing on the trees.",
   "inspectionReviewLoadFailed": "The inspection could not be loaded.",
   "inspectionReviewTreeFilter": "Tree {code}",
-  "@inspectionReviewTreeFilter": {"placeholders": {"code": {"type": "String"}}}
+  "@inspectionReviewTreeFilter": {"placeholders": {"code": {"type": "String"}}},
+  "taskWeedFollowUps": "Weed follow-ups",
+  "taskWeedRound": "Round {round}. The next check is 14 days after this task is done, for trees that still have weeds.",
+  "@taskWeedRound": {"placeholders": {"round": {"type": "int"}}},
+  "taskWeedStopped": "Follow-ups stopped.",
+  "taskWeedResolved": "All weeds fixed. No more follow-ups.",
+  "taskWeedStop": "Stop follow-ups"
 }
