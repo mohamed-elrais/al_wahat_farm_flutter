@@ -14,6 +14,7 @@ import 'package:al_wahat_farm_flutter/core/widgets/wahat_card.dart';
 import 'package:al_wahat_farm_flutter/features/auth/presentation/authenticated_gate.dart';
 import 'package:al_wahat_farm_flutter/features/farm/presentation/farm_hierarchy_gate.dart';
 import 'package:al_wahat_farm_flutter/features/inspections/data/inspection_draft_store.dart';
+import 'package:al_wahat_farm_flutter/features/inspections/data/inspection_repository.dart';
 import 'package:al_wahat_farm_flutter/features/inspections/domain/inspection_models.dart';
 import 'package:al_wahat_farm_flutter/features/inspections/domain/inspection_route.dart';
 import 'package:al_wahat_farm_flutter/features/inspections/domain/inspection_walk.dart';
@@ -149,10 +150,26 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
     super.dispose();
   }
 
+  /// Set by anything the inspector does, so a late background refresh
+  /// never replaces what they are working on.
+  bool _touched = false;
+
   Future<void> _load() async {
     final repository = InspectionRepositoryScope.maybeOf(context);
     if (repository == null) return;
     setState(() => _busy = true);
+    // The phone's copy first, at once; a fresh one follows in the
+    // background (INSPECTION_SPEED_PLAN.md).
+    if (repository is OfflineInspectionRepository) {
+      final cached = await repository.loadCached(widget.taskId);
+      if (cached != null && mounted) {
+        _setDetails(cached);
+        await _prepareStation();
+        if (mounted) setState(() => _busy = false);
+        unawaited(_refreshInBackground(repository));
+        return;
+      }
+    }
     try {
       final details = await repository.loadByTask(widget.taskId);
       if (!mounted) return;
@@ -163,6 +180,35 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _refreshInBackground(InspectionRepository repository) async {
+    try {
+      final fresh = await repository.loadByTask(widget.taskId);
+      final current = _details;
+      if (!mounted || _touched || _busy || current == null) return;
+      final changed = fresh.session.status != current.session.status ||
+          fresh.session.inspectedTrees != current.session.inspectedTrees ||
+          fresh.observations.length != current.observations.length;
+      if (!changed) return;
+      setState(() => _setDetails(fresh));
+      await _prepareStation();
+      if (mounted) setState(() {});
+    } catch (_) {
+      // Offline or slow: the phone's copy stays.
+    }
+  }
+
+  /// After a change saved on this phone: the phone's copy, which already
+  /// shows it. The network only when this phone has no copy.
+  Future<InspectionDetails> _reloadAfterChange(
+    InspectionRepository repository,
+  ) async {
+    if (repository is OfflineInspectionRepository) {
+      final cached = await repository.loadCached(widget.taskId);
+      if (cached != null) return cached;
+    }
+    return repository.loadByTask(widget.taskId);
   }
 
   void _setDetails(InspectionDetails details) {
@@ -424,8 +470,8 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
             ],
             Text(
               progressText,
-              style: theme.textTheme.bodyMedium
-                  ?.copyWith(color: AppColors.muted),
+              style:
+                  theme.textTheme.bodyMedium?.copyWith(color: AppColors.muted),
             ),
           ],
         ),
@@ -1019,11 +1065,12 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
   }
 
   Future<void> _setStatus(InspectionSessionStatus status) async {
+    _touched = true;
     final repository = InspectionRepositoryScope.maybeOf(context)!;
     setState(() => _busy = true);
     try {
       await repository.setStatus(_details!.session.id, status);
-      final refreshed = await repository.loadByTask(widget.taskId);
+      final refreshed = await _reloadAfterChange(repository);
       if (mounted) {
         setState(() => _setDetails(refreshed));
         await _prepareStation();
@@ -1036,6 +1083,7 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
   }
 
   Future<void> _saveStation() async {
+    _touched = true;
     final details = _details!;
     final stationItems = details.station(_stationIndex!);
     final missingRequiredPhoto = stationItems.any((item) {
@@ -1082,7 +1130,7 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
           _issuePhotos.remove(_photoKey(item.routeItem.treeId, type));
         }
       }
-      final refreshed = await repository.loadByTask(widget.taskId);
+      final refreshed = await _reloadAfterChange(repository);
       if (mounted) {
         setState(() => _setDetails(refreshed));
         await _prepareStation();
@@ -1138,6 +1186,7 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
   /// Opens a saved station, or the first unsaved one. Unsaved stations past
   /// it stay closed so the walk keeps its order.
   Future<void> _jumpTo(int station) async {
+    _touched = true;
     final details = _details;
     if (_busy || details == null || station == _stationIndex) return;
     setState(() => _busy = true);
@@ -1209,6 +1258,7 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
   }
 
   void _scheduleDraftSave() {
+    _touched = true;
     _draftDirty = true;
     _draftDebounce?.cancel();
     _draftDebounce = Timer(

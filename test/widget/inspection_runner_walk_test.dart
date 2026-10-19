@@ -29,6 +29,9 @@ import 'package:al_wahat_farm_flutter/features/sync/data/pending_photo_store.dar
 import 'package:al_wahat_farm_flutter/features/tasks/domain/task_evidence.dart';
 import 'package:al_wahat_farm_flutter/l10n/gen/app_localizations.dart';
 import 'package:al_wahat_farm_flutter/shared/models/farm_role.dart';
+import 'package:al_wahat_farm_flutter/features/sync/domain/mutation_executor.dart';
+import 'package:al_wahat_farm_flutter/features/sync/domain/pending_mutation.dart';
+import 'package:al_wahat_farm_flutter/features/sync/domain/sync_engine.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -116,7 +119,7 @@ InspectionDetails _detailsAt(int current, {Set<int> alsoSaved = const {}}) {
 }
 
 Widget _app(
-  _Repository repository, {
+  InspectionRepository repository, {
   LocationService location = const DeviceLocationService(),
   LocalCacheStore? store,
   Widget Function(Widget runner)? wrap,
@@ -366,7 +369,8 @@ void main() {
     viewer.transformationController!.value = Matrix4.identity();
     await tester.pump();
 
-    final box = tester.getRect(find.byKey(const Key('inspection-walk-map-full')));
+    final box =
+        tester.getRect(find.byKey(const Key('inspection-walk-map-full')));
     final located = _route.items;
     final latitudes = located.map((item) => item.latitude!).toList();
     final longitudes = located.map((item) => item.longitude!).toList();
@@ -410,7 +414,8 @@ void main() {
     expect(find.text('Inspection map'), findsOneWidget);
     final panel = find.byKey(const Key('inspection-map-panel'));
     expect(
-      find.descendant(of: panel, matching: find.text('Station $station of 153')),
+      find.descendant(
+          of: panel, matching: find.text('Station $station of 153')),
       findsOneWidget,
     );
 
@@ -502,7 +507,8 @@ void main() {
 
     expect(find.text('المحطة $station من 153'), findsWidgets);
     expect(
-      find.text('اضغط على شجرة للإبلاغ عن مشكلة. الشجرة التي فحصتها تفتح محطتها.'),
+      find.text(
+          'اضغط على شجرة للإبلاغ عن مشكلة. الشجرة التي فحصتها تفتح محطتها.'),
       findsOneWidget,
     );
     expect(find.text('كلها سليمة · التالي'), findsWidgets);
@@ -644,4 +650,113 @@ void main() {
       matchesGoldenFile('../goldens/inspection_full_map_ar_390x844.png'),
     );
   });
+
+  // INSPECTION_SPEED_PLAN.md: Next never waits for the internet.
+  testWidgets(
+      'weak internet: Next moves on at once and the station waits '
+      'on the phone', (tester) async {
+    phone(tester);
+    final station = aisleThree;
+    final online = ConnectivityController(_Status(NetworkStatus.online));
+    final offline = ConnectivityController(_Status(NetworkStatus.offline));
+    await tester.runAsync(() async {
+      await online.start();
+      await offline.start();
+    });
+    addTearDown(online.dispose);
+    addTearDown(offline.dispose);
+    final outbox = InMemoryOutboxStore();
+    final server = _HangingServer(_detailsAt(station));
+    final repository = OfflineInspectionRepository(
+      inner: server,
+      cache: InMemoryCacheStore(),
+      outbox: outbox,
+      connectivity: online,
+      syncEngine: SyncEngine(
+        outbox: outbox,
+        executor: _NoExecutor(),
+        connectivity: offline,
+      ),
+      evidenceStorage: _NoUploads(),
+      pendingPhotos: InMemoryPendingPhotoStore(),
+      userId: 'worker',
+    );
+
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+    expect(find.text('Station $station of 153'), findsOneWidget);
+
+    await tester.tap(find.text('All healthy · next'));
+    // No waiting on the server: a few frames are enough.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Station ${station + 1} of 153'), findsOneWidget);
+    expect(server.saves, 0);
+    final pending = await tester.runAsync(outbox.pending);
+    expect(pending!.single.kind, PendingMutationKind.saveInspectionStation);
+    expect(pending.single.payload['stationIndex'], station);
+  });
+}
+
+class _Status implements ConnectivityService {
+  _Status(this.status);
+  final NetworkStatus status;
+
+  @override
+  Future<NetworkStatus> current() async => status;
+
+  @override
+  Stream<NetworkStatus> get changes => const Stream<NetworkStatus>.empty();
+}
+
+class _NoExecutor implements MutationExecutor {
+  @override
+  Future<void> execute(PendingMutation mutation) async {}
+}
+
+class _NoUploads implements TaskEvidenceStorage {
+  @override
+  Future<String> upload({
+    required String userId,
+    required String farmId,
+    required String taskId,
+    required PreparedTaskEvidence evidence,
+  }) =>
+      Completer<String>().future;
+}
+
+/// Answers the first download, then never answers anything: a phone on a
+/// connection that reaches nothing.
+class _HangingServer implements InspectionRepository {
+  _HangingServer(this.details);
+  final InspectionDetails details;
+  var _loads = 0;
+  int saves = 0;
+
+  @override
+  Future<InspectionDetails> loadByTask(String taskId) {
+    _loads++;
+    return _loads == 1
+        ? Future<InspectionDetails>.value(details)
+        : Completer<InspectionDetails>().future;
+  }
+
+  @override
+  Future<void> saveStation(
+    String sessionId,
+    int stationIndex,
+    List<InspectionTreeResult> results, {
+    String? opId,
+    Map<String, PreparedTaskEvidence> photos = const {},
+    String? userId,
+    String? farmId,
+    String? taskId,
+  }) {
+    saves++;
+    return Completer<void>().future;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => Completer<void>().future;
 }
