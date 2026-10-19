@@ -2,8 +2,8 @@
 
 Started 2026-10-19 from the owner's iPhone screenshot of the farm map,
 zoomed in on a planted section with issues; the full-screen controls (5)
-were added the same day. Owner decisions are recorded at
-the end; nothing is built yet.
+were added the same day. Owner decisions and progress are
+recorded at the end.
 
 ## What makes it crowded
 
@@ -143,3 +143,18 @@ to staging and production at the end. No database changes are needed.
    or badges.
 2. **Planned pits:** small and faint. Dug, prepared and planted pits keep
    their colours.
+
+## Progress
+
+| Phase | Status |
+|---|---|
+| M1 | Done (ae6cbb0). `FarmMapSizes` turns screen pixels into canvas units at the current zoom. A tree's radius is 35% of the on-screen gap between trees, from 1.3 to 9 px; lines stop growing at 1.5–4 px. The map is redrawn in 25% zoom steps. Section cards are drawn on top and hide once trees are 30 px apart. Goldens `map_clarity_{farm,section,close}_390x640.png` |
+| M2 | Done (b93feeb). A tree with an issue is one dot in its severity colour, 20% larger than a tree. The count shows inside for 2 or more issues once the dot is 7 px across |
+| M3 | Done (454ea02). Planned pits are faint dots of 0.7–2.5 px; other pit statuses keep their rings |
+| M4 | Done (5f6da53). Once trees are 40 px apart, each shows the number from its label code (TREE-B-023 → 23) |
+| M5 | Done (7436dd4). The full-screen bar has reset, the shared layers menu, issues and filters, and exit; a section chip under it has ✕ and opens a section list. Tapping empty ground clears the selection. Tests cover clearing, switching, reset, layers kept after leaving, and Arabic. Golden `map_clarity_fullscreen_390x844.png` |
+| Deploy | Staging and production on 2026-10-19, after all five phases |
+| People | On the iPhone, open the map with issues on and pinch from the whole farm down to single trees. In full screen, select a section and clear it with ✕, then switch a layer off |
+
+**Note:** at whole-farm zoom a tap within 30 px of a valve still selects the valve before a tree, as before. Zoom in or choose a section to tap single trees.
+
