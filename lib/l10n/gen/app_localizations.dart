@@ -2331,6 +2331,42 @@ abstract class AppLocalizations {
   /// **'Show the whole farm'**
   String get mapShowWholeFarm;
 
+  /// No description provided for @mapColorBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour trees by'**
+  String get mapColorBy;
+
+  /// No description provided for @mapColorByZone.
+  ///
+  /// In en, this message translates to:
+  /// **'Irrigation zone'**
+  String get mapColorByZone;
+
+  /// No description provided for @mapColorByValve.
+  ///
+  /// In en, this message translates to:
+  /// **'Mainline valve'**
+  String get mapColorByValve;
+
+  /// No description provided for @mapColorBySection.
+  ///
+  /// In en, this message translates to:
+  /// **'Section'**
+  String get mapColorBySection;
+
+  /// No description provided for @mapColorByHealth.
+  ///
+  /// In en, this message translates to:
+  /// **'Tree health'**
+  String get mapColorByHealth;
+
+  /// No description provided for @mapLegendNotChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'Not checked in 14 days'**
+  String get mapLegendNotChecked;
+
   /// No description provided for @mapExitFullScreen.
   ///
   /// In en, this message translates to:

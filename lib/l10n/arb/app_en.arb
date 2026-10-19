@@ -555,6 +555,12 @@
   "mapFullScreen": "Full screen",
   "mapChooseSection": "Choose a section",
   "mapShowWholeFarm": "Show the whole farm",
+  "mapColorBy": "Colour trees by",
+  "mapColorByZone": "Irrigation zone",
+  "mapColorByValve": "Mainline valve",
+  "mapColorBySection": "Section",
+  "mapColorByHealth": "Tree health",
+  "mapLegendNotChecked": "Not checked in 14 days",
   "mapExitFullScreen": "Exit full screen",
   "mapCreateTaskForSection": "Create task for Section {code}",
   "@mapCreateTaskForSection": {

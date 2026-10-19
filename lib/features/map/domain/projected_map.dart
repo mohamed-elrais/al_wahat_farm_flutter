@@ -146,6 +146,25 @@ class ProjectedFarmMap {
 
   final FarmMapData data;
   final MapProjection projection;
+
+  /// Zone id -> the mainline isolation valve feeding it (asset id): a zone
+  /// valve's submain, and the isolation valve whose downstream submains
+  /// include it.
+  late final Map<String, String> isolationValveByZone = () {
+    final valveBySubmain = <String, String>{
+      for (final valve in data.valves)
+        if (!valve.isZoneControl)
+          for (final submain in valve.downstreamSubmains ?? const <String>[])
+            submain: valve.assetId,
+    };
+    return <String, String>{
+      for (final valve in data.valves)
+        if (valve.isZoneControl &&
+            valve.zoneUuid != null &&
+            valveBySubmain[valve.submain] != null)
+          valve.zoneUuid!: valveBySubmain[valve.submain]!,
+    };
+  }();
   late final List<ProjectedShape> layout;
   late final List<ProjectedShape> utilities;
   late final List<ProjectedShape> waterLines;

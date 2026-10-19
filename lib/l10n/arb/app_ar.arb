@@ -527,6 +527,12 @@
   "mapFullScreen": "ملء الشاشة",
   "mapChooseSection": "اختر قسمًا",
   "mapShowWholeFarm": "عرض المزرعة كلها",
+  "mapColorBy": "تلوين الأشجار حسب",
+  "mapColorByZone": "منطقة الري",
+  "mapColorByValve": "محبس الخط الرئيسي",
+  "mapColorBySection": "القسم",
+  "mapColorByHealth": "صحة الشجرة",
+  "mapLegendNotChecked": "لم تُفحص منذ 14 يومًا",
   "mapExitFullScreen": "الخروج من ملء الشاشة",
   "mapCreateTaskForSection": "إنشاء مهمة للقسم {code}",
   "@mapCreateTaskForSection": {

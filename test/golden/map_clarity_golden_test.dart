@@ -159,4 +159,57 @@ void main() {
       matchesGoldenFile('../goldens/map_clarity_fullscreen_390x844.png'),
     );
   });
+
+  // COLOR_BY_AND_REVIEW_PLAN.md C3: the whole farm in each colour mode.
+  for (final mode in <MapColorBy>[
+    MapColorBy.isolationValve,
+    MapColorBy.section,
+    MapColorBy.health,
+  ]) {
+    testWidgets('map colour by ${mode.name}', (tester) async {
+      tester.view.physicalSize = const Size(390, 420);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      const zoom = 0.47;
+      await tester.pumpWidget(
+        MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light,
+          home: ClipRect(
+            child: OverflowBox(
+              alignment: Alignment.topLeft,
+              minWidth: 0,
+              minHeight: 0,
+              maxWidth: double.infinity,
+              maxHeight: double.infinity,
+              child: Transform(
+                transform: Matrix4.identity()..scale(zoom),
+                child: CustomPaint(
+                  size: const Size(820, 880),
+                  painter: FarmMapPainter(
+                    map: map,
+                    selectedSection: null,
+                    selectedTreeId: null,
+                    plantingPits: const <ProjectedPlantingPit>[],
+                    selectedPlantingPitId: null,
+                    showTrees: true,
+                    showPlantingPits: false,
+                    showIrrigation: true,
+                    showUtilities: true,
+                    zoom: FarmMapSizes.step(zoom),
+                    colorBy: mode,
+                    now: DateTime.utc(2026, 10, 19),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('../goldens/map_color_by_${mode.name}_390x420.png'),
+      );
+    });
+  }
 }

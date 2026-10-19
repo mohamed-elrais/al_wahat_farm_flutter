@@ -80,6 +80,7 @@ class FarmTree {
     required this.health,
     required this.type,
     required this.color,
+    this.lastInspectedAt,
   });
 
   final String id;
@@ -91,6 +92,9 @@ class FarmTree {
   final double latitude;
   final double longitude;
   final String health;
+
+  /// When an inspection last marked this tree; null if never or unknown.
+  final DateTime? lastInspectedAt;
   final String type;
   final Color color;
 

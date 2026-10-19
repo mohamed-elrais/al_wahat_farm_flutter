@@ -1,4 +1,10 @@
 import 'package:al_wahat_farm_flutter/app/theme/app_theme.dart';
+import 'package:al_wahat_farm_flutter/features/sync/data/pending_photo_store.dart';
+import 'package:al_wahat_farm_flutter/features/sync/data/outbox_store.dart';
+import 'package:al_wahat_farm_flutter/core/l10n/locale_controller.dart';
+import 'package:al_wahat_farm_flutter/core/connectivity/connectivity_service.dart';
+import 'package:al_wahat_farm_flutter/core/cache/local_cache_store.dart';
+import 'package:al_wahat_farm_flutter/core/app_services.dart';
 import 'package:al_wahat_farm_flutter/features/map/domain/projected_map.dart';
 import 'package:al_wahat_farm_flutter/features/map/presentation/farm_map_painter.dart';
 import 'package:al_wahat_farm_flutter/features/map/presentation/farm_map_screen.dart';
@@ -198,7 +204,7 @@ void main() {
     expect(find.byKey(const Key('map-exit-full-screen')), findsOneWidget);
   });
 
-  testWidgets('full screen: switch section from the list, then reset',
+  testWidgets('full screen: switch section from the list, then clear it',
       (tester) async {
     await openFullScreen(tester);
     await tester.tap(find.byKey(const Key('fullscreen-map-section')));
@@ -209,7 +215,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(_painter(tester).selectedSection, 'C');
 
-    await tester.tap(find.byKey(const Key('fullscreen-map-reset')));
+    await tester.tap(find.byTooltip('Show the whole farm'));
     await tester.pumpAndSettle();
     expect(_painter(tester).selectedSection, isNull);
   });
@@ -241,5 +247,57 @@ void main() {
     await tester.tap(find.byKey(const Key('fullscreen-section-B')));
     await tester.pumpAndSettle();
     expect(find.byTooltip('عرض المزرعة كلها'), findsOneWidget);
+  });
+
+  // COLOR_BY_AND_REVIEW_PLAN.md C3: the palette button replaces recenter.
+  testWidgets('colour by: the header menu recolours, shows a key, remembers',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final map = await _loadMap(tester);
+    final store = InMemoryCacheStore();
+    Widget app() => AppServicesScope(
+          services: AppServices(
+            cacheStore: store,
+            outbox: InMemoryOutboxStore(),
+            pendingPhotos: InMemoryPendingPhotoStore(),
+            connectivity: ConnectivityController(PlatformConnectivityService()),
+            locale: LocaleController(store),
+            persistentStorageAvailable: true,
+          ),
+          child: _app(map),
+        );
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Reset map'), findsNothing);
+    expect(_painter(tester).colorBy, MapColorBy.zone);
+    expect(find.byKey(const Key('map-color-legend')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('map-color-by')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('map-color-by-isolationValve')));
+    await tester.pumpAndSettle();
+    expect(_painter(tester).colorBy, MapColorBy.isolationValve);
+    expect(find.byKey(const Key('map-color-legend')), findsOneWidget);
+    expect(find.text('ML-01'), findsOneWidget);
+    expect(find.text('ML-10'), findsOneWidget);
+    expect(await store.read('awf_map_color_by'), 'isolationValve');
+
+    // Opening the map again starts with the remembered choice.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(_painter(tester).colorBy, MapColorBy.isolationValve);
+
+    // Full screen has the same menu.
+    await tester.tap(find.byIcon(Icons.fullscreen));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('fullscreen-map-color-by')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('map-color-by-health')).last);
+    await tester.pumpAndSettle();
+    expect(_painter(tester).colorBy, MapColorBy.health);
+    expect(find.text('Not checked in 14 days'), findsOneWidget);
   });
 }

@@ -1245,6 +1245,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapShowWholeFarm => 'Show the whole farm';
 
   @override
+  String get mapColorBy => 'Colour trees by';
+
+  @override
+  String get mapColorByZone => 'Irrigation zone';
+
+  @override
+  String get mapColorByValve => 'Mainline valve';
+
+  @override
+  String get mapColorBySection => 'Section';
+
+  @override
+  String get mapColorByHealth => 'Tree health';
+
+  @override
+  String get mapLegendNotChecked => 'Not checked in 14 days';
+
+  @override
   String get mapExitFullScreen => 'Exit full screen';
 
   @override

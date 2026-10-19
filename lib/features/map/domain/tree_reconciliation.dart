@@ -151,6 +151,7 @@ class FarmMapComposer {
           health: record.healthStatus.wireValue,
           type: record.type,
           color: color ?? fallbackTreeColor,
+          lastInspectedAt: record.lastInspectedAt,
         ),
       );
       treeCounts.update(section.code, (count) => count + 1, ifAbsent: () => 1);

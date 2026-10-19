@@ -76,6 +76,11 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
   bool _waterSupply = false;
   bool _issueFilter = false;
   bool _showIssueMatchesOnly = false;
+
+  /// What trees are coloured by; remembered on the device.
+  MapColorBy _colorBy = MapColorBy.zone;
+  bool _colorByLoaded = false;
+  static const _colorByKey = 'awf_map_color_by';
   TreeIssueType? _issueType;
   IssueSeverity? _issueSeverity;
   TreeIssueStatus? _issueStatus;
@@ -126,6 +131,12 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
     if (!_locationPreferenceLoaded && services != null) {
       _locationPreferenceLoaded = true;
       unawaited(_location.restore(services.cacheStore));
+    }
+    if (!_colorByLoaded && services != null) {
+      _colorByLoaded = true;
+      unawaited(services.cacheStore.read(_colorByKey).then((value) {
+        if (mounted) setState(() => _colorBy = MapColorBy.fromStorage(value));
+      }));
     }
     final notifier = TickerMode.getNotifier(context);
     if (!identical(notifier, _visibility)) {
@@ -247,6 +258,7 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
                   showValves: _valves,
                   showFlushValves: _flushValves,
                   showWaterSupply: _waterSupply,
+                  colorBy: _colorBy,
                   onTapTree: (tree) => _selectTree(tree),
                   onTapPlantingPit: (pit) => _selectPlantingPit(pit),
                   onTapValve: (valve) => _selectValve(map, valve),
@@ -278,7 +290,8 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
                         valves: _valves,
                         flushValves: _flushValves,
                         waterSupply: _waterSupply,
-                        onReset: () => _fit(map, null, constraints.biggest),
+                        colorBy: _colorBy,
+                        onColorBy: _setColorBy,
                         onFullScreen: () => _openFullScreen(map),
                         onTrees: (value) => setState(() => _trees = value),
                         onPlantingPits: (value) =>
@@ -876,6 +889,16 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
     if (mounted) setState(() {});
   }
 
+  void _setColorBy(MapColorBy mode) {
+    setState(() => _colorBy = mode);
+    unawaited(
+      AppServicesScope.maybeOf(context)
+              ?.cacheStore
+              .write(_colorByKey, mode.storageValue) ??
+          Future<void>.value(),
+    );
+  }
+
   /// Turns one map layer on or off (ids from [_LayersMenu]).
   void _toggleLayer(String layer) => setState(() {
         switch (layer) {
@@ -1321,6 +1344,7 @@ class _MapPanel extends StatefulWidget {
     required this.showValves,
     required this.showFlushValves,
     required this.showWaterSupply,
+    this.colorBy = MapColorBy.zone,
     required this.onTapTree,
     required this.onTapPlantingPit,
     required this.onTapValve,
@@ -1356,6 +1380,7 @@ class _MapPanel extends StatefulWidget {
   final bool showValves;
   final bool showFlushValves;
   final bool showWaterSupply;
+  final MapColorBy colorBy;
   final ValueChanged<FarmTree> onTapTree;
   final ValueChanged<ProjectedPlantingPit> onTapPlantingPit;
   final ValueChanged<NetworkValve> onTapValve;
@@ -1616,6 +1641,8 @@ class _MapPanelState extends State<_MapPanel> {
                                         showValves: widget.showValves,
                                         showFlushValves: widget.showFlushValves,
                                         showWaterSupply: widget.showWaterSupply,
+                                        colorBy: widget.colorBy,
+                                        now: DateUtils.dateOnly(DateTime.now()),
                                         selectedValveId: widget.selectedValveId,
                                         highlightZoneUuids:
                                             widget.highlightZones,
@@ -1664,16 +1691,28 @@ class _MapPanelState extends State<_MapPanel> {
                           _zoom(1 / _zoomStep, constraints.biggest),
                     ),
                   ),
-                  if (widget.location case final location?)
-                    PositionedDirectional(
-                      start: 12,
-                      end: 72,
-                      bottom: 12,
-                      child: _LocationNotice(
-                        location: location,
-                        bounds: widget.map.data.bounds,
-                      ),
+                  PositionedDirectional(
+                    start: 12,
+                    end: 72,
+                    bottom: 12,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        if (widget.colorBy != MapColorBy.zone &&
+                            widget.issueMarkers == null)
+                          _ColorLegend(
+                              map: widget.map, colorBy: widget.colorBy),
+                        if (widget.location case final location?) ...<Widget>[
+                          const SizedBox(height: 6),
+                          _LocationNotice(
+                            location: location,
+                            bounds: widget.map.data.bounds,
+                          ),
+                        ],
+                      ],
                     ),
+                  ),
                 ],
               ),
             ),
@@ -1919,6 +1958,7 @@ class _FullScreenMapState extends State<_FullScreenMap> {
                 showValves: host._valves,
                 showFlushValves: host._flushValves,
                 showWaterSupply: host._waterSupply,
+                colorBy: host._colorBy,
                 autoFit: false,
                 onTapTree: (tree) {
                   host._selectTree(tree, presentationContext: context);
@@ -2044,14 +2084,14 @@ class _FullScreenControls extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            IconButton(
-              key: const Key('fullscreen-map-reset'),
-              tooltip: l10n.mapReset,
-              onPressed: () {
-                host._showSection(map, null, _viewport(context));
+            _ColorByMenu(
+              buttonKey: const Key('fullscreen-map-color-by'),
+              map: map,
+              value: host._colorBy,
+              onChanged: (mode) {
+                host._setColorBy(mode);
                 onChanged();
               },
-              icon: const Icon(Icons.center_focus_strong),
             ),
             _LayersMenu(
               buttonKey: const Key('fullscreen-map-layers'),
@@ -2166,7 +2206,8 @@ class _MapHeader extends StatelessWidget {
     required this.valves,
     required this.flushValves,
     required this.waterSupply,
-    required this.onReset,
+    required this.colorBy,
+    required this.onColorBy,
     required this.onFullScreen,
     required this.onTrees,
     required this.onPlantingPits,
@@ -2186,7 +2227,8 @@ class _MapHeader extends StatelessWidget {
   final bool valves;
   final bool flushValves;
   final bool waterSupply;
-  final VoidCallback onReset;
+  final MapColorBy colorBy;
+  final ValueChanged<MapColorBy> onColorBy;
   final VoidCallback onFullScreen;
   final ValueChanged<bool> onTrees;
   final ValueChanged<bool> onPlantingPits;
@@ -2254,10 +2296,10 @@ class _MapHeader extends StatelessWidget {
           tooltip: context.l10n.mapFullScreen,
           onTap: onFullScreen,
         ),
-        _Control(
-          icon: Icons.center_focus_strong,
-          tooltip: context.l10n.mapReset,
-          onTap: onReset,
+        _ColorByMenu(
+          map: map,
+          value: colorBy,
+          onChanged: onColorBy,
         ),
         _LayersMenu(
           trees: trees,
@@ -2350,6 +2392,180 @@ class _LayersMenu extends StatelessWidget {
         ],
         onSelected: onToggle,
       );
+}
+
+/// The colour-by menu (COLOR_BY_AND_REVIEW_PLAN.md A): zone, mainline
+/// valve, section or tree health, each with a strip of its colours.
+class _ColorByMenu extends StatelessWidget {
+  const _ColorByMenu({
+    required this.map,
+    required this.value,
+    required this.onChanged,
+    this.buttonKey,
+  });
+
+  final ProjectedFarmMap map;
+  final MapColorBy value;
+  final ValueChanged<MapColorBy> onChanged;
+  final Key? buttonKey;
+
+  List<Color> _strip(MapColorBy mode) => switch (mode) {
+        MapColorBy.zone => <Color>{
+            for (final valve in map.data.valves)
+              if (valve.color case final color?) color,
+          }.take(4).toList(),
+        MapColorBy.isolationValve =>
+          MapPalettes.isolationValves.take(4).toList(),
+        MapColorBy.section => MapPalettes.sections.values.take(4).toList(),
+        MapColorBy.health => <Color>[
+            TreeHealthStatus.healthy.visual.color,
+            TreeHealthStatus.diseased.visual.color,
+            TreeHealthStatus.yellowing.visual.color,
+            MapPalettes.notChecked,
+          ],
+      };
+
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<MapColorBy>(
+        key: buttonKey ?? const Key('map-color-by'),
+        tooltip: context.l10n.mapColorBy,
+        icon: const Icon(Icons.palette_outlined),
+        onSelected: onChanged,
+        itemBuilder: (_) => <PopupMenuEntry<MapColorBy>>[
+          for (final mode in MapColorBy.values)
+            CheckedPopupMenuItem<MapColorBy>(
+              key: Key('map-color-by-${mode.name}'),
+              value: mode,
+              checked: mode == value,
+              child: Row(
+                children: <Widget>[
+                  for (final color in _strip(mode))
+                    Container(
+                      width: 10,
+                      height: 10,
+                      margin: const EdgeInsetsDirectional.only(end: 2),
+                      decoration: BoxDecoration(
+                        color: color,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  const SizedBox(width: 8),
+                  Flexible(child: Text(mapColorByLabel(context.l10n, mode))),
+                ],
+              ),
+            ),
+        ],
+      );
+}
+
+String mapColorByLabel(AppLocalizations l10n, MapColorBy mode) =>
+    switch (mode) {
+      MapColorBy.zone => l10n.mapColorByZone,
+      MapColorBy.isolationValve => l10n.mapColorByValve,
+      MapColorBy.section => l10n.mapColorBySection,
+      MapColorBy.health => l10n.mapColorByHealth,
+    };
+
+/// The key for the current colour-by mode; tap to open or close it.
+class _ColorLegend extends StatefulWidget {
+  const _ColorLegend({required this.map, required this.colorBy});
+
+  final ProjectedFarmMap map;
+  final MapColorBy colorBy;
+
+  @override
+  State<_ColorLegend> createState() => _ColorLegendState();
+}
+
+class _ColorLegendState extends State<_ColorLegend> {
+  bool _open = true;
+
+  List<(Color, String)> _entries(AppLocalizations l10n) =>
+      switch (widget.colorBy) {
+        MapColorBy.zone => const <(Color, String)>[],
+        MapColorBy.isolationValve => <(Color, String)>[
+            for (var index = 0;
+                index < MapPalettes.isolationValves.length;
+                index++)
+              (
+                MapPalettes.isolationValves[index],
+                'ML-${(index + 1).toString().padLeft(2, '0')}',
+              ),
+          ],
+        MapColorBy.section => <(Color, String)>[
+            for (final section in widget.map.data.sections)
+              if (section.treeCount > 0)
+                (MapPalettes.section(section.id), section.id),
+          ],
+        MapColorBy.health => <(Color, String)>[
+            for (final status in TreeHealthStatus.values)
+              if (status != TreeHealthStatus.inactive)
+                (status.visual.color, status.localizedLabel(l10n)),
+            (MapPalettes.notChecked, l10n.mapLegendNotChecked),
+          ],
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final entries = _entries(l10n);
+    return Material(
+      key: const Key('map-color-legend'),
+      color: AppColors.card.withOpacity(0.94),
+      borderRadius: BorderRadius.circular(14),
+      elevation: 2,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => setState(() => _open = !_open),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  const Icon(Icons.palette_outlined, size: 16),
+                  const SizedBox(width: 6),
+                  Text(
+                    mapColorByLabel(l10n, widget.colorBy),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  Icon(_open ? Icons.expand_more : Icons.expand_less, size: 18),
+                ],
+              ),
+              if (_open) ...<Widget>[
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 4,
+                  children: <Widget>[
+                    for (final (color, label) in entries)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Container(
+                            width: 11,
+                            height: 11,
+                            decoration: BoxDecoration(
+                              color: color,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(label, style: const TextStyle(fontSize: 12)),
+                        ],
+                      ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _Control extends StatelessWidget {

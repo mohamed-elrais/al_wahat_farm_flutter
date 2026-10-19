@@ -158,12 +158,16 @@ class FarmTreeRecord {
     this.latitude,
     this.longitude,
     this.notes,
+    this.lastInspectedAt,
   });
 
   final String id;
   final String farmId;
   final String sectionId;
   final String? irrigationZoneId;
+
+  /// When an inspection last marked this tree inspected; null if never.
+  final DateTime? lastInspectedAt;
   final String treeCode;
   final int? rowNumber;
   final int? treeNumber;
@@ -195,12 +199,16 @@ class FarmTreeRecord {
         isActive: json['is_active']! as bool,
         createdAt: DateTime.parse(json['created_at']! as String),
         updatedAt: DateTime.parse(json['updated_at']! as String),
+        lastInspectedAt: json['last_inspected_at'] == null
+            ? null
+            : DateTime.parse(json['last_inspected_at']! as String),
       );
 
   Map<String, Object?> toJson() => <String, Object?>{
         'id': id,
         'farm_id': farmId,
         'section_id': sectionId,
+        'last_inspected_at': lastInspectedAt?.toIso8601String(),
         'irrigation_zone_id': irrigationZoneId,
         'tree_code': treeCode,
         'row_number': rowNumber,

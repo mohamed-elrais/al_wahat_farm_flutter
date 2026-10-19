@@ -1257,6 +1257,24 @@ class AppLocalizationsAr extends AppLocalizations {
   String get mapShowWholeFarm => 'عرض المزرعة كلها';
 
   @override
+  String get mapColorBy => 'تلوين الأشجار حسب';
+
+  @override
+  String get mapColorByZone => 'منطقة الري';
+
+  @override
+  String get mapColorByValve => 'محبس الخط الرئيسي';
+
+  @override
+  String get mapColorBySection => 'القسم';
+
+  @override
+  String get mapColorByHealth => 'صحة الشجرة';
+
+  @override
+  String get mapLegendNotChecked => 'لم تُفحص منذ 14 يومًا';
+
+  @override
   String get mapExitFullScreen => 'الخروج من ملء الشاشة';
 
   @override

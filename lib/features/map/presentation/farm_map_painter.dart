@@ -3,11 +3,27 @@ import 'dart:ui' show PointMode;
 
 import 'package:al_wahat_farm_flutter/app/theme/app_tokens.dart';
 import 'package:al_wahat_farm_flutter/app/theme/app_visuals.dart';
+import 'package:al_wahat_farm_flutter/features/farm/domain/farm_hierarchy.dart';
 import 'package:al_wahat_farm_flutter/features/issues/domain/tree_issue_draft.dart';
+import 'package:al_wahat_farm_flutter/features/map/domain/farm_map_data.dart';
 import 'package:al_wahat_farm_flutter/features/map/domain/projected_map.dart';
 import 'package:al_wahat_farm_flutter/features/planting_pits/domain/planting_pit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+
+/// What the farm map colours trees by (COLOR_BY_AND_REVIEW_PLAN.md A).
+enum MapColorBy {
+  zone,
+  isolationValve,
+  section,
+  health;
+
+  String get storageValue => name;
+
+  static MapColorBy fromStorage(String? value) =>
+      MapColorBy.values.where((mode) => mode.name == value).firstOrNull ??
+      MapColorBy.zone;
+}
 
 class FarmMapPainter extends CustomPainter {
   const FarmMapPainter({
@@ -32,6 +48,8 @@ class FarmMapPainter extends CustomPainter {
     this.issueSemanticsTextDirection = TextDirection.ltr,
     this.showIssueMatchesOnly = false,
     this.zoom = 1,
+    this.colorBy = MapColorBy.zone,
+    this.now,
   });
 
   final ProjectedFarmMap map;
@@ -64,6 +82,43 @@ class FarmMapPainter extends CustomPainter {
 
   /// Screen pixels per canvas unit, in steps (see [FarmMapSizes.step]).
   final double zoom;
+
+  final MapColorBy colorBy;
+
+  /// Today, for "not checked in 14 days" in health colours.
+  final DateTime? now;
+
+  /// A healthy tree with no inspection this long ago is "not checked".
+  static const checkWindow = Duration(days: 14);
+
+  /// The colour of [tree] when the map is coloured by [colorBy].
+  static Color treeColorFor(
+    FarmTree tree,
+    MapColorBy colorBy,
+    ProjectedFarmMap map, {
+    DateTime? now,
+  }) {
+    switch (colorBy) {
+      case MapColorBy.zone:
+        return tree.color;
+      case MapColorBy.isolationValve:
+        final valve = map.isolationValveByZone[tree.zoneId];
+        return (valve == null ? null : MapPalettes.isolationValve(valve)) ??
+            MapPalettes.unknown;
+      case MapColorBy.section:
+        return MapPalettes.section(tree.section);
+      case MapColorBy.health:
+        final status = TreeHealthStatus.fromJson(tree.health);
+        if (status == TreeHealthStatus.healthy) {
+          final checked = tree.lastInspectedAt;
+          final today = now ?? DateTime.now();
+          if (checked == null || today.difference(checked) > checkWindow) {
+            return MapPalettes.notChecked;
+          }
+        }
+        return status.visual.color;
+    }
+  }
 
   FarmMapSizes get _sizes =>
       FarmMapSizes(zoom: zoom, treeGap: FarmMapSizes.treeGapFor(map));
@@ -292,8 +347,13 @@ class FarmMapPainter extends CustomPainter {
       final dim =
           highlightZoneUuids != null ? !selected : _dimmed(valve.section);
       final zone = valve.isZoneControl;
-      final fill =
-          zone ? (valve.color ?? AppColors.waterMain) : const Color(0xFF32424E);
+      // Coloured by valve, each isolation valve wears its trees' colour.
+      final fill = zone
+          ? (valve.color ?? AppColors.waterMain)
+          : (colorBy == MapColorBy.isolationValve
+                  ? MapPalettes.isolationValve(valve.assetId)
+                  : null) ??
+              const Color(0xFF32424E);
       final radius =
           (zone ? valveRadius : valveRadius * 0.83) * (selected ? 1.5 : 1);
       final center = projected.point;
@@ -423,6 +483,7 @@ class FarmMapPainter extends CustomPainter {
       if (issueMode && showIssueMatchesOnly && !hasIssue && !selected) continue;
       final outsideZone = highlightZoneUuids != null &&
           !highlightZoneUuids!.contains(projected.tree.zoneId);
+      final treeColor = treeColorFor(projected.tree, colorBy, map, now: now);
       // A tree with an issue is one dot in its severity colour: no ring or
       // badge reaching over its neighbours (owner decision 2026-10-19).
       final radius = selected
@@ -444,8 +505,8 @@ class FarmMapPainter extends CustomPainter {
           ..color = hasIssue
               ? marker.color
               : outsideZone || issueMode
-                  ? projected.tree.color.withOpacity(0.15)
-                  : projected.tree.color,
+                  ? treeColor.withOpacity(0.15)
+                  : treeColor,
       );
       if (!selected) {
         canvas.drawCircle(
@@ -643,7 +704,9 @@ class FarmMapPainter extends CustomPainter {
       oldDelegate.highlightLine != highlightLine ||
       oldDelegate.issueMarkers != issueMarkers ||
       oldDelegate.showIssueMatchesOnly != showIssueMatchesOnly ||
-      oldDelegate.zoom != zoom;
+      oldDelegate.zoom != zoom ||
+      oldDelegate.colorBy != colorBy ||
+      oldDelegate.now != now;
 
   @override
   bool shouldRebuildSemantics(covariant FarmMapPainter oldDelegate) =>
