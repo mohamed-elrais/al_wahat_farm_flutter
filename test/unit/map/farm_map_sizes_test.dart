@@ -58,4 +58,11 @@ void main() {
     expect(at(3).showIssueCounts, isTrue);
     expect(at(3).issueTreeRadius, greaterThan(at(3).treeRadius));
   });
+
+  test('planned pits are tiny next to trees', () {
+    for (final zoom in <double>[0.5, 2, 8]) {
+      expect(at(zoom).plannedPitRadius, lessThan(at(zoom).treeRadius / 2));
+    }
+    expect(at(8).plannedPitRadius * 8, closeTo(2.5, 1e-9));
+  });
 }

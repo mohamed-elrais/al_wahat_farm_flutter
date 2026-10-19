@@ -483,6 +483,16 @@ class FarmMapPainter extends CustomPainter {
         PlantingPitStatus.completed => AppColors.green,
         PlantingPitStatus.cancelled => const Color(0xFF9D9A93),
       };
+      // 1,876 planned pits fill the empty ground: tiny faint dots there,
+      // rings only once work starts (owner decision 2026-10-19).
+      if (projected.pit.status == PlantingPitStatus.planned && !selected) {
+        canvas.drawCircle(
+          projected.point,
+          sizes.plannedPitRadius,
+          Paint()..color = color.withOpacity(0.35),
+        );
+        continue;
+      }
       final radius = sizes.pitRadius * (selected ? 1.5 : 1);
       if (selected) {
         canvas.drawCircle(
@@ -659,6 +669,7 @@ class FarmMapSizes {
   double get issueTreeRadius => treeRadius * 1.2;
   double get selectedTreeRadius => treeRadius * 1.5;
   double get pitRadius => treeRadius * 0.75;
+  double get plannedPitRadius => px((gapPx * 0.08).clamp(0.7, 2.5));
   double get valveRadius => px((gapPx * 0.45).clamp(2.0, 6.0));
   double get riserRadius => px((gapPx * 0.2).clamp(0.9, 3.0));
   double get flushValveRadius => px((gapPx * 0.3).clamp(1.2, 4.5));
