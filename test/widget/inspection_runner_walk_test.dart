@@ -192,7 +192,10 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.text('Next: ${step.next.map((item) => item.treeCode).join(' · ')}'),
+      find.text(
+        'Next: ${step.next.map((item) => item.treeCode).join(' · ')}',
+        skipOffstage: false,
+      ),
       findsOneWidget,
     );
     expect(find.text('Healthy'), findsNWidgets(2));

@@ -90,6 +90,14 @@ class InspectionWalkMap extends StatelessWidget {
         ),
       );
 
+  /// The height at [width] that the section fills edge to edge, north up.
+  static double heightFor(
+    InspectionWalk walk,
+    double width, [
+    WalkNetwork? network,
+  ]) =>
+      _WalkGeometry.heightFor(walk, width, network);
+
   static double _viewerScale(BuildContext context) =>
       context
           .findAncestorWidgetOfExactType<InteractiveViewer>()
@@ -107,35 +115,16 @@ class _WalkGeometry {
     Size size, [
     WalkNetwork? network,
   ]) {
-    final located = walk.items
-        .where((item) => item.latitude != null && item.longitude != null)
-        .toList(growable: false);
+    final located = _located(walk);
     if (located.isEmpty) {
       return _WalkGeometry._(walk, located, 0, 0, 1, 1, Offset.zero, size);
     }
-    final latitude0 =
-        located.map((item) => item.latitude!).reduce((a, b) => a + b) /
-            located.length;
-    final longitude0 =
-        located.map((item) => item.longitude!).reduce((a, b) => a + b) /
-            located.length;
-    final cosine = math.cos(latitude0 * math.pi / 180);
-    // The section's valves and lines often sit just past the tree rows.
-    final points = <Offset>[
-      for (final item in located)
-        _meters(item.latitude!, item.longitude!, latitude0, longitude0, cosine),
-      if (network != null)
-        for (final point in network.landmarks)
-          _meters(
-              point.latitude, point.longitude, latitude0, longitude0, cosine),
-    ];
-    final minX = points.map((p) => p.dx).reduce(math.min);
-    final maxX = points.map((p) => p.dx).reduce(math.max);
-    final minY = points.map((p) => p.dy).reduce(math.min);
-    final maxY = points.map((p) => p.dy).reduce(math.max);
-    const padding = 16.0;
-    final width = math.max(maxX - minX, 1.0);
-    final height = math.max(maxY - minY, 1.0);
+    final (latitude0, longitude0, cosine) = _reference(located);
+    final bounds = _bounds(located, network, latitude0, longitude0, cosine);
+    final minX = bounds.left;
+    final minY = bounds.top;
+    final width = math.max(bounds.width, 1.0);
+    final height = math.max(bounds.height, 1.0);
     final scale = math.max(
       0.01,
       math.min(
@@ -172,6 +161,64 @@ class _WalkGeometry {
   final double scale;
   final Offset origin;
   final Size size;
+
+  static const padding = 12.0;
+
+  static List<InspectionRouteItem> _located(InspectionWalk walk) => walk.items
+      .where((item) => item.latitude != null && item.longitude != null)
+      .toList(growable: false);
+
+  static (double, double, double) _reference(
+    List<InspectionRouteItem> located,
+  ) {
+    final latitude0 =
+        located.map((item) => item.latitude!).reduce((a, b) => a + b) /
+            located.length;
+    final longitude0 =
+        located.map((item) => item.longitude!).reduce((a, b) => a + b) /
+            located.length;
+    return (latitude0, longitude0, math.cos(latitude0 * math.pi / 180));
+  }
+
+  /// The drawn area in metres, y pointing north.
+  static Rect _bounds(
+    List<InspectionRouteItem> located,
+    WalkNetwork? network,
+    double latitude0,
+    double longitude0,
+    double cosine,
+  ) {
+    // The section's valves and lines often sit just past the tree rows.
+    final points = <Offset>[
+      for (final item in located)
+        _meters(item.latitude!, item.longitude!, latitude0, longitude0, cosine),
+      if (network != null)
+        for (final point in network.landmarks)
+          _meters(
+              point.latitude, point.longitude, latitude0, longitude0, cosine),
+    ];
+    return Rect.fromLTRB(
+      points.map((p) => p.dx).reduce(math.min),
+      points.map((p) => p.dy).reduce(math.min),
+      points.map((p) => p.dx).reduce(math.max),
+      points.map((p) => p.dy).reduce(math.max),
+    );
+  }
+
+  /// The canvas height at [width] that the section fills edge to edge.
+  static double heightFor(
+    InspectionWalk walk,
+    double width, [
+    WalkNetwork? network,
+  ]) {
+    final located = _located(walk);
+    if (located.isEmpty) return width / 2;
+    final (latitude0, longitude0, cosine) = _reference(located);
+    final bounds = _bounds(located, network, latitude0, longitude0, cosine);
+    final inner = width - padding * 2;
+    return inner * math.max(bounds.height, 1.0) / math.max(bounds.width, 1.0) +
+        padding * 2;
+  }
 
   static Offset _meters(
     double latitude,

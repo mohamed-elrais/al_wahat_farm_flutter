@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:al_wahat_farm_flutter/app/theme/app_tokens.dart';
 import 'package:al_wahat_farm_flutter/app/theme/app_visuals.dart';
@@ -573,81 +574,86 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           if (walk.hasCoordinates) ...<Widget>[
+            // The whole card width, as tall as the section's shape needs,
+            // within a third of the screen so the trees stay close below.
             LayoutBuilder(
               builder: (context, constraints) => SizedBox(
-                height: constraints.maxWidth >= 600 ? 260 : 180,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () => _openMap(canJump: canJump),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: AppColors.paper,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: AppColors.line),
-                          ),
-                          child: ValueListenableBuilder<LocationFix?>(
-                            valueListenable: _location.fix,
-                            builder: (context, fix, _) => InspectionWalkMap(
-                              key: const Key('inspection-walk-map'),
-                              walk: walk,
-                              marks: _marks,
-                              network: _walkNetwork,
-                              currentStation: station,
-                              fix: fix,
-                              semanticsLabel: l10n.inspectionMapSemantics(
-                                station,
-                                walk.stations.length,
-                              ),
-                            ),
-                          ),
+                height: InspectionWalkMap.heightFor(
+                  walk,
+                  constraints.maxWidth,
+                  _walkNetwork,
+                ).clamp(
+                  200.0,
+                  math.max(200.0, MediaQuery.sizeOf(context).height * 0.32),
+                ),
+                child: GestureDetector(
+                  onTap: () => _openMap(canJump: canJump),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: AppColors.paper,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.line),
+                    ),
+                    child: ValueListenableBuilder<LocationFix?>(
+                      valueListenable: _location.fix,
+                      builder: (context, fix, _) => InspectionWalkMap(
+                        key: const Key('inspection-walk-map'),
+                        walk: walk,
+                        marks: _marks,
+                        network: _walkNetwork,
+                        currentStation: station,
+                        fix: fix,
+                        semanticsLabel: l10n.inspectionMapSemantics(
+                          station,
+                          walk.stations.length,
                         ),
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    Column(
-                      children: <Widget>[
-                        IconButton.outlined(
-                          key: const Key('inspection-location-toggle'),
-                          tooltip: _location.isOn
-                              ? l10n.locationHide
-                              : l10n.locationShow,
-                          isSelected: _location.isOn,
-                          onPressed: () => _location.toggle(
-                            AppServicesScope.maybeOf(context)?.cacheStore,
-                          ),
-                          icon: const Icon(Icons.location_searching),
-                          selectedIcon: const Icon(Icons.my_location),
-                        ),
-                        const SizedBox(height: 4),
-                        IconButton.outlined(
-                          key: const Key('inspection-open-map'),
-                          tooltip: l10n.inspectionOpenMap,
-                          onPressed: () => _openMap(canJump: canJump),
-                          icon: const Icon(Icons.open_in_full),
-                        ),
-                      ],
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
           ],
-          Text(
-            l10n.inspectionAislePosition(
-              step.aisle,
-              step.aisleCount,
-              step.stationInAisle,
-              step.stationsInAisle,
-            ),
-            key: const Key('inspection-aisle-position'),
-            style: Theme.of(context)
-                .textTheme
-                .titleSmall
-                ?.copyWith(fontWeight: FontWeight.w700),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  l10n.inspectionAislePosition(
+                    step.aisle,
+                    step.aisleCount,
+                    step.stationInAisle,
+                    step.stationsInAisle,
+                  ),
+                  key: const Key('inspection-aisle-position'),
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleSmall
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+              if (walk.hasCoordinates) ...<Widget>[
+                const SizedBox(width: 6),
+                IconButton.outlined(
+                  key: const Key('inspection-location-toggle'),
+                  tooltip:
+                      _location.isOn ? l10n.locationHide : l10n.locationShow,
+                  isSelected: _location.isOn,
+                  onPressed: () => _location.toggle(
+                    AppServicesScope.maybeOf(context)?.cacheStore,
+                  ),
+                  icon: const Icon(Icons.location_searching),
+                  selectedIcon: const Icon(Icons.my_location),
+                ),
+                const SizedBox(width: 4),
+                IconButton.outlined(
+                  key: const Key('inspection-open-map'),
+                  tooltip: l10n.inspectionOpenMap,
+                  onPressed: () => _openMap(canJump: canJump),
+                  icon: const Icon(Icons.open_in_full),
+                ),
+              ],
+            ],
           ),
           if (_location.isOn)
             ValueListenableBuilder<LocationFix?>(
