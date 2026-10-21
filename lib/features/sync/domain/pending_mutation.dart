@@ -16,7 +16,11 @@ enum PendingMutationKind {
   createInspection,
   setInspectionStatus,
   saveInspectionStation,
-  submitInspection;
+  submitInspection,
+
+  /// A tree's grade or the owner's offshoot count (TREES_AND_WALK_PLAN.md).
+  setTreeGrade,
+  setTreeOffshoots;
 
   factory PendingMutationKind.fromWire(String value) => switch (value) {
         'start_task' => startTask,
@@ -34,6 +38,8 @@ enum PendingMutationKind {
         'set_inspection_status' => setInspectionStatus,
         'save_inspection_station' => saveInspectionStation,
         'submit_inspection' => submitInspection,
+        'set_tree_grade' => setTreeGrade,
+        'set_tree_offshoots' => setTreeOffshoots,
         _ => throw FormatException('Unknown mutation kind: $value'),
       };
 
@@ -53,6 +59,8 @@ enum PendingMutationKind {
         setInspectionStatus => 'set_inspection_status',
         saveInspectionStation => 'save_inspection_station',
         submitInspection => 'submit_inspection',
+        setTreeGrade => 'set_tree_grade',
+        setTreeOffshoots => 'set_tree_offshoots',
       };
 }
 

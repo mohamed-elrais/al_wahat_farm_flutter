@@ -30,6 +30,9 @@ import 'package:al_wahat_farm_flutter/features/sync/presentation/sync_scope.dart
 import 'package:al_wahat_farm_flutter/features/tasks/data/task_evidence_service.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/domain/task_evidence.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/presentation/task_workspace_controller.dart';
+import 'package:al_wahat_farm_flutter/features/trees/data/tree_record_repository.dart';
+import 'package:al_wahat_farm_flutter/features/trees/presentation/tree_detail_sheet.dart';
+import 'package:al_wahat_farm_flutter/features/farm/domain/farm_hierarchy.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -71,6 +74,10 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
   final Map<String, PreparedTaskEvidence> _issuePhotos =
       <String, PreparedTaskEvidence>{};
   final Map<String, String> _savedPhotoPaths = <String, String>{};
+
+  /// Optional grades picked at this station, sent after it is saved
+  /// (TREES_AND_WALK_PLAN.md).
+  final Map<String, TreeGrade> _grades = <String, TreeGrade>{};
 
   final TaskEvidencePicker _evidencePicker = DeviceTaskEvidencePicker();
   InspectionDraftStore? _draftStore;
@@ -878,7 +885,9 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
               selectedCount: _selected[item.routeItem.treeId]!.length,
               originalCount: _original[item.routeItem.treeId]!.length,
               hasReport: _selected[item.routeItem.treeId]!.isNotEmpty ||
-                  _notes[item.routeItem.treeId]!.text.isNotEmpty,
+                  _notes[item.routeItem.treeId]!.text.isNotEmpty ||
+                  _grades.containsKey(item.routeItem.treeId),
+              grade: _grades[item.routeItem.treeId],
               onReport: () => _openIssueSheet(item.routeItem, session),
             ),
           ),
@@ -956,6 +965,16 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
                           onPhoto: (type) =>
                               refresh(_pickIssuePhoto(treeId, type)),
                           onNotesChanged: (_) => _scheduleDraftSave(),
+                          grade: _grades[treeId],
+                          currentGrade: _currentGrade(treeId),
+                          onGrade: (grade) => setSheet(() => setState(() {
+                                _touched = true;
+                                if (_grades[treeId] == grade) {
+                                  _grades.remove(treeId);
+                                } else {
+                                  _grades[treeId] = grade;
+                                }
+                              })),
                         ),
                       ),
                     ),
@@ -1184,6 +1203,7 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
       _draftDebounce?.cancel();
       await _draftStore?.clear(details.session.id, _stationIndex!);
       _draftDirty = false;
+      await _sendGrades(details, stationItems);
       for (final item in stationItems) {
         for (final type in TreeIssueType.values) {
           _issuePhotos.remove(_photoKey(item.routeItem.treeId, type));
@@ -1199,6 +1219,42 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Queues the grades picked at a saved station, after the station itself.
+  Future<void> _sendGrades(
+    InspectionDetails details,
+    List<InspectionSessionItem> stationItems,
+  ) async {
+    final records = TreeRecordScope.maybeOf(context);
+    final hierarchy = FarmHierarchyScope.maybeControllerOf(context);
+    final now = DateTime.now();
+    for (final item in stationItems) {
+      final treeId = item.routeItem.treeId;
+      final grade = _grades.remove(treeId);
+      if (grade == null || records == null) continue;
+      try {
+        await records.setGrade(
+          treeId: treeId,
+          grade: grade,
+          sessionId: details.session.id,
+          observedAt: now,
+        );
+        hierarchy?.showGrade(treeId, grade, now);
+      } catch (_) {
+        // The station is saved; a grade that can't be queued isn't worth
+        // stopping the walk for.
+      }
+    }
+  }
+
+  /// The tree's grade as the farm knows it.
+  TreeGrade? _currentGrade(String treeId) {
+    final hierarchy = FarmHierarchyScope.maybeOf(context)?.hierarchy;
+    for (final tree in hierarchy?.trees ?? const <FarmTreeRecord>[]) {
+      if (tree.id == treeId) return tree.grade;
+    }
+    return null;
   }
 
   String _photoKey(String treeId, TreeIssueType type) =>
@@ -1440,9 +1496,13 @@ class _TreeTile extends StatelessWidget {
     required this.originalCount,
     required this.hasReport,
     required this.onReport,
+    this.grade,
   });
 
   final InspectionRouteItem item;
+
+  /// A grade picked at this station, not saved yet.
+  final TreeGrade? grade;
   final int selectedCount;
   final int originalCount;
 
@@ -1497,6 +1557,17 @@ class _TreeTile extends StatelessWidget {
                   item.treeNumber?.toString() ?? '—',
                 ),
                 style: theme.textTheme.bodySmall,
+              ),
+            if (grade case final grade?)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: OptionLabel(
+                  grade.visual,
+                  grade.localizedLabel(l10n),
+                  key: Key('inspection-tile-grade-${item.treeId}'),
+                  size: 20,
+                  maxLines: 1,
+                ),
               ),
             if (originalCount > 0)
               Text(
@@ -1566,6 +1637,9 @@ class _IssueEditor extends StatelessWidget {
     required this.hasPhoto,
     required this.onPhoto,
     required this.onNotesChanged,
+    required this.grade,
+    required this.currentGrade,
+    required this.onGrade,
   });
 
   final InspectionRouteItem item;
@@ -1579,9 +1653,16 @@ class _IssueEditor extends StatelessWidget {
   final Future<void> Function(TreeIssueType) onPhoto;
   final ValueChanged<String> onNotesChanged;
 
+  /// The grade picked now, the tree's grade so far, and how to pick.
+  final TreeGrade? grade;
+  final TreeGrade? currentGrade;
+  final ValueChanged<TreeGrade> onGrade;
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final current = currentGrade;
     return KeyedSubtree(
       key: Key('inspection-editor-${item.treeId}'),
       child: Column(
@@ -1589,9 +1670,30 @@ class _IssueEditor extends StatelessWidget {
         children: <Widget>[
           Text(
             '${item.treeCode} · ${_sideLabel(context, item.side)}',
-            style: Theme.of(context).textTheme.titleMedium,
+            style: theme.textTheme.titleMedium,
           ),
           const SizedBox(height: 8),
+          // Optional: nothing is picked by default, so skipping costs no tap.
+          Row(
+            children: <Widget>[
+              Text(l10n.treeGradeOptional, style: theme.textTheme.titleSmall),
+              if (current != null) ...<Widget>[
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    l10n.treeGradeNow(current.localizedLabel(l10n)),
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 6),
+          KeyedSubtree(
+            key: Key('inspection-grade-${item.treeId}'),
+            child: TreeGradePicker(selected: grade, onChanged: onGrade),
+          ),
+          const SizedBox(height: 12),
           OptionTileGrid(
             children: <Widget>[
               for (final type in TreeIssueType.values)

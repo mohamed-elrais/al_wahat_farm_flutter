@@ -40,6 +40,34 @@ enum TreeHealthStatus {
       };
 }
 
+/// How well a tree is growing, separate from its health (owner decision
+/// 2026-10-21, TREES_AND_WALK_PLAN.md). Null on a tree means not graded.
+enum TreeGrade {
+  veryWeak,
+  weak,
+  average,
+  good,
+  excellent;
+
+  /// Null for a grade this app version doesn't know, so data still loads.
+  static TreeGrade? fromJson(String? value) => switch (value) {
+        'very_weak' => veryWeak,
+        'weak' => weak,
+        'average' => average,
+        'good' => good,
+        'excellent' => excellent,
+        _ => null,
+      };
+
+  String get wireValue => switch (this) {
+        veryWeak => 'very_weak',
+        weak => 'weak',
+        average => 'average',
+        good => 'good',
+        excellent => 'excellent',
+      };
+}
+
 class FarmSection {
   const FarmSection({
     required this.id,
@@ -159,12 +187,18 @@ class FarmTreeRecord {
     this.longitude,
     this.notes,
     this.lastInspectedAt,
+    this.grade,
+    this.gradeSetAt,
   });
 
   final String id;
   final String farmId;
   final String sectionId;
   final String? irrigationZoneId;
+
+  /// How well the tree is growing; null when not graded.
+  final TreeGrade? grade;
+  final DateTime? gradeSetAt;
 
   /// When an inspection last marked this tree inspected; null if never.
   final DateTime? lastInspectedAt;
@@ -202,6 +236,33 @@ class FarmTreeRecord {
         lastInspectedAt: json['last_inspected_at'] == null
             ? null
             : DateTime.parse(json['last_inspected_at']! as String),
+        grade: TreeGrade.fromJson(json['grade'] as String?),
+        gradeSetAt: json['grade_set_at'] == null
+            ? null
+            : DateTime.parse(json['grade_set_at']! as String),
+      );
+
+  /// This tree with a new grade, shown before the server confirms it.
+  FarmTreeRecord withGrade(TreeGrade grade, DateTime setAt) => FarmTreeRecord(
+        id: id,
+        farmId: farmId,
+        sectionId: sectionId,
+        treeCode: treeCode,
+        healthStatus: healthStatus,
+        type: type,
+        isActive: isActive,
+        createdAt: createdAt,
+        updatedAt: updatedAt,
+        irrigationZoneId: irrigationZoneId,
+        rowNumber: rowNumber,
+        treeNumber: treeNumber,
+        plantedOn: plantedOn,
+        latitude: latitude,
+        longitude: longitude,
+        notes: notes,
+        lastInspectedAt: lastInspectedAt,
+        grade: grade,
+        gradeSetAt: setAt,
       );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -209,6 +270,8 @@ class FarmTreeRecord {
         'farm_id': farmId,
         'section_id': sectionId,
         'last_inspected_at': lastInspectedAt?.toIso8601String(),
+        'grade': grade?.wireValue,
+        'grade_set_at': gradeSetAt?.toIso8601String(),
         'irrigation_zone_id': irrigationZoneId,
         'tree_code': treeCode,
         'row_number': rowNumber,

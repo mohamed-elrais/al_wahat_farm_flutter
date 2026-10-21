@@ -30,6 +30,7 @@ import 'package:al_wahat_farm_flutter/features/sync/domain/pending_mutation.dart
 import 'package:al_wahat_farm_flutter/features/sync/domain/sync_engine.dart';
 import 'package:al_wahat_farm_flutter/features/sync/presentation/sync_foreground_trigger.dart';
 import 'package:al_wahat_farm_flutter/features/sync/presentation/sync_scope.dart';
+import 'package:al_wahat_farm_flutter/features/trees/data/tree_record_repository.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/data/caching_task_repository.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/data/offline_task_repository.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/data/task_evidence_service.dart';
@@ -71,6 +72,7 @@ class _AuthenticatedGateState extends State<AuthenticatedGate> {
   TaskRepository? _taskRepository;
   IssueWorkspaceRepository? _issueWorkspaceRepository;
   InspectionRepository? _inspectionRepository;
+  TreeRecordRepository? _treeRecordRepository;
   SyncEngine? _syncEngine;
   SyncForegroundTrigger? _foregroundTrigger;
 
@@ -86,6 +88,7 @@ class _AuthenticatedGateState extends State<AuthenticatedGate> {
     final base = SupabaseTaskRepository(client);
     final issueWorkspaceBase = SupabaseIssueWorkspaceRepository(client);
     final inspectionBase = SupabaseInspectionRepository(client);
+    final treeRecordBase = SupabaseTreeRecordRepository(client);
     if (services != null && store != null) {
       final caching = CachingTaskRepository(inner: base, store: store);
       final taskExecutor = TaskMutationExecutor(
@@ -140,6 +143,10 @@ class _AuthenticatedGateState extends State<AuthenticatedGate> {
           PendingMutationKind.setInspectionStatus: inspectionExecutor,
           PendingMutationKind.saveInspectionStation: inspectionExecutor,
           PendingMutationKind.submitInspection: inspectionExecutor,
+          PendingMutationKind.setTreeGrade:
+              TreeRecordMutationExecutor(treeRecordBase),
+          PendingMutationKind.setTreeOffshoots:
+              TreeRecordMutationExecutor(treeRecordBase),
         }),
         connectivity: services.connectivity,
         // Weak connections: try again on our own (INSPECTION_SPEED_PLAN.md).
@@ -178,8 +185,14 @@ class _AuthenticatedGateState extends State<AuthenticatedGate> {
         stationLocalStore: services.inspectionStationLocalStore,
         userId: client.auth.currentUser!.id,
       );
+      _treeRecordRepository = OfflineTreeRecordRepository(
+        inner: treeRecordBase,
+        outbox: services.outbox,
+        syncEngine: syncEngine,
+      );
     } else {
       _taskRepository = base;
+      _treeRecordRepository = treeRecordBase;
       _issueWorkspaceRepository = issueWorkspaceBase;
       _inspectionRepository = inspectionBase;
     }
@@ -244,20 +257,24 @@ class _AuthenticatedGateState extends State<AuthenticatedGate> {
                 child: InspectionRepositoryScope(
                   repository: _inspectionRepository ??
                       SupabaseInspectionRepository(Supabase.instance.client),
-                  child: TaskWorkspaceProvider(
-                    farmId: context.selectedMembership.farm.id,
-                    syncEngine: _syncEngine,
-                    repository: _taskRepository ??
-                        SupabaseTaskRepository(Supabase.instance.client),
-                    child: NotificationsProvider(
-                      child: _withDashboard(
-                        context,
-                        _syncEngine == null
-                            ? widget.child
-                            : SyncScope(
-                                engine: _syncEngine!,
-                                child: widget.child,
-                              ),
+                  child: TreeRecordScope(
+                    repository: _treeRecordRepository ??
+                        SupabaseTreeRecordRepository(Supabase.instance.client),
+                    child: TaskWorkspaceProvider(
+                      farmId: context.selectedMembership.farm.id,
+                      syncEngine: _syncEngine,
+                      repository: _taskRepository ??
+                          SupabaseTaskRepository(Supabase.instance.client),
+                      child: NotificationsProvider(
+                        child: _withDashboard(
+                          context,
+                          _syncEngine == null
+                              ? widget.child
+                              : SyncScope(
+                                  engine: _syncEngine!,
+                                  child: widget.child,
+                                ),
+                        ),
                       ),
                     ),
                   ),

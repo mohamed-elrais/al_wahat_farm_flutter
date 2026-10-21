@@ -230,6 +230,23 @@ extension TreeHealthStatusVisual on TreeHealthStatus {
       };
 }
 
+/// Grades run from red-brown (very weak) to deep green (excellent), with
+/// arrows that say the order without colour (TREES_AND_WALK_PLAN.md).
+extension TreeGradeVisual on TreeGrade {
+  OptionVisual get visual => switch (this) {
+        TreeGrade.veryWeak => const OptionVisual(
+            Icons.keyboard_double_arrow_down, Color(0xFF8E3B2E)),
+        TreeGrade.weak =>
+          const OptionVisual(Icons.keyboard_arrow_down, Color(0xFFD9822B)),
+        TreeGrade.average =>
+          const OptionVisual(Icons.drag_handle, Color(0xFFB8963A)),
+        TreeGrade.good =>
+          const OptionVisual(Icons.keyboard_arrow_up, Color(0xFF6FA83A)),
+        TreeGrade.excellent => const OptionVisual(
+            Icons.keyboard_double_arrow_up, Color(0xFF1B5E20)),
+      };
+}
+
 extension IssueSeverityVisual on IssueSeverity {
   OptionVisual get visual => _severity(index);
 }

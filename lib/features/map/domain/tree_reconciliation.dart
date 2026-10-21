@@ -152,6 +152,7 @@ class FarmMapComposer {
           type: record.type,
           color: color ?? fallbackTreeColor,
           lastInspectedAt: record.lastInspectedAt,
+          grade: record.grade,
         ),
       );
       treeCounts.update(section.code, (count) => count + 1, ifAbsent: () => 1);

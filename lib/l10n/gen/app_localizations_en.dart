@@ -1260,6 +1260,78 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapColorByHealth => 'Tree health';
 
   @override
+  String get mapColorByGrade => 'Grade';
+
+  @override
+  String get treeGrade => 'Grade';
+
+  @override
+  String get treeGradeVeryWeak => 'Very weak';
+
+  @override
+  String get treeGradeWeak => 'Weak';
+
+  @override
+  String get treeGradeAverage => 'Average';
+
+  @override
+  String get treeGradeGood => 'Good';
+
+  @override
+  String get treeGradeExcellent => 'Excellent';
+
+  @override
+  String get treeGradeNone => 'Not graded';
+
+  @override
+  String treeGradeSetOn(String date) {
+    return 'Graded $date';
+  }
+
+  @override
+  String get treeGradeChoose => 'Choose the grade';
+
+  @override
+  String get treeGradeSaved => 'Grade saved. It syncs when there is internet.';
+
+  @override
+  String get treeGradeOptional => 'Grade (optional)';
+
+  @override
+  String treeGradeNow(String grade) {
+    return 'Now: $grade';
+  }
+
+  @override
+  String get treeOffshoots => 'Offshoots';
+
+  @override
+  String get treeOffshootsOwnerOnly => 'Only you can see this.';
+
+  @override
+  String get treeOffshootsNone => 'Not counted yet';
+
+  @override
+  String treeOffshootsLast(int count, String date) {
+    return '$count on $date';
+  }
+
+  @override
+  String get treeOffshootsSave => 'Save count';
+
+  @override
+  String get treeOffshootsSaved => 'Offshoots saved. They sync when there is internet.';
+
+  @override
+  String get treeOffshootsLoadFailed => 'The last count needs the internet.';
+
+  @override
+  String get treeOffshootsDecrease => 'One fewer';
+
+  @override
+  String get treeOffshootsIncrease => 'One more';
+
+  @override
   String get mapLegendNotChecked => 'Not checked in 14 days';
 
   @override
@@ -2228,6 +2300,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get failedOpsKindInspection => 'Tree inspection action';
+
+  @override
+  String get failedOpsKindTreeGrade => 'Tree grade';
+
+  @override
+  String get failedOpsKindTreeOffshoots => 'Offshoot count';
 
   @override
   String get inspectionCreateUnavailable => 'Only farm managers can create inspections.';

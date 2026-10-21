@@ -112,6 +112,16 @@ extension TreeHealthStatusL10n on TreeHealthStatus {
       };
 }
 
+extension TreeGradeL10n on TreeGrade {
+  String localizedLabel(AppLocalizations l10n) => switch (this) {
+        TreeGrade.veryWeak => l10n.treeGradeVeryWeak,
+        TreeGrade.weak => l10n.treeGradeWeak,
+        TreeGrade.average => l10n.treeGradeAverage,
+        TreeGrade.good => l10n.treeGradeGood,
+        TreeGrade.excellent => l10n.treeGradeExcellent,
+      };
+}
+
 extension IssueSeverityL10n on IssueSeverity {
   String localizedLabel(AppLocalizations l10n) => switch (this) {
         IssueSeverity.low => l10n.priorityLow,

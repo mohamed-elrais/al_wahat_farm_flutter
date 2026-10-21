@@ -1,3 +1,4 @@
+import 'package:al_wahat_farm_flutter/features/farm/domain/farm_hierarchy.dart';
 import 'dart:ui';
 
 class GeoCoordinate {
@@ -81,6 +82,7 @@ class FarmTree {
     required this.type,
     required this.color,
     this.lastInspectedAt,
+    this.grade,
   });
 
   final String id;
@@ -95,6 +97,9 @@ class FarmTree {
 
   /// When an inspection last marked this tree; null if never or unknown.
   final DateTime? lastInspectedAt;
+
+  /// How well the tree is growing; null when not graded or unknown.
+  final TreeGrade? grade;
   final String type;
   final Color color;
 

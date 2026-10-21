@@ -42,6 +42,13 @@ class IconsGuideScreen extends StatelessWidget {
         ],
       ),
       (
+        l10n.treeGrade,
+        [
+          for (final v in TreeGrade.values)
+            (v.visual, v.localizedLabel(l10n)),
+        ],
+      ),
+      (
         l10n.iconsGuideSeverity,
         [
           for (final v in IssueSeverity.values)

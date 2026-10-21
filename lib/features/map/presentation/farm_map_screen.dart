@@ -30,6 +30,8 @@ import 'package:al_wahat_farm_flutter/features/trees/domain/tree_identity.dart';
 import 'package:al_wahat_farm_flutter/features/trees/presentation/tree_detail_sheet.dart';
 import 'package:flutter/foundation.dart';
 import 'package:al_wahat_farm_flutter/features/trees/data/tree_photo_repository.dart';
+import 'package:al_wahat_farm_flutter/features/trees/data/tree_record_repository.dart';
+import 'package:al_wahat_farm_flutter/shared/models/farm_role.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -539,6 +541,10 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
       tree,
       farmId: operational?.selectedMembership.farm.id,
       zoneLabel: _zoneLabel(tree),
+      gradeSetAt: hierarchy?.trees
+          .where((item) => item.id == tree.id)
+          .firstOrNull
+          ?.gradeSetAt,
     );
     final canManageTasks =
         operational?.selectedMembership.role.canManageTasks ?? false;
@@ -548,6 +554,9 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
             .toList(growable: false) ??
         const <TreeIssueSummary>[];
     final photos = _treePhotos;
+    final records = TreeRecordScope.maybeOf(context);
+    final hierarchyController = FarmHierarchyScope.maybeControllerOf(context);
+    final isOwner = operational?.selectedMembership.role == FarmRole.owner;
     showModalBottomSheet<void>(
       context: presentationContext ?? context,
       useRootNavigator: true,
@@ -561,6 +570,23 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
             : () => issueController.listTreeHistory(tree.id),
         loadPhotos:
             photos == null || !isLive ? null : () => photos.list(tree.id),
+        onSetGrade: records == null || !isLive || !canManageTasks
+            ? null
+            : (grade) async {
+                final now = DateTime.now();
+                await records.setGrade(
+                  treeId: tree.id,
+                  grade: grade,
+                  observedAt: now,
+                );
+                hierarchyController?.showGrade(tree.id, grade, now);
+              },
+        loadOffshoots: records == null || !isLive || !isOwner
+            ? null
+            : () => records.latestOffshoots(tree.id),
+        onSaveOffshoots: records == null || !isLive || !isOwner
+            ? null
+            : (count) => records.setOffshoots(treeId: tree.id, count: count),
         onOpenIssue: (issueId) {
           Navigator.of(sheetContext).pop();
           _leaveFullScreenIfOpen();
@@ -2580,6 +2606,10 @@ class _ColorByMenu extends StatelessWidget {
             TreeHealthStatus.yellowing.visual.color,
             MapPalettes.notChecked,
           ],
+        MapColorBy.grade => <Color>[
+            for (final grade in TreeGrade.values.reversed.take(4))
+              grade.visual.color,
+          ],
       };
 
   @override
@@ -2621,6 +2651,7 @@ String mapColorByLabel(AppLocalizations l10n, MapColorBy mode) =>
       MapColorBy.isolationValve => l10n.mapColorByValve,
       MapColorBy.section => l10n.mapColorBySection,
       MapColorBy.health => l10n.mapColorByHealth,
+      MapColorBy.grade => l10n.mapColorByGrade,
     };
 
 /// The key for the current colour-by mode; tap to open or close it.
@@ -2659,6 +2690,11 @@ class _ColorLegendState extends State<_ColorLegend> {
               if (status != TreeHealthStatus.inactive)
                 (status.visual.color, status.localizedLabel(l10n)),
             (MapPalettes.notChecked, l10n.mapLegendNotChecked),
+          ],
+        MapColorBy.grade => <(Color, String)>[
+            for (final grade in TreeGrade.values.reversed)
+              (grade.visual.color, grade.localizedLabel(l10n)),
+            (MapPalettes.notChecked, l10n.treeGradeNone),
           ],
       };
 

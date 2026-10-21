@@ -16,7 +16,7 @@ void main() {
 
   setUpAll(() async => map = await loadComposedFarmMap());
 
-  FarmTree tree(String health, {DateTime? checked}) {
+  FarmTree tree(String health, {DateTime? checked, TreeGrade? grade}) {
     final source = map.data.trees.first;
     return FarmTree(
       id: source.id,
@@ -31,8 +31,25 @@ void main() {
       type: source.type,
       color: source.color,
       lastInspectedAt: checked,
+      grade: grade,
     );
   }
+
+  test('grade: five colours from red-brown to deep green; grey ungraded', () {
+    final colors = <Color>[
+      for (final grade in TreeGrade.values)
+        FarmMapPainter.treeColorFor(
+            tree('healthy', grade: grade), MapColorBy.grade, map),
+    ];
+    expect(colors.toSet(), hasLength(5));
+    expect(colors.first, TreeGrade.veryWeak.visual.color);
+    expect(colors.last, TreeGrade.excellent.visual.color);
+    expect(
+      FarmMapPainter.treeColorFor(tree('healthy'), MapColorBy.grade, map),
+      MapPalettes.notChecked,
+    );
+    expect(MapColorBy.fromStorage('grade'), MapColorBy.grade);
+  });
 
   test('every tree with a zone sits on one of the ten mainline valves', () {
     final palette = MapPalettes.isolationValves.toSet();

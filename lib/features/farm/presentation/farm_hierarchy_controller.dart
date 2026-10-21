@@ -1,4 +1,5 @@
 import 'package:al_wahat_farm_flutter/features/farm/data/farm_hierarchy_repository.dart';
+import 'package:al_wahat_farm_flutter/features/farm/domain/farm_hierarchy.dart';
 import 'package:flutter/foundation.dart';
 
 sealed class FarmHierarchyState {
@@ -65,6 +66,28 @@ class FarmHierarchyController extends ChangeNotifier {
       if (generation != _generation || showing) return;
       _setState(FarmHierarchyFailure(error));
     }
+  }
+
+  /// Shows [grade] on a tree at once, before the server has it; the next
+  /// load brings the server's copy.
+  void showGrade(String treeId, TreeGrade grade, DateTime setAt) {
+    final current = _state;
+    if (current is! FarmHierarchyReady) return;
+    final hierarchy = current.snapshot.hierarchy;
+    if (!hierarchy.trees.any((tree) => tree.id == treeId)) return;
+    _setState(FarmHierarchyReady(FarmHierarchySnapshot(
+      hierarchy: FarmHierarchy(
+        farmId: hierarchy.farmId,
+        sections: hierarchy.sections,
+        zones: hierarchy.zones,
+        trees: <FarmTreeRecord>[
+          for (final tree in hierarchy.trees)
+            tree.id == treeId ? tree.withGrade(grade, setAt) : tree,
+        ],
+        plantingPits: hierarchy.plantingPits,
+      ),
+      source: current.snapshot.source,
+    )));
   }
 
   void _setState(FarmHierarchyState state) {

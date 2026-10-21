@@ -35,7 +35,8 @@ class SupabaseFarmHierarchyDataSource
   static const treeColumns =
       'id, farm_id, section_id, irrigation_zone_id, tree_code, row_number, '
       'tree_number, planted_on, latitude, longitude, health_status, type, '
-      'notes, is_active, created_at, updated_at, last_inspected_at';
+      'notes, is_active, created_at, updated_at, last_inspected_at, grade, '
+      'grade_set_at';
   static const plantingPitColumns =
       'id, farm_id, section_id, irrigation_zone_id, pit_code, row_number, '
       'pit_number, latitude, longitude, planned_for, status, marked_at, '

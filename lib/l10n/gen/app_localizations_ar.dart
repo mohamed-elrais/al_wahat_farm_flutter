@@ -1272,6 +1272,78 @@ class AppLocalizationsAr extends AppLocalizations {
   String get mapColorByHealth => 'صحة الشجرة';
 
   @override
+  String get mapColorByGrade => 'التقييم';
+
+  @override
+  String get treeGrade => 'التقييم';
+
+  @override
+  String get treeGradeVeryWeak => 'ضعيفة جدًا';
+
+  @override
+  String get treeGradeWeak => 'ضعيفة';
+
+  @override
+  String get treeGradeAverage => 'متوسطة';
+
+  @override
+  String get treeGradeGood => 'جيدة';
+
+  @override
+  String get treeGradeExcellent => 'ممتازة';
+
+  @override
+  String get treeGradeNone => 'غير مقيّمة';
+
+  @override
+  String treeGradeSetOn(String date) {
+    return 'قُيّمت في $date';
+  }
+
+  @override
+  String get treeGradeChoose => 'اختر التقييم';
+
+  @override
+  String get treeGradeSaved => 'حُفظ التقييم. سيُرسل عند توفر الإنترنت.';
+
+  @override
+  String get treeGradeOptional => 'التقييم (اختياري)';
+
+  @override
+  String treeGradeNow(String grade) {
+    return 'الحالي: $grade';
+  }
+
+  @override
+  String get treeOffshoots => 'الفسائل';
+
+  @override
+  String get treeOffshootsOwnerOnly => 'لا يراها غيرك.';
+
+  @override
+  String get treeOffshootsNone => 'لم تُعد بعد';
+
+  @override
+  String treeOffshootsLast(int count, String date) {
+    return '$count في $date';
+  }
+
+  @override
+  String get treeOffshootsSave => 'حفظ العدد';
+
+  @override
+  String get treeOffshootsSaved => 'حُفظ عدد الفسائل. سيُرسل عند توفر الإنترنت.';
+
+  @override
+  String get treeOffshootsLoadFailed => 'آخر عدّ يحتاج إلى الإنترنت.';
+
+  @override
+  String get treeOffshootsDecrease => 'أقل بواحدة';
+
+  @override
+  String get treeOffshootsIncrease => 'أكثر بواحدة';
+
+  @override
   String get mapLegendNotChecked => 'لم تُفحص منذ 14 يومًا';
 
   @override
@@ -2244,6 +2316,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get failedOpsKindInspection => 'إجراء فحص أشجار';
+
+  @override
+  String get failedOpsKindTreeGrade => 'تقييم شجرة';
+
+  @override
+  String get failedOpsKindTreeOffshoots => 'عدد الفسائل';
 
   @override
   String get inspectionCreateUnavailable => 'يمكن لمديري المزرعة فقط إنشاء الفحوصات.';

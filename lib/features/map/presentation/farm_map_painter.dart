@@ -16,7 +16,10 @@ enum MapColorBy {
   zone,
   isolationValve,
   section,
-  health;
+  health,
+
+  /// How well trees are growing (TREES_AND_WALK_PLAN.md).
+  grade;
 
   String get storageValue => name;
 
@@ -117,6 +120,8 @@ class FarmMapPainter extends CustomPainter {
           }
         }
         return status.visual.color;
+      case MapColorBy.grade:
+        return tree.grade?.visual.color ?? MapPalettes.notChecked;
     }
   }
 

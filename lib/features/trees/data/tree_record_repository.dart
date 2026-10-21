@@ -1,0 +1,253 @@
+import 'dart:async';
+
+import 'package:al_wahat_farm_flutter/core/errors/operation_failure.dart';
+import 'package:al_wahat_farm_flutter/features/farm/domain/farm_hierarchy.dart';
+import 'package:al_wahat_farm_flutter/features/sync/data/outbox_store.dart';
+import 'package:al_wahat_farm_flutter/features/sync/domain/mutation_executor.dart';
+import 'package:al_wahat_farm_flutter/features/sync/domain/pending_mutation.dart';
+import 'package:al_wahat_farm_flutter/features/sync/domain/sync_engine.dart';
+import 'package:flutter/widgets.dart';
+import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
+
+/// The owner's last offshoot count for a tree.
+class TreeOffshootCount {
+  const TreeOffshootCount({required this.count, required this.countedAt});
+
+  factory TreeOffshootCount.fromJson(Map<String, Object?> json) =>
+      TreeOffshootCount(
+        count: (json['offshoot_count']! as num).toInt(),
+        countedAt: DateTime.parse(json['counted_at']! as String),
+      );
+
+  final int count;
+  final DateTime countedAt;
+}
+
+/// A tree's grade and the owner's offshoot counts (TREES_AND_WALK_PLAN.md).
+abstract interface class TreeRecordRepository {
+  /// [sessionId] when graded during an inspection; [observedAt] is when it
+  /// was chosen on the phone.
+  Future<void> setGrade({
+    required String treeId,
+    required TreeGrade grade,
+    String? sessionId,
+    DateTime? observedAt,
+    String? opId,
+  });
+
+  /// Owner only.
+  Future<void> setOffshoots({
+    required String treeId,
+    required int count,
+    DateTime? countedAt,
+    String? opId,
+  });
+
+  /// Owner only; null when never counted.
+  Future<TreeOffshootCount?> latestOffshoots(String treeId);
+}
+
+class SupabaseTreeRecordRepository implements TreeRecordRepository {
+  const SupabaseTreeRecordRepository(this._client);
+
+  final SupabaseClient _client;
+
+  @override
+  Future<void> setGrade({
+    required String treeId,
+    required TreeGrade grade,
+    String? sessionId,
+    DateTime? observedAt,
+    String? opId,
+  }) =>
+      _guard(
+          () => _client.rpc<void>('set_tree_grade', params: <String, Object?>{
+                'p_tree_id': treeId,
+                'p_grade': grade.wireValue,
+                'p_session_id': sessionId,
+                'p_observed_at': observedAt?.toUtc().toIso8601String(),
+                'p_op_id': opId,
+              }));
+
+  @override
+  Future<void> setOffshoots({
+    required String treeId,
+    required int count,
+    DateTime? countedAt,
+    String? opId,
+  }) =>
+      _guard(() =>
+          _client.rpc<void>('set_tree_offshoots', params: <String, Object?>{
+            'p_tree_id': treeId,
+            'p_count': count,
+            'p_counted_at': countedAt?.toUtc().toIso8601String(),
+            'p_op_id': opId,
+          }));
+
+  @override
+  Future<TreeOffshootCount?> latestOffshoots(String treeId) => _guard(() async {
+        final rows = await _client
+            .from('tree_offshoot_counts')
+            .select('offshoot_count, counted_at')
+            .eq('tree_id', treeId)
+            .order('counted_at', ascending: false)
+            .limit(1);
+        return rows.isEmpty ? null : TreeOffshootCount.fromJson(rows.first);
+      });
+}
+
+Future<T> _guard<T>(Future<T> Function() operation) async {
+  try {
+    return await operation().timeout(const Duration(seconds: 15));
+  } on TimeoutException catch (error) {
+    throw OperationFailure(
+      OperationFailureKind.offline,
+      'The connection is too slow right now.',
+      cause: error,
+    );
+  } on http.ClientException catch (error) {
+    throw OperationFailure(
+      OperationFailureKind.offline,
+      'There is no connection right now.',
+      cause: error,
+    );
+  } on PostgrestException catch (error) {
+    throw switch (error.code) {
+      '42501' => OperationFailure(
+          OperationFailureKind.authorization, error.message,
+          cause: error),
+      '22023' => OperationFailure(
+          OperationFailureKind.invalidInput, error.message,
+          cause: error),
+      'P0002' => OperationFailure(OperationFailureKind.notFound, error.message,
+          cause: error),
+      _ => OperationFailure(OperationFailureKind.unexpected,
+          'The farm could not save this tree change.',
+          cause: error),
+    };
+  }
+}
+
+/// Saves on the phone first and sends in the background, like the
+/// inspection walk: a grade or count never waits for the internet.
+class OfflineTreeRecordRepository implements TreeRecordRepository {
+  OfflineTreeRecordRepository({
+    required TreeRecordRepository inner,
+    required OutboxStore outbox,
+    required SyncEngine syncEngine,
+    Uuid uuid = const Uuid(),
+    DateTime Function()? clock,
+  })  : _inner = inner,
+        _outbox = outbox,
+        _syncEngine = syncEngine,
+        _uuid = uuid,
+        _clock = clock ?? DateTime.now;
+
+  final TreeRecordRepository _inner;
+  final OutboxStore _outbox;
+  final SyncEngine _syncEngine;
+  final Uuid _uuid;
+  final DateTime Function() _clock;
+
+  Future<void> _queue(PendingMutationKind kind, Map<String, Object?> payload,
+      String? opId) async {
+    await _outbox.enqueue(PendingMutation(
+      opId: opId ?? _uuid.v4(),
+      kind: kind,
+      payload: payload,
+      createdAt: _clock().millisecondsSinceEpoch,
+    ));
+    unawaited(_syncEngine.refresh());
+    unawaited(_syncEngine.sync());
+  }
+
+  @override
+  Future<void> setGrade({
+    required String treeId,
+    required TreeGrade grade,
+    String? sessionId,
+    DateTime? observedAt,
+    String? opId,
+  }) =>
+      _queue(
+        PendingMutationKind.setTreeGrade,
+        <String, Object?>{
+          'treeId': treeId,
+          'grade': grade.wireValue,
+          'sessionId': sessionId,
+          'observedAt': (observedAt ?? _clock()).toUtc().toIso8601String(),
+        },
+        opId,
+      );
+
+  @override
+  Future<void> setOffshoots({
+    required String treeId,
+    required int count,
+    DateTime? countedAt,
+    String? opId,
+  }) =>
+      _queue(
+        PendingMutationKind.setTreeOffshoots,
+        <String, Object?>{
+          'treeId': treeId,
+          'count': count,
+          'countedAt': (countedAt ?? _clock()).toUtc().toIso8601String(),
+        },
+        opId,
+      );
+
+  @override
+  Future<TreeOffshootCount?> latestOffshoots(String treeId) =>
+      _inner.latestOffshoots(treeId);
+}
+
+/// Sends queued grades and offshoot counts.
+class TreeRecordMutationExecutor implements MutationExecutor {
+  const TreeRecordMutationExecutor(this._repository);
+
+  final TreeRecordRepository _repository;
+
+  @override
+  Future<void> execute(PendingMutation mutation) {
+    final payload = mutation.payload;
+    DateTime? at(String key) =>
+        payload[key] == null ? null : DateTime.parse(payload[key]! as String);
+    return switch (mutation.kind) {
+      PendingMutationKind.setTreeGrade => _repository.setGrade(
+          treeId: payload['treeId']! as String,
+          grade: TreeGrade.fromJson(payload['grade']! as String)!,
+          sessionId: payload['sessionId'] as String?,
+          observedAt: at('observedAt'),
+          opId: mutation.opId,
+        ),
+      PendingMutationKind.setTreeOffshoots => _repository.setOffshoots(
+          treeId: payload['treeId']! as String,
+          count: (payload['count']! as num).toInt(),
+          countedAt: at('countedAt'),
+          opId: mutation.opId,
+        ),
+      _ => throw StateError('Not a tree record mutation: ${mutation.kind}'),
+    };
+  }
+}
+
+/// Gives screens the app's [TreeRecordRepository].
+class TreeRecordScope extends InheritedWidget {
+  const TreeRecordScope({
+    required this.repository,
+    required super.child,
+    super.key,
+  });
+
+  final TreeRecordRepository repository;
+
+  static TreeRecordRepository? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<TreeRecordScope>()?.repository;
+
+  @override
+  bool updateShouldNotify(TreeRecordScope oldWidget) =>
+      oldWidget.repository != repository;
+}

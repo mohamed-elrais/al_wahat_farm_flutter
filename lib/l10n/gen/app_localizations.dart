@@ -2361,6 +2361,138 @@ abstract class AppLocalizations {
   /// **'Tree health'**
   String get mapColorByHealth;
 
+  /// No description provided for @mapColorByGrade.
+  ///
+  /// In en, this message translates to:
+  /// **'Grade'**
+  String get mapColorByGrade;
+
+  /// No description provided for @treeGrade.
+  ///
+  /// In en, this message translates to:
+  /// **'Grade'**
+  String get treeGrade;
+
+  /// No description provided for @treeGradeVeryWeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Very weak'**
+  String get treeGradeVeryWeak;
+
+  /// No description provided for @treeGradeWeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Weak'**
+  String get treeGradeWeak;
+
+  /// No description provided for @treeGradeAverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Average'**
+  String get treeGradeAverage;
+
+  /// No description provided for @treeGradeGood.
+  ///
+  /// In en, this message translates to:
+  /// **'Good'**
+  String get treeGradeGood;
+
+  /// No description provided for @treeGradeExcellent.
+  ///
+  /// In en, this message translates to:
+  /// **'Excellent'**
+  String get treeGradeExcellent;
+
+  /// No description provided for @treeGradeNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Not graded'**
+  String get treeGradeNone;
+
+  /// No description provided for @treeGradeSetOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Graded {date}'**
+  String treeGradeSetOn(String date);
+
+  /// No description provided for @treeGradeChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the grade'**
+  String get treeGradeChoose;
+
+  /// No description provided for @treeGradeSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Grade saved. It syncs when there is internet.'**
+  String get treeGradeSaved;
+
+  /// No description provided for @treeGradeOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Grade (optional)'**
+  String get treeGradeOptional;
+
+  /// No description provided for @treeGradeNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Now: {grade}'**
+  String treeGradeNow(String grade);
+
+  /// No description provided for @treeOffshoots.
+  ///
+  /// In en, this message translates to:
+  /// **'Offshoots'**
+  String get treeOffshoots;
+
+  /// No description provided for @treeOffshootsOwnerOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only you can see this.'**
+  String get treeOffshootsOwnerOnly;
+
+  /// No description provided for @treeOffshootsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Not counted yet'**
+  String get treeOffshootsNone;
+
+  /// No description provided for @treeOffshootsLast.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} on {date}'**
+  String treeOffshootsLast(int count, String date);
+
+  /// No description provided for @treeOffshootsSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save count'**
+  String get treeOffshootsSave;
+
+  /// No description provided for @treeOffshootsSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Offshoots saved. They sync when there is internet.'**
+  String get treeOffshootsSaved;
+
+  /// No description provided for @treeOffshootsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The last count needs the internet.'**
+  String get treeOffshootsLoadFailed;
+
+  /// No description provided for @treeOffshootsDecrease.
+  ///
+  /// In en, this message translates to:
+  /// **'One fewer'**
+  String get treeOffshootsDecrease;
+
+  /// No description provided for @treeOffshootsIncrease.
+  ///
+  /// In en, this message translates to:
+  /// **'One more'**
+  String get treeOffshootsIncrease;
+
   /// No description provided for @mapLegendNotChecked.
   ///
   /// In en, this message translates to:
@@ -4046,6 +4178,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tree inspection action'**
   String get failedOpsKindInspection;
+
+  /// No description provided for @failedOpsKindTreeGrade.
+  ///
+  /// In en, this message translates to:
+  /// **'Tree grade'**
+  String get failedOpsKindTreeGrade;
+
+  /// No description provided for @failedOpsKindTreeOffshoots.
+  ///
+  /// In en, this message translates to:
+  /// **'Offshoot count'**
+  String get failedOpsKindTreeOffshoots;
 
   /// No description provided for @inspectionCreateUnavailable.
   ///

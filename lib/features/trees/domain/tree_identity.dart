@@ -14,6 +14,8 @@ class TreeIdentity {
     this.treeNumber,
     this.latitude,
     this.longitude,
+    this.grade,
+    this.gradeSetAt,
   });
 
   final String id;
@@ -28,10 +30,15 @@ class TreeIdentity {
   final double? latitude;
   final double? longitude;
 
+  /// How well the tree is growing; null when not graded.
+  final TreeGrade? grade;
+  final DateTime? gradeSetAt;
+
   factory TreeIdentity.fromMapTree(
     FarmTree tree, {
     String? farmId,
     String? zoneLabel,
+    DateTime? gradeSetAt,
   }) =>
       TreeIdentity(
         id: tree.id,
@@ -45,6 +52,8 @@ class TreeIdentity {
         type: tree.type,
         latitude: tree.latitude,
         longitude: tree.longitude,
+        grade: tree.grade,
+        gradeSetAt: gradeSetAt,
       );
 
   static TreeIdentity? fromHierarchy(FarmHierarchy hierarchy, String treeId) {
@@ -77,6 +86,8 @@ class TreeIdentity {
       type: record.type,
       latitude: record.latitude,
       longitude: record.longitude,
+      grade: record.grade,
+      gradeSetAt: record.gradeSetAt,
     );
   }
 }

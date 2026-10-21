@@ -24,7 +24,9 @@ import 'package:al_wahat_farm_flutter/features/inspections/presentation/inspecti
 import 'package:al_wahat_farm_flutter/features/inspections/presentation/inspection_walk_map.dart';
 import 'package:al_wahat_farm_flutter/features/issues/domain/tree_issue_draft.dart';
 import 'package:al_wahat_farm_flutter/features/map/domain/farm_map_data.dart';
+import 'package:al_wahat_farm_flutter/features/farm/domain/farm_hierarchy.dart';
 import 'package:al_wahat_farm_flutter/features/sync/data/outbox_store.dart';
+import 'package:al_wahat_farm_flutter/features/trees/data/tree_record_repository.dart';
 import 'package:al_wahat_farm_flutter/features/sync/data/pending_photo_store.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/domain/task_evidence.dart';
 import 'package:al_wahat_farm_flutter/l10n/gen/app_localizations.dart';
@@ -60,6 +62,23 @@ class _Repository implements InspectionRepository {
   }) async {
     saved[stationIndex] = results;
   }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
+
+class _Grades implements TreeRecordRepository {
+  final grades = <String>[];
+
+  @override
+  Future<void> setGrade({
+    required String treeId,
+    required TreeGrade grade,
+    String? sessionId,
+    DateTime? observedAt,
+    String? opId,
+  }) async =>
+      grades.add('$treeId ${grade.wireValue} $sessionId');
 
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
@@ -622,6 +641,45 @@ void main() {
         .pumpWidget(_app(_Repository(_detailsAt(station)), store: store));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('inspection-map-north')), findsNothing);
+  });
+
+  testWidgets('an optional grade picked in the walk is sent after the station',
+      (tester) async {
+    phone(tester);
+    final station = aisleThree + 2;
+    final repository = _Repository(_detailsAt(station));
+    final records = _Grades();
+    await tester.pumpWidget(_app(
+      repository,
+      wrap: (runner) => TreeRecordScope(repository: records, child: runner),
+    ));
+    await tester.pumpAndSettle();
+    final tree = walk.station(station).first;
+    await tester.tap(find.byKey(Key('inspection-report-${tree.treeId}')));
+    await tester.pumpAndSettle();
+    // Nothing is picked until the inspector chooses.
+    final good = find.descendant(
+      of: find.byKey(Key('inspection-grade-${tree.treeId}')),
+      matching: find.byKey(const Key('tree-grade-good')),
+    );
+    expect(tester.widget<ChoiceChip>(good).selected, isFalse);
+    await tester.tap(good);
+    await tester.pumpAndSettle();
+    expect(tester.widget<ChoiceChip>(good).selected, isTrue);
+    await tester.tap(find.byKey(const Key('inspection-issue-done')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(Key('inspection-tile-grade-${tree.treeId}')),
+      findsOneWidget,
+    );
+    expect(records.grades, isEmpty);
+
+    await tester.tap(find.byKey(const Key('inspection-save-next')));
+    await tester.pumpAndSettle();
+    expect(repository.saved[station], isNotNull);
+    expect(records.grades, <String>['${tree.treeId} good session']);
+    // Healthy is still healthy: a grade is not an issue.
+    expect(repository.saved[station]!.every((r) => r.noNewIssueFound), isTrue);
   });
 
   testWidgets('a manager watching another inspector sees the walk map',

@@ -69,6 +69,8 @@ class TaskMutationExecutor implements MutationExecutor {
       case PendingMutationKind.setInspectionStatus:
       case PendingMutationKind.saveInspectionStation:
       case PendingMutationKind.submitInspection:
+      case PendingMutationKind.setTreeGrade:
+      case PendingMutationKind.setTreeOffshoots:
         // Routed to the issue / review executor by CompositeMutationExecutor.
         throw StateError('TaskMutationExecutor cannot run ${mutation.kind}');
     }

@@ -281,4 +281,6 @@ String _kindLabel(AppLocalizations l10n, PendingMutationKind kind) =>
       PendingMutationKind.saveInspectionStation ||
       PendingMutationKind.submitInspection =>
         l10n.failedOpsKindInspection,
+      PendingMutationKind.setTreeGrade => l10n.failedOpsKindTreeGrade,
+      PendingMutationKind.setTreeOffshoots => l10n.failedOpsKindTreeOffshoots,
     };

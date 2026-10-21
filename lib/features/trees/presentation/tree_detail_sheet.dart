@@ -8,6 +8,7 @@ import 'package:al_wahat_farm_flutter/features/farm/domain/farm_hierarchy.dart';
 import 'package:al_wahat_farm_flutter/features/issues/domain/issue_workspace.dart';
 import 'package:al_wahat_farm_flutter/features/issues/domain/tree_issue.dart';
 import 'package:al_wahat_farm_flutter/features/issues/domain/tree_issue_draft.dart';
+import 'package:al_wahat_farm_flutter/features/trees/data/tree_record_repository.dart';
 import 'package:al_wahat_farm_flutter/features/trees/domain/tree_identity.dart';
 import 'package:al_wahat_farm_flutter/features/trees/domain/tree_photo.dart';
 import 'package:al_wahat_farm_flutter/features/trees/presentation/tree_photos_screen.dart';
@@ -22,6 +23,9 @@ class TreeDetailSheet extends StatefulWidget {
     this.onOpenIssue,
     this.onAttachTask,
     this.loadPhotos,
+    this.onSetGrade,
+    this.loadOffshoots,
+    this.onSaveOffshoots,
     super.key,
   });
 
@@ -34,6 +38,13 @@ class TreeDetailSheet extends StatefulWidget {
 
   /// Every photo of the tree; null hides the Photos button.
   final Future<List<TreePhoto>> Function()? loadPhotos;
+
+  /// Grades the tree (owner and engineers); null shows the grade only.
+  final Future<void> Function(TreeGrade grade)? onSetGrade;
+
+  /// The owner's offshoot count; both null hide it (owner only).
+  final Future<TreeOffshootCount?> Function()? loadOffshoots;
+  final Future<void> Function(int count)? onSaveOffshoots;
 
   @override
   State<TreeDetailSheet> createState() => _TreeDetailSheetState();
@@ -94,6 +105,16 @@ class _TreeDetailSheetState extends State<TreeDetailSheet> {
               ),
               const SizedBox(height: 18),
               TreeDetailContent(tree: widget.tree),
+              const SizedBox(height: 16),
+              _GradeSection(tree: widget.tree, onSetGrade: widget.onSetGrade),
+              if (widget.loadOffshoots != null &&
+                  widget.onSaveOffshoots != null) ...<Widget>[
+                const SizedBox(height: 16),
+                _OffshootsSection(
+                  load: widget.loadOffshoots!,
+                  onSave: widget.onSaveOffshoots!,
+                ),
+              ],
               if (widget.activeIssues.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 18),
                 _ActiveIssues(
@@ -157,6 +178,288 @@ class _TreeDetailSheetState extends State<TreeDetailSheet> {
           ),
         ),
       );
+}
+
+/// The tree's grade, and for the owner and engineers five tiles to set it.
+class _GradeSection extends StatefulWidget {
+  const _GradeSection({required this.tree, required this.onSetGrade});
+
+  final TreeIdentity tree;
+  final Future<void> Function(TreeGrade grade)? onSetGrade;
+
+  @override
+  State<_GradeSection> createState() => _GradeSectionState();
+}
+
+class _GradeSectionState extends State<_GradeSection> {
+  late TreeGrade? _grade = widget.tree.grade;
+  late DateTime? _setAt = widget.tree.gradeSetAt;
+  bool _saving = false;
+
+  Future<void> _choose(TreeGrade grade) async {
+    final onSetGrade = widget.onSetGrade;
+    if (onSetGrade == null || _saving || grade == _grade) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final l10n = context.l10n;
+    setState(() => _saving = true);
+    try {
+      await onSetGrade(grade);
+      if (!mounted) return;
+      setState(() {
+        _grade = grade;
+        _setAt = DateTime.now();
+      });
+      messenger?.showSnackBar(SnackBar(content: Text(l10n.treeGradeSaved)));
+    } catch (error) {
+      messenger?.showSnackBar(SnackBar(content: Text('$error')));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final grade = _grade;
+    final setAt = _setAt;
+    return Column(
+      key: const Key('tree-grade'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            Text(l10n.treeGrade, style: theme.textTheme.titleMedium),
+            const SizedBox(width: 10),
+            Flexible(
+              child: grade == null
+                  ? Text(
+                      l10n.treeGradeNone,
+                      key: const Key('tree-grade-value'),
+                      style: const TextStyle(color: AppColors.muted),
+                    )
+                  : OptionLabel(
+                      grade.visual,
+                      grade.localizedLabel(l10n),
+                      key: const Key('tree-grade-value'),
+                      size: 26,
+                      maxLines: 1,
+                    ),
+            ),
+          ],
+        ),
+        if (grade != null && setAt != null)
+          Text(
+            l10n.treeGradeSetOn(
+              MaterialLocalizations.of(context)
+                  .formatShortDate(setAt.toLocal()),
+            ),
+            style: theme.textTheme.bodySmall,
+          ),
+        if (widget.onSetGrade != null) ...<Widget>[
+          const SizedBox(height: 8),
+          TreeGradePicker(
+            selected: grade,
+            onChanged: _saving ? null : _choose,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Five grade chips, very weak to excellent; used on the tree sheet and in
+/// the inspection.
+class TreeGradePicker extends StatelessWidget {
+  const TreeGradePicker({
+    required this.selected,
+    required this.onChanged,
+    super.key,
+  });
+
+  final TreeGrade? selected;
+  final ValueChanged<TreeGrade>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: <Widget>[
+        for (final grade in TreeGrade.values)
+          ChoiceChip(
+            key: Key('tree-grade-${grade.name}'),
+            selected: grade == selected,
+            showCheckmark: false,
+            avatar: Icon(
+              grade.visual.icon,
+              size: 18,
+              color: grade == selected ? Colors.white : grade.visual.color,
+            ),
+            selectedColor: grade.visual.color,
+            labelStyle: TextStyle(
+              color: grade == selected ? Colors.white : AppColors.ink,
+              fontWeight: FontWeight.w600,
+            ),
+            label: Text(grade.localizedLabel(l10n)),
+            onSelected: onChanged == null ? null : (_) => onChanged!(grade),
+          ),
+      ],
+    );
+  }
+}
+
+/// The owner's offshoot count: the last one, and − / + to record a new one.
+class _OffshootsSection extends StatefulWidget {
+  const _OffshootsSection({required this.load, required this.onSave});
+
+  final Future<TreeOffshootCount?> Function() load;
+  final Future<void> Function(int count) onSave;
+
+  @override
+  State<_OffshootsSection> createState() => _OffshootsSectionState();
+}
+
+class _OffshootsSectionState extends State<_OffshootsSection> {
+  static const _max = 50;
+  late final Future<TreeOffshootCount?> _last = widget.load().then((last) {
+    if (mounted && last != null && !_edited) {
+      setState(() => _count.text = '${last.count}');
+    }
+    return last;
+  });
+  final _count = TextEditingController(text: '0');
+  bool _edited = false;
+  bool _saving = false;
+  TreeOffshootCount? _saved;
+
+  @override
+  void dispose() {
+    _count.dispose();
+    super.dispose();
+  }
+
+  int get _value => (int.tryParse(_count.text.trim()) ?? 0).clamp(0, _max);
+
+  void _step(int delta) => setState(() {
+        _edited = true;
+        _count.text = '${(_value + delta).clamp(0, _max)}';
+      });
+
+  Future<void> _save() async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final l10n = context.l10n;
+    final value = _value;
+    setState(() => _saving = true);
+    try {
+      await widget.onSave(value);
+      if (!mounted) return;
+      setState(() {
+        _saved = TreeOffshootCount(count: value, countedAt: DateTime.now());
+        _edited = false;
+      });
+      messenger?.showSnackBar(
+        SnackBar(content: Text(l10n.treeOffshootsSaved)),
+      );
+    } catch (error) {
+      messenger?.showSnackBar(SnackBar(content: Text('$error')));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final material = MaterialLocalizations.of(context);
+    return Column(
+      key: const Key('tree-offshoots'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            Text(l10n.treeOffshoots, style: theme.textTheme.titleMedium),
+            const SizedBox(width: 8),
+            const Icon(Icons.lock_outline, size: 16, color: AppColors.muted),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                l10n.treeOffshootsOwnerOnly,
+                style: theme.textTheme.bodySmall,
+              ),
+            ),
+          ],
+        ),
+        FutureBuilder<TreeOffshootCount?>(
+          future: _last,
+          builder: (context, snapshot) {
+            final last = _saved ?? snapshot.data;
+            final String text;
+            if (last != null) {
+              text = l10n.treeOffshootsLast(
+                last.count,
+                material.formatShortDate(last.countedAt.toLocal()),
+              );
+            } else if (snapshot.hasError) {
+              text = l10n.treeOffshootsLoadFailed;
+            } else if (snapshot.connectionState != ConnectionState.done) {
+              text = '…';
+            } else {
+              text = l10n.treeOffshootsNone;
+            }
+            return Text(
+              text,
+              key: const Key('tree-offshoots-last'),
+              style: theme.textTheme.bodySmall,
+            );
+          },
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: <Widget>[
+            IconButton.outlined(
+              key: const Key('tree-offshoots-minus'),
+              tooltip: l10n.treeOffshootsDecrease,
+              onPressed: _value > 0 ? () => _step(-1) : null,
+              icon: const Icon(Icons.remove),
+            ),
+            const SizedBox(width: 6),
+            SizedBox(
+              width: 64,
+              child: TextField(
+                key: const Key('tree-offshoots-count'),
+                controller: _count,
+                textAlign: TextAlign.center,
+                keyboardType: TextInputType.number,
+                onChanged: (_) => setState(() => _edited = true),
+              ),
+            ),
+            const SizedBox(width: 6),
+            IconButton.outlined(
+              key: const Key('tree-offshoots-plus'),
+              tooltip: l10n.treeOffshootsIncrease,
+              onPressed: _value < _max ? () => _step(1) : null,
+              icon: const Icon(Icons.add),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton.tonal(
+                key: const Key('tree-offshoots-save'),
+                onPressed: _saving ? null : _save,
+                child: Text(
+                  l10n.treeOffshootsSave,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 class _ActiveIssues extends StatelessWidget {

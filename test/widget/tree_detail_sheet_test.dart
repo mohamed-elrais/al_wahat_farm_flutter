@@ -121,7 +121,10 @@ void main() {
     expect(find.byKey(const Key('tree-active-issues')), findsOneWidget);
     expect(find.text('Active issues (1)'), findsOneWidget);
     expect(find.text('Dripper problem'), findsOneWidget);
-    expect(find.text('Past issue occurrences'), findsOneWidget);
+    expect(
+      find.text('Past issue occurrences', skipOffstage: false),
+      findsOneWidget,
+    );
     await tester.scrollUntilVisible(
       find.text('Pest or disease'),
       160,
@@ -129,6 +132,7 @@ void main() {
     );
     expect(find.text('Pest or disease'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Dripper problem'));
     await tester.tap(find.text('Dripper problem'));
     expect(openedIssue, 'active-issue');
   });
