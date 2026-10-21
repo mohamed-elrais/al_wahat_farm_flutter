@@ -8,6 +8,7 @@ import 'package:al_wahat_farm_flutter/features/issues/domain/tree_issue_draft.da
 import 'package:al_wahat_farm_flutter/features/map/domain/farm_map_data.dart';
 import 'package:al_wahat_farm_flutter/features/map/domain/projected_map.dart';
 import 'package:al_wahat_farm_flutter/features/planting_pits/domain/planting_pit.dart';
+import 'package:al_wahat_farm_flutter/core/widgets/label_cache.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
@@ -124,6 +125,9 @@ class FarmMapPainter extends CustomPainter {
         return tree.grade?.visual.color ?? MapPalettes.notChecked;
     }
   }
+
+  /// Labels reused between paints: see [LabelCache] for why.
+  static final labels = LabelCache(capacity: 2500);
 
   FarmMapSizes get _sizes =>
       FarmMapSizes(zoom: zoom, treeGap: FarmMapSizes.treeGapFor(map));
@@ -474,8 +478,7 @@ class FarmMapPainter extends CustomPainter {
   void _drawTrees(Canvas canvas) {
     final sizes = _sizes;
     // Close in, each tree shows the number on its label, from its code
-    // (TREE-B-023 -> 23). One layout per distinct number.
-    final numbers = <String, TextPainter>{};
+    // (TREE-B-023 -> 23). One layout per number and size, kept in [labels].
     for (final projected in map.trees) {
       if (selectedSection != null &&
           projected.tree.section != selectedSection) {
@@ -537,20 +540,21 @@ class FarmMapPainter extends CustomPainter {
       if (sizes.showTreeNumbers && !(outsideZone || (issueMode && !hasIssue))) {
         final label = treeLabelNumber(projected.tree.code);
         if (label != null) {
-          final painter = numbers.putIfAbsent(
-            label,
+          final fontSize = sizes.px(9);
+          final painter = labels.get(
+            '$label|$fontSize',
             () => TextPainter(
               text: TextSpan(
                 text: label,
                 style: TextStyle(
-                  fontSize: sizes.px(9),
+                  fontSize: fontSize,
                   fontWeight: FontWeight.w700,
                   color: AppColors.muted,
                   fontFamilyFallback: const <String>['Roboto'],
                 ),
               ),
               textDirection: TextDirection.ltr,
-            )..layout(),
+            ),
           );
           painter.paint(
             canvas,
@@ -627,22 +631,24 @@ class FarmMapPainter extends CustomPainter {
     FontWeight weight,
     Color color,
   ) {
-    final painter = TextPainter(
-      text: TextSpan(
-        text: text,
-        // The web renderer (CanvasKit, Flutter 3.13) checks glyph coverage
-        // only against the style's own families; with none it treats any
-        // non-ASCII label such as '—' as missing and downloads a Noto font
-        // from Google. Naming the bundled Roboto keeps the map offline-safe.
-        style: TextStyle(
-          fontSize: size,
-          fontWeight: weight,
-          color: color,
-          fontFamilyFallback: const <String>['Roboto'],
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
+    final painter = labels.get(
+        '$text|$size|${weight.index}|${color.value}',
+        () => TextPainter(
+              text: TextSpan(
+                text: text,
+                // The web renderer (CanvasKit, Flutter 3.13) checks glyph coverage
+                // only against the style's own families; with none it treats any
+                // non-ASCII label such as '—' as missing and downloads a Noto font
+                // from Google. Naming the bundled Roboto keeps the map offline-safe.
+                style: TextStyle(
+                  fontSize: size,
+                  fontWeight: weight,
+                  color: color,
+                  fontFamilyFallback: const <String>['Roboto'],
+                ),
+              ),
+              textDirection: TextDirection.ltr,
+            ));
     painter.paint(
       canvas,
       center - Offset(painter.width / 2, painter.height / 2),

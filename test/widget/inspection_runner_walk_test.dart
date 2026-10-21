@@ -491,6 +491,47 @@ void main() {
     );
   });
 
+  testWidgets('zooming and GPS redraws reuse tree number labels',
+      (tester) async {
+    // On the iPhone, new labels on every paint ran Safari out of memory.
+    phone(tester);
+    final station = aisleThree + 1;
+    final fixes = StreamController<LocationFix>();
+    addTearDown(fixes.close);
+    final store = InMemoryCacheStore();
+    await store.write(LocationPreference.storageKey, 'true');
+    await tester.pumpWidget(_app(
+      _Repository(_detailsAt(station)),
+      location: _Location(fixes.stream),
+      store: store,
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('inspection-open-map')));
+    await tester.pumpAndSettle();
+    final viewer = tester.widget<InteractiveViewer>(
+      find.byKey(const Key('inspection-walk-map-viewer')),
+    );
+    InspectionWalkMap.numberLabels.clear();
+    for (final zoom in <double>[3, 4, 5, 6, 7, 8, 3]) {
+      viewer.transformationController!.value = Matrix4.identity()
+        ..scale(zoom);
+      await tester.pump();
+    }
+    final afterZoom = InspectionWalkMap.numberLabels.length;
+    // A halo and a fill per distinct number and kind, never per paint.
+    expect(afterZoom, greaterThan(0));
+    expect(afterZoom, lessThanOrEqualTo(2 * (_route.treeCount + 2)));
+    for (var index = 0; index < 5; index++) {
+      fixes.add(LocationFix(
+        latitude: walk.station(station).first.latitude!,
+        longitude: walk.station(station).first.longitude! + index * 1e-6,
+        accuracyMeters: 5,
+      ));
+      await tester.pump();
+    }
+    expect(InspectionWalkMap.numberLabels.length, afterZoom);
+  });
+
   testWidgets('the full map walks: trees, next and back in the panel',
       (tester) async {
     phone(tester);

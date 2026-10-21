@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:al_wahat_farm_flutter/app/theme/app_tokens.dart';
 import 'package:al_wahat_farm_flutter/core/l10n/l10n.dart';
 import 'package:al_wahat_farm_flutter/core/location/location_service.dart';
+import 'package:al_wahat_farm_flutter/core/widgets/label_cache.dart';
 import 'package:al_wahat_farm_flutter/features/inspections/domain/inspection_route.dart';
 import 'package:al_wahat_farm_flutter/features/inspections/domain/inspection_walk.dart';
 import 'package:al_wahat_farm_flutter/features/inspections/domain/walk_network.dart';
@@ -143,6 +144,10 @@ class InspectionWalkMap extends StatefulWidget {
       points.map((p) => p.dy).reduce(math.max),
     ).inflate(_WalkGeometry.padding);
   }
+
+  /// The tree number labels shared by every walk map.
+  @visibleForTesting
+  static LabelCache get numberLabels => _WalkPainter.numberLabels;
 
   @override
   State<InspectionWalkMap> createState() => _InspectionWalkMapState();
@@ -679,6 +684,10 @@ class _WalkPainter extends CustomPainter {
     if (fix != null) _you(canvas, geometry, fix);
   }
 
+  /// Tree numbers, laid out once at their on-screen size and reused: see
+  /// [LabelCache] for why they must not be made on every paint.
+  static final numberLabels = LabelCache(capacity: 1200);
+
   /// The tree's number under its dot, upright and the same size on screen
   /// at any zoom, with a white halo to read over lines and dots.
   void _number(
@@ -690,32 +699,38 @@ class _WalkPainter extends CustomPainter {
   }) {
     final label = FarmMapPainter.treeLabelNumber(item.treeCode);
     if (label == null) return;
-    final fontSize = (current ? 11.0 : 9.5) / zoom;
-    TextPainter layout(Paint? foreground) => TextPainter(
+    TextPainter layout({required bool halo}) => TextPainter(
           text: TextSpan(
             text: label,
             style: TextStyle(
-              fontSize: fontSize,
+              fontSize: current ? 11.0 : 9.5,
               fontWeight: current ? FontWeight.w800 : FontWeight.w700,
-              color: foreground == null
-                  ? (current ? currentStationColor : AppColors.ink)
+              color:
+                  halo ? null : (current ? currentStationColor : AppColors.ink),
+              foreground: halo
+                  ? (Paint()
+                    ..color = Colors.white
+                    ..style = PaintingStyle.stroke
+                    ..strokeWidth = 3)
                   : null,
-              foreground: foreground,
               fontFamilyFallback: const <String>['Roboto'],
             ),
           ),
           textDirection: TextDirection.ltr,
-        )..layout();
-    final halo = layout(
-      Paint()
-        ..color = Colors.white
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3 / zoom,
-    );
-    final fill = layout(null);
-    final at = point + Offset(-fill.width / 2, radius + 1 / zoom);
+        );
+    final kind = current ? 'current' : 'tree';
+    final halo =
+        numberLabels.get('$label|$kind|halo', () => layout(halo: true));
+    final fill = numberLabels.get('$label|$kind', () => layout(halo: false));
+    // Drawn in screen pixels around the tree, whatever the zoom.
+    canvas
+      ..save()
+      ..translate(point.dx, point.dy)
+      ..scale(1 / zoom);
+    final at = Offset(-fill.width / 2, radius * zoom + 1);
     halo.paint(canvas, at);
     fill.paint(canvas, at);
+    canvas.restore();
   }
 
   /// Irrigation lines in blue under the trees: the mainline thickest, then
