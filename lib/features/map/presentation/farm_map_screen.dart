@@ -29,6 +29,7 @@ import 'package:al_wahat_farm_flutter/features/planting_pits/domain/planting_pit
 import 'package:al_wahat_farm_flutter/features/trees/domain/tree_identity.dart';
 import 'package:al_wahat_farm_flutter/features/trees/presentation/tree_detail_sheet.dart';
 import 'package:flutter/foundation.dart';
+import 'package:al_wahat_farm_flutter/features/trees/data/tree_photo_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -40,10 +41,14 @@ class FarmMapScreen extends StatefulWidget {
     this.showIssues = false,
     this.plantingPitRepository,
     this.location = const DeviceLocationService(),
+    this.treePhotos,
     super.key,
   });
 
   final Future<ProjectedFarmMap>? mapFuture;
+
+  /// Defaults to Supabase; null in tests without it hides the Photos button.
+  final TreePhotoRepository? treePhotos;
   final LocationService location;
   final PlantingPitRepository? plantingPitRepository;
 
@@ -81,6 +86,8 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
   MapColorBy _colorBy = MapColorBy.zone;
   bool _colorByLoaded = false;
   static const _colorByKey = 'awf_map_color_by';
+  late final TreePhotoRepository? _treePhotos =
+      widget.treePhotos ?? SupabaseTreePhotoRepository.shared();
 
   /// Issue filters; an empty set means all (TREES_AND_WALK_PLAN.md).
   Set<TreeIssueType> _issueTypes = const <TreeIssueType>{};
@@ -540,6 +547,7 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
             .where((issue) => issue.treeId == tree.id)
             .toList(growable: false) ??
         const <TreeIssueSummary>[];
+    final photos = _treePhotos;
     showModalBottomSheet<void>(
       context: presentationContext ?? context,
       useRootNavigator: true,
@@ -551,6 +559,8 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
         loadHistory: issueController == null
             ? null
             : () => issueController.listTreeHistory(tree.id),
+        loadPhotos:
+            photos == null || !isLive ? null : () => photos.list(tree.id),
         onOpenIssue: (issueId) {
           Navigator.of(sheetContext).pop();
           _leaveFullScreenIfOpen();

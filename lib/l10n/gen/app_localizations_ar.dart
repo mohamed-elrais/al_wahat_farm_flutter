@@ -1289,6 +1289,62 @@ class AppLocalizationsAr extends AppLocalizations {
   String get reportAnIssue => 'الإبلاغ عن مشكلة';
 
   @override
+  String get treePhotos => 'الصور';
+
+  @override
+  String treePhotosButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'الصور ($count)',
+      one: 'الصور (1)',
+      zero: 'لا توجد صور',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String treePhotosTitle(String tree) {
+    return 'صور $tree';
+  }
+
+  @override
+  String treePhotosCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count صورة، الأحدث أولًا',
+      few: '$count صور، الأحدث أولًا',
+      two: 'صورتان، الأحدث أولًا',
+      one: 'صورة واحدة، الأحدث أولًا',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get treePhotosNone => 'لا توجد صور لهذه الشجرة بعد.';
+
+  @override
+  String get treePhotosLoadFailed => 'تحتاج الصور إلى الإنترنت. حاول مرة أخرى عند الاتصال.';
+
+  @override
+  String get treePhotoUndated => 'بدون تاريخ';
+
+  @override
+  String get treePhotoSourceInspection => 'فحص';
+
+  @override
+  String get treePhotoSourceIssue => 'بلاغ مشكلة';
+
+  @override
+  String get treePhotoSourceTask => 'مهمة';
+
+  @override
+  String treePhotoCounter(int index, int total) {
+    return '$index من $total';
+  }
+
+  @override
   String get treeUnavailableActions => 'نقطة الإحداثيات هذه غير متوفرة في بيانات المزرعة المباشرة، لذا فإن الإجراءات التشغيلية معطّلة.';
 
   @override

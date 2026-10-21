@@ -37,8 +37,8 @@ class _TreeLinkScreenState extends State<TreeLinkScreen> {
   }
 
   Future<void> _lookUp() async {
-    final repository = widget.repository ??
-        SupabaseTreeQrRepository(Supabase.instance.client);
+    final repository =
+        widget.repository ?? SupabaseTreeQrRepository(Supabase.instance.client);
     String? error;
     try {
       final tree = await repository.scan(widget.token);

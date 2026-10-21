@@ -2391,6 +2391,72 @@ abstract class AppLocalizations {
   /// **'Report an issue'**
   String get reportAnIssue;
 
+  /// No description provided for @treePhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos'**
+  String get treePhotos;
+
+  /// No description provided for @treePhotosButton.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No photos} =1{Photos (1)} other{Photos ({count})}}'**
+  String treePhotosButton(int count);
+
+  /// No description provided for @treePhotosTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos of {tree}'**
+  String treePhotosTitle(String tree);
+
+  /// No description provided for @treePhotosCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 photo, newest first} other{{count} photos, newest first}}'**
+  String treePhotosCount(int count);
+
+  /// No description provided for @treePhotosNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No photos of this tree yet.'**
+  String get treePhotosNone;
+
+  /// No description provided for @treePhotosLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos need the internet. Try again when you\'re connected.'**
+  String get treePhotosLoadFailed;
+
+  /// No description provided for @treePhotoUndated.
+  ///
+  /// In en, this message translates to:
+  /// **'No date'**
+  String get treePhotoUndated;
+
+  /// No description provided for @treePhotoSourceInspection.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspection'**
+  String get treePhotoSourceInspection;
+
+  /// No description provided for @treePhotoSourceIssue.
+  ///
+  /// In en, this message translates to:
+  /// **'Issue report'**
+  String get treePhotoSourceIssue;
+
+  /// No description provided for @treePhotoSourceTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Task'**
+  String get treePhotoSourceTask;
+
+  /// No description provided for @treePhotoCounter.
+  ///
+  /// In en, this message translates to:
+  /// **'{index} of {total}'**
+  String treePhotoCounter(int index, int total);
+
   /// No description provided for @treeUnavailableActions.
   ///
   /// In en, this message translates to:

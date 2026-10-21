@@ -9,6 +9,8 @@ import 'package:al_wahat_farm_flutter/features/issues/domain/issue_workspace.dar
 import 'package:al_wahat_farm_flutter/features/issues/domain/tree_issue.dart';
 import 'package:al_wahat_farm_flutter/features/issues/domain/tree_issue_draft.dart';
 import 'package:al_wahat_farm_flutter/features/trees/domain/tree_identity.dart';
+import 'package:al_wahat_farm_flutter/features/trees/domain/tree_photo.dart';
+import 'package:al_wahat_farm_flutter/features/trees/presentation/tree_photos_screen.dart';
 import 'package:flutter/material.dart';
 
 class TreeDetailSheet extends StatefulWidget {
@@ -19,6 +21,7 @@ class TreeDetailSheet extends StatefulWidget {
     this.loadHistory,
     this.onOpenIssue,
     this.onAttachTask,
+    this.loadPhotos,
     super.key,
   });
 
@@ -29,17 +32,35 @@ class TreeDetailSheet extends StatefulWidget {
   final VoidCallback? onAttachTask;
   final VoidCallback? onReportIssue;
 
+  /// Every photo of the tree; null hides the Photos button.
+  final Future<List<TreePhoto>> Function()? loadPhotos;
+
   @override
   State<TreeDetailSheet> createState() => _TreeDetailSheetState();
 }
 
 class _TreeDetailSheetState extends State<TreeDetailSheet> {
   Future<List<TreeIssueOccurrence>>? _history;
+  late final Future<List<TreePhoto>>? _photos = widget.loadPhotos?.call();
 
   @override
   void initState() {
     super.initState();
     _loadHistory();
+  }
+
+  void _openPhotos() {
+    final load = widget.loadPhotos;
+    if (load == null) return;
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TreePhotosScreen(
+          treeCode: widget.tree.code,
+          load: load,
+          initial: _photos,
+        ),
+      ),
+    );
   }
 
   void _loadHistory() {
@@ -105,6 +126,33 @@ class _TreeDetailSheetState extends State<TreeDetailSheet> {
                 )
               else
                 const _UnavailableTreeMessage(),
+              if (_photos != null) ...<Widget>[
+                const SizedBox(height: 8),
+                FutureBuilder<List<TreePhoto>>(
+                  future: _photos,
+                  builder: (context, snapshot) {
+                    final loading =
+                        snapshot.connectionState != ConnectionState.done;
+                    final count = snapshot.data?.length;
+                    // Offline the count is unknown; the gallery explains.
+                    return OutlinedButton.icon(
+                      key: const Key('tree-photos'),
+                      onPressed: count == 0 ? null : _openPhotos,
+                      icon: loading
+                          ? const SizedBox.square(
+                              dimension: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.photo_library_outlined),
+                      label: Text(
+                        count == null
+                            ? context.l10n.treePhotos
+                            : context.l10n.treePhotosButton(count),
+                      ),
+                    );
+                  },
+                ),
+              ],
             ],
           ),
         ),

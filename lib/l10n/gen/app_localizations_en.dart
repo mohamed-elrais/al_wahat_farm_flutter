@@ -1277,6 +1277,60 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reportAnIssue => 'Report an issue';
 
   @override
+  String get treePhotos => 'Photos';
+
+  @override
+  String treePhotosButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Photos ($count)',
+      one: 'Photos (1)',
+      zero: 'No photos',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String treePhotosTitle(String tree) {
+    return 'Photos of $tree';
+  }
+
+  @override
+  String treePhotosCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos, newest first',
+      one: '1 photo, newest first',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get treePhotosNone => 'No photos of this tree yet.';
+
+  @override
+  String get treePhotosLoadFailed => 'Photos need the internet. Try again when you\'re connected.';
+
+  @override
+  String get treePhotoUndated => 'No date';
+
+  @override
+  String get treePhotoSourceInspection => 'Inspection';
+
+  @override
+  String get treePhotoSourceIssue => 'Issue report';
+
+  @override
+  String get treePhotoSourceTask => 'Task';
+
+  @override
+  String treePhotoCounter(int index, int total) {
+    return '$index of $total';
+  }
+
+  @override
   String get treeUnavailableActions => 'This geometry point is not available in live farm data, so operational actions are disabled.';
 
   @override
