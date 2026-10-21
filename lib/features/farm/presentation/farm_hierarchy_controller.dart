@@ -71,7 +71,17 @@ class FarmHierarchyController extends ChangeNotifier {
 
   /// Shows [grade] on a tree at once, before the server has it; the next
   /// load brings the server's copy.
-  void showGrade(String treeId, TreeGrade grade, DateTime setAt) {
+  void showGrade(String treeId, TreeGrade grade, DateTime setAt) =>
+      _showTree(treeId, (tree) => tree.withGrade(grade, setAt));
+
+  /// Shows health set by hand at once, like [showGrade].
+  void showHealth(String treeId, TreeHealthStatus health) =>
+      _showTree(treeId, (tree) => tree.withHealth(health));
+
+  void _showTree(
+    String treeId,
+    FarmTreeRecord Function(FarmTreeRecord tree) change,
+  ) {
     final current = _state;
     if (current is! FarmHierarchyReady) return;
     final hierarchy = current.snapshot.hierarchy;
@@ -83,7 +93,7 @@ class FarmHierarchyController extends ChangeNotifier {
         zones: hierarchy.zones,
         trees: <FarmTreeRecord>[
           for (final tree in hierarchy.trees)
-            tree.id == treeId ? tree.withGrade(grade, setAt) : tree,
+            tree.id == treeId ? change(tree) : tree,
         ],
         plantingPits: hierarchy.plantingPits,
       ),

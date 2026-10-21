@@ -11,6 +11,16 @@ class _Recorder implements TreeRecordRepository {
   final calls = <String>[];
 
   @override
+  Future<void> setHealth({
+    required String treeId,
+    required TreeHealthStatus health,
+    DateTime? observedAt,
+    String? opId,
+  }) async =>
+      calls.add('health $treeId ${health.wireValue} '
+          '${observedAt?.toUtc().toIso8601String()} $opId');
+
+  @override
   Future<void> setGrade({
     required String treeId,
     required TreeGrade grade,
@@ -73,6 +83,10 @@ void main() {
         record.withGrade(TreeGrade.excellent, DateTime.utc(2026, 10, 22));
     expect(regraded.grade, TreeGrade.excellent);
     expect(regraded.treeCode, 'TREE-G-001');
+    final edited = regraded.withHealth(TreeHealthStatus.stunted);
+    expect(edited.healthStatus, TreeHealthStatus.stunted);
+    expect(edited.grade, TreeGrade.excellent);
+    expect(edited.gradeSetAt, DateTime.utc(2026, 10, 22));
     // Older app data without a grade still loads.
     expect(
       FarmTreeRecord.fromJson(Map.of(json)..remove('grade')).grade,
@@ -84,6 +98,9 @@ void main() {
     expect(PendingMutationKind.setTreeGrade.wireValue, 'set_tree_grade');
     expect(PendingMutationKind.fromWire('set_tree_offshoots'),
         PendingMutationKind.setTreeOffshoots);
+    expect(PendingMutationKind.fromWire('set_tree_health'),
+        PendingMutationKind.setTreeHealth);
+    expect(PendingMutationKind.setTreeHealth.wireValue, 'set_tree_health');
   });
 
   test('grades and counts save on the phone first, then sync in order',
@@ -110,10 +127,15 @@ void main() {
       sessionId: 'session',
     );
     await repository.setOffshoots(treeId: 'tree', count: 3);
+    await repository.setHealth(
+      treeId: 'tree',
+      health: TreeHealthStatus.needsMonitoring,
+    );
     final queued = await outbox.pending();
     expect(queued.map((m) => m.kind), <PendingMutationKind>[
       PendingMutationKind.setTreeGrade,
       PendingMutationKind.setTreeOffshoots,
+      PendingMutationKind.setTreeHealth,
     ]);
     expect(queued.first.payload, <String, Object?>{
       'treeId': 'tree',
@@ -131,6 +153,8 @@ void main() {
     expect(server.calls, <String>[
       'grade tree weak session 2026-10-21T09:00:00.000Z ${queued[0].opId}',
       'offshoots tree 3 ${queued[1].opId}',
+      'health tree needs_monitoring 2026-10-21T09:00:00.000Z '
+          '${queued[2].opId}',
     ]);
     engine.dispose();
     connectivity.dispose();

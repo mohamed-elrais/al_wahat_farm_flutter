@@ -243,12 +243,24 @@ class FarmTreeRecord {
       );
 
   /// This tree with a new grade, shown before the server confirms it.
-  FarmTreeRecord withGrade(TreeGrade grade, DateTime setAt) => FarmTreeRecord(
+  FarmTreeRecord withGrade(TreeGrade grade, DateTime setAt) =>
+      _with(grade: grade, gradeSetAt: setAt);
+
+  /// This tree with health set by hand, shown before the server confirms it.
+  FarmTreeRecord withHealth(TreeHealthStatus health) =>
+      _with(healthStatus: health);
+
+  FarmTreeRecord _with({
+    TreeHealthStatus? healthStatus,
+    TreeGrade? grade,
+    DateTime? gradeSetAt,
+  }) =>
+      FarmTreeRecord(
         id: id,
         farmId: farmId,
         sectionId: sectionId,
         treeCode: treeCode,
-        healthStatus: healthStatus,
+        healthStatus: healthStatus ?? this.healthStatus,
         type: type,
         isActive: isActive,
         createdAt: createdAt,
@@ -261,8 +273,8 @@ class FarmTreeRecord {
         longitude: longitude,
         notes: notes,
         lastInspectedAt: lastInspectedAt,
-        grade: grade,
-        gradeSetAt: setAt,
+        grade: grade ?? this.grade,
+        gradeSetAt: gradeSetAt ?? this.gradeSetAt,
       );
 
   Map<String, Object?> toJson() => <String, Object?>{

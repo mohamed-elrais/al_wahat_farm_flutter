@@ -19,7 +19,7 @@ Owner request 2026-10-21, after TREES_AND_WALK_PLAN.md.
 | --- | --- | --- |
 | E1 | `set_tree_health` + `tree_health_events` (migration 20261021120000), rolled-back trial on the live DB, applied | done |
 | E2 | Walk: the tree's sheet becomes "Tree check": grade (optional), new offshoots (owner only, 0–50), issues; tiles show both; queued after the station is saved | done |
-| E3 | Tree sheet shows health, grade and offshoots only; Edit (owner and engineers) opens one form for health, grade and offshoots (owner) with one Save; outbox kind `set_tree_health`; warns when health disagrees with the tree's open issues | |
+| E3 | Tree sheet shows health, grade and offshoots only; Edit (owner and engineers) opens one form for health, grade and offshoots (owner) with one Save; outbox kind `set_tree_health`; warns when health disagrees with the tree's open issues | done |
 
 ## Notes
 

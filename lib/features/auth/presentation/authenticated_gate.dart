@@ -147,6 +147,8 @@ class _AuthenticatedGateState extends State<AuthenticatedGate> {
               TreeRecordMutationExecutor(treeRecordBase),
           PendingMutationKind.setTreeOffshoots:
               TreeRecordMutationExecutor(treeRecordBase),
+          PendingMutationKind.setTreeHealth:
+              TreeRecordMutationExecutor(treeRecordBase),
         }),
         connectivity: services.connectivity,
         // Weak connections: try again on our own (INSPECTION_SPEED_PLAN.md).

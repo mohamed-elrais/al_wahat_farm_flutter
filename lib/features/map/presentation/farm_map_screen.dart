@@ -570,23 +570,37 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
             : () => issueController.listTreeHistory(tree.id),
         loadPhotos:
             photos == null || !isLive ? null : () => photos.list(tree.id),
-        onSetGrade: records == null || !isLive || !canManageTasks
-            ? null
-            : (grade) async {
-                final now = DateTime.now();
-                await records.setGrade(
-                  treeId: tree.id,
-                  grade: grade,
-                  observedAt: now,
-                );
-                hierarchyController?.showGrade(tree.id, grade, now);
-              },
         loadOffshoots: records == null || !isLive || !isOwner
             ? null
             : () => records.latestOffshoots(tree.id),
-        onSaveOffshoots: records == null || !isLive || !isOwner
+        onEdit: records == null || !isLive || !canManageTasks
             ? null
-            : (count) => records.setOffshoots(treeId: tree.id, count: count),
+            : (edit) async {
+                final now = DateTime.now();
+                if (edit.health case final health?) {
+                  await records.setHealth(
+                    treeId: tree.id,
+                    health: health,
+                    observedAt: now,
+                  );
+                  hierarchyController?.showHealth(tree.id, health);
+                }
+                if (edit.grade case final grade?) {
+                  await records.setGrade(
+                    treeId: tree.id,
+                    grade: grade,
+                    observedAt: now,
+                  );
+                  hierarchyController?.showGrade(tree.id, grade, now);
+                }
+                if (edit.offshoots case final count? when isOwner) {
+                  await records.setOffshoots(
+                    treeId: tree.id,
+                    count: count,
+                    countedAt: now,
+                  );
+                }
+              },
         onOpenIssue: (issueId) {
           Navigator.of(sheetContext).pop();
           _leaveFullScreenIfOpen();

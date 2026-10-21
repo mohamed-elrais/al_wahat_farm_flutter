@@ -44,6 +44,18 @@ enum TreeIssueType {
         _ => other,
       };
 
+  /// Whether an open issue of this type sets the tree's health (the
+  /// database's private.health_status_for_issue).
+  bool get setsTreeHealth => switch (this) {
+        pestOrDisease || treeDamage || dwarfism || yellowLeaves || other =>
+          true,
+        insufficientIrrigation ||
+        excessIrrigation ||
+        dripperProblem ||
+        harmfulWeed =>
+          false,
+      };
+
   String get label => switch (this) {
         insufficientIrrigation => 'Insufficient irrigation',
         excessIrrigation => 'Too much water',

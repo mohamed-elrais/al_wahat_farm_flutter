@@ -25,8 +25,18 @@ class TreeOffshootCount {
   final DateTime countedAt;
 }
 
-/// A tree's grade and the owner's offshoot counts (TREES_AND_WALK_PLAN.md).
+/// A tree's grade and the owner's offshoot counts (TREES_AND_WALK_PLAN.md),
+/// and its health set by hand (TREE_EDIT_PLAN.md).
 abstract interface class TreeRecordRepository {
+  /// Owner and engineers. [observedAt] is when it was chosen on the phone;
+  /// the server ignores it when the tree changed after that.
+  Future<void> setHealth({
+    required String treeId,
+    required TreeHealthStatus health,
+    DateTime? observedAt,
+    String? opId,
+  });
+
   /// [sessionId] when graded during an inspection; [observedAt] is when it
   /// was chosen on the phone.
   Future<void> setGrade({
@@ -53,6 +63,21 @@ class SupabaseTreeRecordRepository implements TreeRecordRepository {
   const SupabaseTreeRecordRepository(this._client);
 
   final SupabaseClient _client;
+
+  @override
+  Future<void> setHealth({
+    required String treeId,
+    required TreeHealthStatus health,
+    DateTime? observedAt,
+    String? opId,
+  }) =>
+      _guard(
+          () => _client.rpc<void>('set_tree_health', params: <String, Object?>{
+                'p_tree_id': treeId,
+                'p_health': health.wireValue,
+                'p_observed_at': observedAt?.toUtc().toIso8601String(),
+                'p_op_id': opId,
+              }));
 
   @override
   Future<void> setGrade({
@@ -164,6 +189,23 @@ class OfflineTreeRecordRepository implements TreeRecordRepository {
   }
 
   @override
+  Future<void> setHealth({
+    required String treeId,
+    required TreeHealthStatus health,
+    DateTime? observedAt,
+    String? opId,
+  }) =>
+      _queue(
+        PendingMutationKind.setTreeHealth,
+        <String, Object?>{
+          'treeId': treeId,
+          'health': health.wireValue,
+          'observedAt': (observedAt ?? _clock()).toUtc().toIso8601String(),
+        },
+        opId,
+      );
+
+  @override
   Future<void> setGrade({
     required String treeId,
     required TreeGrade grade,
@@ -204,7 +246,7 @@ class OfflineTreeRecordRepository implements TreeRecordRepository {
       _inner.latestOffshoots(treeId);
 }
 
-/// Sends queued grades and offshoot counts.
+/// Sends queued grades, offshoot counts and health changes.
 class TreeRecordMutationExecutor implements MutationExecutor {
   const TreeRecordMutationExecutor(this._repository);
 
@@ -227,6 +269,12 @@ class TreeRecordMutationExecutor implements MutationExecutor {
           treeId: payload['treeId']! as String,
           count: (payload['count']! as num).toInt(),
           countedAt: at('countedAt'),
+          opId: mutation.opId,
+        ),
+      PendingMutationKind.setTreeHealth => _repository.setHealth(
+          treeId: payload['treeId']! as String,
+          health: TreeHealthStatus.fromJson(payload['health']! as String),
+          observedAt: at('observedAt'),
           opId: mutation.opId,
         ),
       _ => throw StateError('Not a tree record mutation: ${mutation.kind}'),
