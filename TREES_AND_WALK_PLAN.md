@@ -272,3 +272,18 @@ T1–T3 are app-only and can ship first, if you want them sooner.
 - **Grade levels:** five (very weak, weak, average, good, excellent).
 - **Offshoots:** only the owner can see and enter them.
 - **Current station:** purple.
+
+## Progress
+
+| Phase | Status |
+|---|---|
+| T1–T2 | Done (0e0e734). Purple current station, with a rust dot for a tree given an issue at this station. Next, Back and Done are 56 px. Tree numbers show once trees are 40 px apart, and always for the current station. The map turns walk-up from the route; it flips at each U-turn (animated on the small map), shows a north arrow, and a switch in the full map goes back to north up, remembered on the phone. The small map follows the station; the next aisle lights up at the end of an aisle. The full map opens zoomed far enough to show tree numbers |
+| T3 | Done (afec6f1). Issue type and section are multi-select chips with a live "N trees match · M issues" count and a "Show N trees" button. The chip reads "Active issues: N of M trees". The map fits the matching trees |
+| T4 | Done (db9082a; database c853e16). `get_tree_photos` (security invoker) returns inspection photos per tree, photos on the tree's own issue tasks and on tasks aimed at it alone, once per storage path. Inspection tasks are left out on the task side: issues found in an inspection link to the whole section's task. Live: 55 photos across 55 trees |
+| T5 | Done (d44d88f; database 106c780). `trees.grade` plus its history; `set_tree_grade` for owners and engineers, or the inspector of an open inspection that includes the tree, and an older choice never replaces a newer grade. `tree_offshoot_counts` is owner-only, both reading and writing. Both save on the phone first through the outbox. The map has a "Grade" colour mode. The walk's issue sheet has an optional grade row; the grade is sent after the station |
+| T6 | 646 tests pass. Migrations applied on 2026-10-21 before the app deploy (dry runs rolled back: engineer, owner, worker and worker-inspector cases). App deployed to staging and production |
+| People | On the iPhone: walk a few stations walk-up and check left and right match your hands; tap Next with gloves; filter by two issue types; open Photos on a section G tree with an inspection photo; grade a tree and count offshoots as the owner |
+
+**Changed from the plan:**
+- A grade picked during the walk is its own queued operation sent right after the station, instead of a field inside `save_inspection_station`. The large station function stays unchanged, and the database checks the inspector's right to grade.
+- Offshoot counts are 0–50 in the app; the database accepts up to 500.
