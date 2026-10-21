@@ -88,6 +88,12 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
   /// Set while the full map walks with this screen.
   _MapControls? _mapControls;
 
+  /// Walking direction up (the default) or north up, for both maps;
+  /// remembered on the phone.
+  final ValueNotifier<bool> _walkUp = ValueNotifier<bool>(true);
+  static const _walkUpKey = 'awf_inspection_walk_up';
+  bool _walkUpLoaded = false;
+
   /// Every change also reaches the open full map.
   @override
   void setState(VoidCallback fn) {
@@ -136,6 +142,25 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
       _locationPreferenceLoaded = true;
       unawaited(_location.restore(services.cacheStore));
     }
+    if (!_walkUpLoaded && services != null) {
+      _walkUpLoaded = true;
+      final store = services.cacheStore;
+      unawaited(() async {
+        try {
+          if (await store.read(_walkUpKey) == 'false' && mounted) {
+            _walkUp.value = false;
+          }
+        } catch (_) {
+          // The default stays.
+        }
+        _walkUp.addListener(() {
+          if (mounted) setState(() {});
+          unawaited(
+            store.write(_walkUpKey, '${_walkUp.value}').catchError((_) {}),
+          );
+        });
+      }());
+    }
     if (_details == null && !_busy && _error == null) _load();
   }
 
@@ -144,6 +169,7 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
     _draftDebounce?.cancel();
     unawaited(_persistDraft());
     _location.dispose();
+    _walkUp.dispose();
     for (final controller in _notes.values) {
       controller.dispose();
     }
@@ -631,6 +657,7 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
     final l10n = context.l10n;
     final step = walk.step(station);
     final turns = _turns(walk, station);
+    final rotation = _walkUp.value ? walk.walkUpRotation(station) ?? 0 : 0.0;
     return WahatCard(
       key: const Key('inspection-walk-card'),
       padding: const EdgeInsets.all(12),
@@ -640,12 +667,14 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
           if (walk.hasCoordinates) ...<Widget>[
             // The whole card width, as tall as the section's shape needs,
             // within a third of the screen so the trees stay close below.
+            // Taller sections follow the station.
             LayoutBuilder(
               builder: (context, constraints) => SizedBox(
                 height: InspectionWalkMap.heightFor(
                   walk,
                   constraints.maxWidth,
                   _walkNetwork,
+                  rotation,
                 ).clamp(
                   200.0,
                   math.max(200.0, MediaQuery.sizeOf(context).height * 0.32),
@@ -658,19 +687,43 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: AppColors.line),
                     ),
-                    child: ValueListenableBuilder<LocationFix?>(
-                      valueListenable: _location.fix,
-                      builder: (context, fix, _) => InspectionWalkMap(
-                        key: const Key('inspection-walk-map'),
-                        walk: walk,
-                        marks: _marks,
-                        network: _walkNetwork,
-                        currentStation: station,
-                        fix: fix,
-                        semanticsLabel: l10n.inspectionMapSemantics(
-                          station,
-                          walk.stations.length,
-                        ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Stack(
+                        children: <Widget>[
+                          Positioned.fill(
+                            child: ValueListenableBuilder<LocationFix?>(
+                              valueListenable: _location.fix,
+                              builder: (context, fix, _) => InspectionWalkMap(
+                                key: const Key('inspection-walk-map'),
+                                walk: walk,
+                                marks: _marks,
+                                network: _walkNetwork,
+                                currentStation: station,
+                                fix: fix,
+                                rotation: rotation,
+                                animateRotation: true,
+                                followStation: true,
+                                currentIssueTreeIds: <String>{
+                                  for (final item in step.items)
+                                    if (_selected[item.treeId]?.isNotEmpty ??
+                                        false)
+                                      item.treeId,
+                                },
+                                semanticsLabel: l10n.inspectionMapSemantics(
+                                  station,
+                                  walk.stations.length,
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (rotation != 0)
+                            PositionedDirectional(
+                              top: 6,
+                              end: 6,
+                              child: WalkNorthArrow(rotation: rotation),
+                            ),
+                        ],
                       ),
                     ),
                   ),
@@ -910,6 +963,7 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                       child: FilledButton(
                         key: const Key('inspection-issue-done'),
+                        style: walkButtonStyle(filled: true),
                         onPressed: () => Navigator.of(sheetContext).pop(),
                         child: Text(sheetContext.l10n.inspectionIssuesDone),
                       ),
@@ -942,8 +996,9 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
             if (_stationIndex! > 1) ...<Widget>[
               OutlinedButton.icon(
                 key: const Key('inspection-previous'),
+                style: walkButtonStyle(filled: false),
                 onPressed: _busy ? null : _goPreviousStation,
-                icon: const Icon(Icons.arrow_back),
+                icon: const Icon(Icons.arrow_back, size: 22),
                 label: Text(l10n.commonBack),
               ),
               const SizedBox(width: 8),
@@ -951,13 +1006,17 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
             Expanded(
               child: FilledButton.icon(
                 key: const Key('inspection-save-next'),
+                style: walkButtonStyle(filled: true),
                 onPressed: _busy ? null : _saveStation,
                 icon: _busy
                     ? const SizedBox.square(
-                        dimension: 18,
+                        dimension: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : Icon(allHealthy ? Icons.done_all : Icons.arrow_forward),
+                    : Icon(
+                        allHealthy ? Icons.done_all : Icons.arrow_forward,
+                        size: 22,
+                      ),
                 label: Text(
                   allHealthy
                       ? l10n.inspectionAllHealthyNext
@@ -1220,6 +1279,7 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
           currentStation: station,
           fix: _location.fix,
           controls: controls,
+          walkUp: _walkUp,
         ),
       ),
     );

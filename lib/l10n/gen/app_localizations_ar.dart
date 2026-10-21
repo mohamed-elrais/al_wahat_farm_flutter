@@ -2779,6 +2779,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String get inspectionMapLegendCurrent => 'المحطة الحالية';
 
   @override
+  String get inspectionMapNorth => 'الشمال';
+
+  @override
+  String get inspectionMapNorthShort => 'ش';
+
+  @override
+  String get inspectionMapWalkUp => 'اتجاه السير للأعلى';
+
+  @override
+  String get inspectionMapNorthUp => 'الشمال للأعلى';
+
+  @override
   String get inspectionMapLegendPending => 'لم تُفحص بعد';
 
   @override

@@ -7,6 +7,7 @@ import 'package:al_wahat_farm_flutter/features/inspections/domain/inspection_rou
 import 'package:al_wahat_farm_flutter/features/inspections/domain/inspection_walk.dart';
 import 'package:al_wahat_farm_flutter/features/inspections/domain/walk_network.dart';
 import 'package:al_wahat_farm_flutter/features/map/domain/farm_map_data.dart';
+import 'package:al_wahat_farm_flutter/features/map/presentation/farm_map_painter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -15,15 +16,40 @@ enum InspectionTreeMark { pending, done, flagged }
 const irrigationLineColor = AppColors.waterSubmain;
 const isolationValveColor = Color(0xFF1E3A4F);
 const valveMarkerRadius = 6.0;
+
+/// "Next" and "Back" on the walk: tall enough for a thumb outdoors
+/// (TREES_AND_WALK_PLAN.md).
+const walkButtonHeight = 56.0;
+
+ButtonStyle walkButtonStyle({required bool filled}) {
+  const size = Size(0, walkButtonHeight);
+  const text = TextStyle(fontSize: 16, fontWeight: FontWeight.w700);
+  return filled
+      ? FilledButton.styleFrom(minimumSize: size, textStyle: text)
+      : OutlinedButton.styleFrom(minimumSize: size, textStyle: text);
+}
+
 const flushValveMarkerRadius = 4.2;
 
-/// The section's trees and walking route, north up, with inspected trees,
-/// the current station, the irrigation network as landmarks and (when on)
-/// the inspector's GPS position.
+/// Current-station trees, the arrow and the path ahead: a purple no other
+/// map element uses (owner decision 2026-10-21, TREES_AND_WALK_PLAN.md).
+const currentStationColor = Color(0xFF6D4AA8);
+
+/// Trees at least this far apart on screen show their numbers, as on the
+/// farm map.
+const _treeNumberGap = 40.0;
+
+/// The section's trees and walking route, with inspected trees, the current
+/// station, the irrigation network as landmarks and (when on) the
+/// inspector's GPS position.
+///
+/// North is up unless [rotation] turns the map, for example so the walking
+/// direction points up ([InspectionWalk.walkUpRotation]). Text and the GPS
+/// dot stay upright.
 ///
 /// Geometry never follows [TextDirection]: it is locked to LTR like the farm
 /// map, so physical left and right stay put in Arabic.
-class InspectionWalkMap extends StatelessWidget {
+class InspectionWalkMap extends StatefulWidget {
   const InspectionWalkMap({
     required this.walk,
     required this.marks,
@@ -34,6 +60,10 @@ class InspectionWalkMap extends StatelessWidget {
     this.onTapTree,
     this.selectedTreeId,
     this.treeColors,
+    this.rotation = 0,
+    this.animateRotation = false,
+    this.followStation = false,
+    this.currentIssueTreeIds = const <String>{},
     super.key,
   });
 
@@ -58,55 +88,29 @@ class InspectionWalkMap extends StatelessWidget {
   /// issue severity in an inspection review.
   final Map<String, Color>? treeColors;
 
-  @override
-  Widget build(BuildContext context) => Semantics(
-        container: true,
-        image: true,
-        label: semanticsLabel,
-        child: ExcludeSemantics(
-          child: Directionality(
-            textDirection: TextDirection.ltr,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final size = constraints.biggest;
-                final painter = CustomPaint(
-                  size: size,
-                  painter: _WalkPainter(
-                    walk: walk,
-                    marks: marks,
-                    currentStation: currentStation,
-                    fix: fix,
-                    network: network,
-                    selectedTreeId: selectedTreeId,
-                    treeColors: treeColors,
-                  ),
-                );
-                final onTapTree = this.onTapTree;
-                if (onTapTree == null) return painter;
-                return GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTapUp: (details) {
-                    final tree = _WalkGeometry(walk, size, network).treeAt(
-                      details.localPosition,
-                      tolerance: 26 / _viewerScale(context),
-                    );
-                    if (tree != null) onTapTree(tree);
-                  },
-                  child: painter,
-                );
-              },
-            ),
-          ),
-        ),
-      );
+  /// Radians counter-clockwise; 0 is north up.
+  final double rotation;
 
-  /// The height at [width] that the section fills edge to edge, north up.
+  /// Turns smoothly to a new [rotation] instead of at once.
+  final bool animateRotation;
+
+  /// When the section is taller than the canvas at its full width, fill
+  /// the width and follow the current station, with more of the walk ahead
+  /// (above) than behind.
+  final bool followStation;
+
+  /// Current-station trees with issues chosen but not saved yet, shown with
+  /// a dot inside their purple circle.
+  final Set<String> currentIssueTreeIds;
+
+  /// The height at [width] that the section fills edge to edge.
   static double heightFor(
     InspectionWalk walk,
     double width, [
     WalkNetwork? network,
+    double rotation = 0,
   ]) =>
-      _WalkGeometry.heightFor(walk, width, network);
+      _WalkGeometry.heightFor(walk, width, network, rotation);
 
   /// Where [station]'s trees are centred on a canvas of [size], or null
   /// when they have no coordinates.
@@ -115,8 +119,10 @@ class InspectionWalkMap extends StatelessWidget {
     Size size,
     int station, [
     WalkNetwork? network,
+    double rotation = 0,
   ]) =>
-      _WalkGeometry(walk, size, network).stationCenter(station);
+      _WalkGeometry(walk, size, network: network, rotation: rotation)
+          .stationCenter(station);
 
   /// Where the section's trees are drawn on a canvas of [size], with a
   /// small margin; the whole canvas when no tree has coordinates.
@@ -124,8 +130,10 @@ class InspectionWalkMap extends StatelessWidget {
     InspectionWalk walk,
     Size size, [
     WalkNetwork? network,
+    double rotation = 0,
   ]) {
-    final geometry = _WalkGeometry(walk, size, network);
+    final geometry =
+        _WalkGeometry(walk, size, network: network, rotation: rotation);
     if (geometry.located.isEmpty) return Offset.zero & size;
     final points = geometry.located.map((item) => geometry.item(item)!);
     return Rect.fromLTRB(
@@ -136,46 +144,195 @@ class InspectionWalkMap extends StatelessWidget {
     ).inflate(_WalkGeometry.padding);
   }
 
-  static double _viewerScale(BuildContext context) =>
-      context
-          .findAncestorWidgetOfExactType<InteractiveViewer>()
-          ?.transformationController
-          ?.value
-          .getMaxScaleOnAxis() ??
-      1;
+  @override
+  State<InspectionWalkMap> createState() => _InspectionWalkMapState();
+}
+
+class _InspectionWalkMapState extends State<InspectionWalkMap> {
+  /// [InspectionWalkMap.rotation] unwrapped, so a turn always takes the
+  /// short way round.
+  late double _rotation = widget.rotation;
+
+  @override
+  void didUpdateWidget(covariant InspectionWalkMap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    var delta = (widget.rotation - _rotation) % (2 * math.pi);
+    if (delta > math.pi) delta -= 2 * math.pi;
+    _rotation += delta;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final viewer = context
+        .findAncestorWidgetOfExactType<InteractiveViewer>()
+        ?.transformationController;
+    final duration = widget.animateRotation &&
+            !(MediaQuery.maybeOf(context)?.disableAnimations ?? false)
+        ? const Duration(milliseconds: 450)
+        : Duration.zero;
+    return Semantics(
+      container: true,
+      image: true,
+      label: widget.semanticsLabel,
+      child: ExcludeSemantics(
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final size = constraints.biggest;
+              Widget painter(double rotation) {
+                Widget paint(double zoom) => CustomPaint(
+                      size: size,
+                      painter: _WalkPainter(
+                        walk: widget.walk,
+                        marks: widget.marks,
+                        currentStation: widget.currentStation,
+                        fix: widget.fix,
+                        network: widget.network,
+                        selectedTreeId: widget.selectedTreeId,
+                        treeColors: widget.treeColors,
+                        rotation: rotation,
+                        follow: widget.followStation,
+                        currentIssueTreeIds: widget.currentIssueTreeIds,
+                        zoom: zoom,
+                      ),
+                    );
+                if (viewer == null) return paint(1);
+                // Numbers stay the same size on screen while zooming.
+                return AnimatedBuilder(
+                  animation: viewer,
+                  builder: (context, _) =>
+                      paint(viewer.value.getMaxScaleOnAxis()),
+                );
+              }
+
+              final drawn = TweenAnimationBuilder<double>(
+                tween: Tween<double>(end: _rotation),
+                duration: duration,
+                curve: Curves.easeInOut,
+                builder: (context, rotation, _) => painter(rotation),
+              );
+              final onTapTree = widget.onTapTree;
+              if (onTapTree == null) return drawn;
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapUp: (details) {
+                  final zoom = viewer?.value.getMaxScaleOnAxis() ?? 1;
+                  final tree = _WalkGeometry(
+                    widget.walk,
+                    size,
+                    network: widget.network,
+                    rotation: _rotation,
+                    follow: widget.followStation ? widget.currentStation : null,
+                  ).treeAt(
+                    details.localPosition,
+                    tolerance: 26 / zoom,
+                    preferStation: widget.currentStation,
+                  );
+                  if (tree != null) onTapTree(tree);
+                },
+                child: drawn,
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A small compass needle pointing north on a map turned by [rotation]
+/// (radians counter-clockwise), with the localised "N".
+class WalkNorthArrow extends StatelessWidget {
+  const WalkNorthArrow({required this.rotation, super.key});
+
+  final double rotation;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: context.l10n.inspectionMapNorth,
+        child: Container(
+          key: const Key('inspection-map-north'),
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: AppColors.card.withOpacity(0.92),
+            shape: BoxShape.circle,
+            border: Border.all(color: AppColors.line),
+          ),
+          child: Transform.rotate(
+            // Transform.rotate turns clockwise; the map turned north
+            // counter-clockwise.
+            angle: -rotation,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                const Icon(Icons.navigation, size: 14, color: AppColors.issue),
+                Text(
+                  context.l10n.inspectionMapNorthShort,
+                  style: const TextStyle(
+                    fontSize: 9,
+                    height: 1,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.ink,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
 }
 
 /// Projects the route to a canvas of [size] with one uniform scale, so
-/// distances and the GPS accuracy circle stay true.
+/// distances and the GPS accuracy circle stay true, turned by [rotation].
 class _WalkGeometry {
   factory _WalkGeometry(
     InspectionWalk walk,
-    Size size, [
+    Size size, {
     WalkNetwork? network,
-  ]) {
+    double rotation = 0,
+    int? follow,
+  }) {
     final located = _located(walk);
     if (located.isEmpty) {
-      return _WalkGeometry._(walk, located, 0, 0, 1, 1, Offset.zero, size);
+      return _WalkGeometry._(walk, located, 0, 0, 1, 0, 1, Offset.zero, size);
     }
     final (latitude0, longitude0, cosine) = _reference(located);
-    final bounds = _bounds(located, network, latitude0, longitude0, cosine);
+    final bounds =
+        _bounds(located, network, latitude0, longitude0, cosine, rotation);
     final minX = bounds.left;
     final minY = bounds.top;
+    final maxY = bounds.bottom;
     final width = math.max(bounds.width, 1.0);
     final height = math.max(bounds.height, 1.0);
-    final scale = math.max(
+    final fitWidth = (size.width - padding * 2) / width;
+    var scale = math.max(
       0.01,
-      math.min(
-        (size.width - padding * 2) / width,
-        (size.height - padding * 2) / height,
-      ),
+      math.min(fitWidth, (size.height - padding * 2) / height),
     );
-    final origin = Offset(
+    var origin = Offset(
       (size.width - width * scale) / 2 - minX * scale,
       (size.height + height * scale) / 2 + minY * scale,
     );
-    return _WalkGeometry._(
-        walk, located, latitude0, longitude0, cosine, scale, origin, size);
+    final center = follow == null ? null : walk.centerOf(follow);
+    if (center != null && fitWidth > scale * 1.01) {
+      // Taller than the canvas: fill the width and follow the station,
+      // placed low so more of the walk ahead shows, never past the trees.
+      scale = fitWidth;
+      final at = _turned(
+        _meters(
+            center.latitude, center.longitude, latitude0, longitude0, cosine),
+        rotation,
+      );
+      final y = (size.height * 0.62 + at.dy * scale).clamp(
+        size.height - padding + minY * scale,
+        padding + maxY * scale,
+      );
+      origin = Offset(padding - minX * scale, y);
+    }
+    return _WalkGeometry._(walk, located, latitude0, longitude0, cosine,
+        rotation, scale, origin, size);
   }
 
   const _WalkGeometry._(
@@ -184,6 +341,7 @@ class _WalkGeometry {
     this.latitude0,
     this.longitude0,
     this.cosine,
+    this.rotation,
     this.scale,
     this.origin,
     this.size,
@@ -194,6 +352,7 @@ class _WalkGeometry {
   final double latitude0;
   final double longitude0;
   final double cosine;
+  final double rotation;
 
   /// Pixels per metre.
   final double scale;
@@ -218,22 +377,30 @@ class _WalkGeometry {
     return (latitude0, longitude0, math.cos(latitude0 * math.pi / 180));
   }
 
-  /// The drawn area in metres, y pointing north.
+  /// The drawn area in metres after turning by [rotation], y pointing up.
   static Rect _bounds(
     List<InspectionRouteItem> located,
     WalkNetwork? network,
     double latitude0,
     double longitude0,
     double cosine,
+    double rotation,
   ) {
     // The section's valves and lines often sit just past the tree rows.
     final points = <Offset>[
       for (final item in located)
-        _meters(item.latitude!, item.longitude!, latitude0, longitude0, cosine),
+        _turned(
+          _meters(
+              item.latitude!, item.longitude!, latitude0, longitude0, cosine),
+          rotation,
+        ),
       if (network != null)
         for (final point in network.landmarks)
-          _meters(
-              point.latitude, point.longitude, latitude0, longitude0, cosine),
+          _turned(
+            _meters(
+                point.latitude, point.longitude, latitude0, longitude0, cosine),
+            rotation,
+          ),
     ];
     return Rect.fromLTRB(
       points.map((p) => p.dx).reduce(math.min),
@@ -246,13 +413,15 @@ class _WalkGeometry {
   /// The canvas height at [width] that the section fills edge to edge.
   static double heightFor(
     InspectionWalk walk,
-    double width, [
+    double width,
     WalkNetwork? network,
-  ]) {
+    double rotation,
+  ) {
     final located = _located(walk);
     if (located.isEmpty) return width / 2;
     final (latitude0, longitude0, cosine) = _reference(located);
-    final bounds = _bounds(located, network, latitude0, longitude0, cosine);
+    final bounds =
+        _bounds(located, network, latitude0, longitude0, cosine, rotation);
     final inner = width - padding * 2;
     return inner * math.max(bounds.height, 1.0) / math.max(bounds.width, 1.0) +
         padding * 2;
@@ -270,8 +439,22 @@ class _WalkGeometry {
         (latitude - latitude0) * 111320,
       );
 
+  /// Turns metres (y up) counter-clockwise by [rotation] radians.
+  static Offset _turned(Offset meters, double rotation) {
+    if (rotation == 0) return meters;
+    final cos = math.cos(rotation);
+    final sin = math.sin(rotation);
+    return Offset(
+      meters.dx * cos - meters.dy * sin,
+      meters.dx * sin + meters.dy * cos,
+    );
+  }
+
   Offset project(double latitude, double longitude) {
-    final meters = _meters(latitude, longitude, latitude0, longitude0, cosine);
+    final meters = _turned(
+      _meters(latitude, longitude, latitude0, longitude0, cosine),
+      rotation,
+    );
     return Offset(
       origin.dx + meters.dx * scale,
       origin.dy - meters.dy * scale,
@@ -288,11 +471,18 @@ class _WalkGeometry {
     return center == null ? null : project(center.latitude, center.longitude);
   }
 
-  InspectionRouteItem? treeAt(Offset point, {required double tolerance}) {
+  /// The tree nearest [point] within [tolerance]. Trees of [preferStation]
+  /// win from half as far again: the inspector is usually aiming at them.
+  InspectionRouteItem? treeAt(
+    Offset point, {
+    required double tolerance,
+    int? preferStation,
+  }) {
     InspectionRouteItem? nearest;
     var best = tolerance;
     for (final item in located) {
-      final distance = (this.item(item)! - point).distance;
+      final distance = (this.item(item)! - point).distance /
+          (item.stationIndex == preferStation ? 1.5 : 1);
       if (distance <= best) {
         best = distance;
         nearest = item;
@@ -311,6 +501,10 @@ class _WalkPainter extends CustomPainter {
     required this.network,
     this.selectedTreeId,
     this.treeColors,
+    this.rotation = 0,
+    this.follow = false,
+    this.currentIssueTreeIds = const <String>{},
+    this.zoom = 1,
   });
 
   final InspectionWalk walk;
@@ -320,15 +514,31 @@ class _WalkPainter extends CustomPainter {
   final WalkNetwork? network;
   final String? selectedTreeId;
   final Map<String, Color>? treeColors;
+  final double rotation;
+  final bool follow;
+  final Set<String> currentIssueTreeIds;
+
+  /// The zoom of an enclosing viewer, so text keeps its size on screen.
+  final double zoom;
 
   @override
   void paint(Canvas canvas, Size size) {
     final network = this.network;
-    final geometry = _WalkGeometry(walk, size, network);
+    final geometry = _WalkGeometry(
+      walk,
+      size,
+      network: network,
+      rotation: rotation,
+      follow: follow ? currentStation : null,
+    );
     if (geometry.located.isEmpty) return;
     // Mainline and submains cross the whole farm; keep them in the frame.
     canvas.clipRect(Offset.zero & size);
     if (network != null) _lines(canvas, geometry, network);
+
+    // At the end of an aisle, the next one lights up.
+    final known = walk.stations.contains(currentStation);
+    final nextAisle = known ? walk.step(currentStation).nextAisle : null;
 
     // Tree rows: one faint line per side of each aisle.
     final rows = <String, List<InspectionRouteItem>>{};
@@ -341,6 +551,11 @@ class _WalkPainter extends CustomPainter {
       ..color = AppColors.green.withOpacity(0.16)
       ..strokeWidth = 1.2
       ..style = PaintingStyle.stroke;
+    final nextAislePaint = Paint()
+      ..color = currentStationColor.withOpacity(0.3)
+      ..strokeWidth = 5
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
     for (final row in rows.values) {
       row.sort((a, b) => a.stationIndex.compareTo(b.stationIndex));
       final path = Path();
@@ -350,7 +565,10 @@ class _WalkPainter extends CustomPainter {
             ? path.moveTo(point.dx, point.dy)
             : path.lineTo(point.dx, point.dy);
       }
-      canvas.drawPath(path, rowPaint);
+      canvas.drawPath(
+        path,
+        row.first.corridorIndex == nextAisle ? nextAislePaint : rowPaint,
+      );
     }
 
     // Walking path: legs into a saved station solid, the rest dashed.
@@ -370,7 +588,7 @@ class _WalkPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
     final ahead = Paint()
-      ..color = AppColors.orange.withOpacity(0.45)
+      ..color = currentStationColor.withOpacity(0.4)
       ..strokeWidth = 1.8
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
@@ -391,22 +609,24 @@ class _WalkPainter extends CustomPainter {
     // Trees.
     final spacing = 8 * geometry.scale;
     final radius = (spacing * 0.28).clamp(1.8, 7.0);
+    final numbers = spacing * zoom >= _treeNumberGap;
     final pending = Paint()..color = AppColors.muted.withOpacity(0.4);
     final done = Paint()..color = AppColors.green;
     final flagged = Paint()..color = AppColors.issue;
     for (final item in geometry.located) {
       if (item.stationIndex == currentStation) continue;
+      final point = geometry.item(item)!;
       if (treeColors?[item.treeId] case final color?) {
-        canvas.drawCircle(geometry.item(item)!, radius * 1.3,
-            Paint()..color = color);
-        continue;
+        canvas.drawCircle(point, radius * 1.3, Paint()..color = color);
+      } else {
+        final paint = switch (marks[item.treeId]) {
+          InspectionTreeMark.done => done,
+          InspectionTreeMark.flagged => flagged,
+          _ => pending,
+        };
+        canvas.drawCircle(point, radius, paint);
       }
-      final paint = switch (marks[item.treeId]) {
-        InspectionTreeMark.done => done,
-        InspectionTreeMark.flagged => flagged,
-        _ => pending,
-      };
-      canvas.drawCircle(geometry.item(item)!, radius, paint);
+      if (numbers) _number(canvas, item, point, radius, current: false);
     }
 
     if (network != null) _valves(canvas, geometry, network);
@@ -419,17 +639,23 @@ class _WalkPainter extends CustomPainter {
       if (next != null) _arrow(canvas, current, next);
     }
 
-    // Current station on top.
-    final currentFill = Paint()..color = AppColors.orange;
+    // Current station on top, numbered at any zoom so the tree in front of
+    // the inspector is easy to match.
+    final currentFill = Paint()..color = currentStationColor;
     final ring = Paint()
       ..color = Colors.white
       ..strokeWidth = 2
       ..style = PaintingStyle.stroke;
+    final issueDot = Paint()..color = AppColors.issue;
     for (final item in walk.station(currentStation)) {
       final point = geometry.item(item);
       if (point == null) continue;
       canvas.drawCircle(point, radius + 2.6, currentFill);
       canvas.drawCircle(point, radius + 2.6, ring);
+      if (currentIssueTreeIds.contains(item.treeId)) {
+        canvas.drawCircle(point, (radius + 2.6) * 0.5, issueDot);
+      }
+      _number(canvas, item, point, radius + 2.6, current: true);
     }
 
     // The tree being reported.
@@ -451,6 +677,45 @@ class _WalkPainter extends CustomPainter {
 
     final fix = this.fix;
     if (fix != null) _you(canvas, geometry, fix);
+  }
+
+  /// The tree's number under its dot, upright and the same size on screen
+  /// at any zoom, with a white halo to read over lines and dots.
+  void _number(
+    Canvas canvas,
+    InspectionRouteItem item,
+    Offset point,
+    double radius, {
+    required bool current,
+  }) {
+    final label = FarmMapPainter.treeLabelNumber(item.treeCode);
+    if (label == null) return;
+    final fontSize = (current ? 11.0 : 9.5) / zoom;
+    TextPainter layout(Paint? foreground) => TextPainter(
+          text: TextSpan(
+            text: label,
+            style: TextStyle(
+              fontSize: fontSize,
+              fontWeight: current ? FontWeight.w800 : FontWeight.w700,
+              color: foreground == null
+                  ? (current ? currentStationColor : AppColors.ink)
+                  : null,
+              foreground: foreground,
+              fontFamilyFallback: const <String>['Roboto'],
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+    final halo = layout(
+      Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3 / zoom,
+    );
+    final fill = layout(null);
+    final at = point + Offset(-fill.width / 2, radius + 1 / zoom);
+    halo.paint(canvas, at);
+    fill.paint(canvas, at);
   }
 
   /// Irrigation lines in blue under the trees: the mainline thickest, then
@@ -558,7 +823,7 @@ class _WalkPainter extends CustomPainter {
 
   void _arrow(Canvas canvas, Offset from, Offset to) {
     final paint = Paint()
-      ..color = AppColors.orange
+      ..color = currentStationColor
       ..strokeWidth = 3
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
@@ -596,7 +861,11 @@ class _WalkPainter extends CustomPainter {
       oldDelegate.fix != fix ||
       oldDelegate.network != network ||
       oldDelegate.selectedTreeId != selectedTreeId ||
-      oldDelegate.treeColors != treeColors;
+      oldDelegate.treeColors != treeColors ||
+      oldDelegate.rotation != rotation ||
+      oldDelegate.follow != follow ||
+      !setEquals(oldDelegate.currentIssueTreeIds, currentIssueTreeIds) ||
+      oldDelegate.zoom != zoom;
 }
 
 /// Colour key for [InspectionWalkMap].
@@ -618,7 +887,9 @@ class InspectionWalkMapLegend extends StatelessWidget {
       runSpacing: 6,
       children: <Widget>[
         _LegendDot(
-            color: AppColors.orange, label: l10n.inspectionMapLegendCurrent),
+          color: currentStationColor,
+          label: l10n.inspectionMapLegendCurrent,
+        ),
         _LegendDot(color: AppColors.green, label: l10n.inspectionMapLegendDone),
         _LegendDot(
             color: AppColors.issue, label: l10n.inspectionMapLegendIssue),
@@ -769,10 +1040,15 @@ class InspectionWalkMapPage extends StatefulWidget {
     required this.fix,
     this.controls,
     this.network,
+    this.walkUp,
     super.key,
   });
 
   final InspectionWalk walk;
+
+  /// Whether the walking direction points up instead of north, shared with
+  /// the walk screen; null keeps north up with no switch.
+  final ValueNotifier<bool>? walkUp;
 
   /// Used when there are no [controls].
   final Map<String, InspectionTreeMark> marks;
@@ -793,15 +1069,23 @@ class _InspectionWalkMapPageState extends State<InspectionWalkMapPage> {
 
   int get _station => widget.controls?.station ?? widget.currentStation;
 
+  /// The map's turn for the current station and the walk-up setting.
+  double get _rotation => widget.walkUp?.value ?? false
+      ? widget.walk.walkUpRotation(_station) ?? 0
+      : 0;
+  double? _focusedRotation;
+
   @override
   void initState() {
     super.initState();
     widget.controls?.addListener(_onControls);
+    widget.walkUp?.addListener(_onControls);
   }
 
   @override
   void dispose() {
     widget.controls?.removeListener(_onControls);
+    widget.walkUp?.removeListener(_onControls);
     _transformation.dispose();
     super.dispose();
   }
@@ -813,7 +1097,32 @@ class _InspectionWalkMapPageState extends State<InspectionWalkMapPage> {
       return;
     }
     setState(() {});
-    if (_station != _focusedStation) _follow();
+    if (_rotation != _focusedRotation) {
+      // The map turned (a new aisle or the switch): open it again around
+      // the station once the turned canvas is laid out.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _center(_openingScale());
+      });
+    } else if (_station != _focusedStation) {
+      _follow();
+    }
+  }
+
+  double _openingScale() {
+    final viewport = _viewport;
+    if (viewport == null) return 1;
+    final trees = InspectionWalkMap.treesRect(
+        widget.walk, viewport, widget.network, _rotation);
+    final metre = _WalkGeometry(widget.walk, viewport,
+            network: widget.network, rotation: _rotation)
+        .scale;
+    // Close enough that tree numbers show, and the trees fill the screen's
+    // other side too, mostly.
+    return <double>[
+      viewport.height * 0.9 / trees.height,
+      viewport.width * 0.9 / trees.width,
+      _treeNumberGap / (8 * metre),
+    ].reduce(math.max).clamp(1.0, 3.0);
   }
 
   /// Opens zoomed in so the section fills most of the height, centred on
@@ -822,9 +1131,7 @@ class _InspectionWalkMapPageState extends State<InspectionWalkMapPage> {
     if (widget.controls == null || _viewport == viewport) return;
     final first = _viewport == null;
     _viewport = viewport;
-    final trees =
-        InspectionWalkMap.treesRect(widget.walk, viewport, widget.network);
-    final scale = (viewport.height * 0.9 / trees.height).clamp(1.0, 3.0);
+    final scale = _openingScale();
     // The first time the viewer isn't built yet; after that (a rotation) it
     // listens to the controller, so wait for the frame.
     if (first) {
@@ -847,19 +1154,23 @@ class _InspectionWalkMapPageState extends State<InspectionWalkMapPage> {
     final viewport = _viewport;
     if (viewport == null) return;
     _focusedStation = _station;
+    final rotation = _focusedRotation = _rotation;
     final point = InspectionWalkMap.stationPoint(
       widget.walk,
       viewport,
       _station,
       widget.network,
+      rotation,
     );
     if (point == null) return;
     // Centre the station, but never past the trees: no empty band shows
     // while the trees are bigger than the screen, else they're centred.
-    final trees =
-        InspectionWalkMap.treesRect(widget.walk, viewport, widget.network);
+    final trees = InspectionWalkMap.treesRect(
+        widget.walk, viewport, widget.network, rotation);
     double axis(double view, double at, double min, double max) {
-      if ((max - min) * scale <= view) return view / 2 - (min + max) / 2 * scale;
+      if ((max - min) * scale <= view) {
+        return view / 2 - (min + max) / 2 * scale;
+      }
       return (view / 2 - at * scale).clamp(view - max * scale, -min * scale);
     }
 
@@ -890,40 +1201,75 @@ class _InspectionWalkMapPageState extends State<InspectionWalkMapPage> {
     final walk = widget.walk;
     final controls = widget.controls;
     final currentStation = _station;
+    final walkUp = widget.walkUp;
+    final rotation = _rotation;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.inspectionMapTitle)),
+      appBar: AppBar(
+        title: Text(l10n.inspectionMapTitle),
+        actions: <Widget>[
+          if (walkUp != null)
+            IconButton(
+              key: const Key('inspection-map-orientation'),
+              tooltip: walkUp.value
+                  ? l10n.inspectionMapNorthUp
+                  : l10n.inspectionMapWalkUp,
+              isSelected: walkUp.value,
+              onPressed: () => walkUp.value = !walkUp.value,
+              icon: const Icon(Icons.explore_outlined),
+              selectedIcon: const Icon(Icons.navigation),
+            ),
+        ],
+      ),
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             Expanded(
               child: ClipRect(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    _focusFirst(constraints.biggest);
-                    return InteractiveViewer(
-                      key: const Key('inspection-walk-map-viewer'),
-                      transformationController: _transformation,
-                      maxScale: 8,
-                      child: ValueListenableBuilder<LocationFix?>(
-                        valueListenable: widget.fix,
-                        builder: (context, fix, _) => InspectionWalkMap(
-                          key: const Key('inspection-walk-map-full'),
-                          walk: walk,
-                          marks: controls?.marks ?? widget.marks,
-                          network: widget.network,
-                          currentStation: currentStation,
-                          fix: fix,
-                          selectedTreeId: _selectedTreeId,
-                          semanticsLabel: l10n.inspectionMapSemantics(
-                            currentStation,
-                            walk.stations.length,
-                          ),
-                          onTapTree: controls == null ? null : _report,
-                        ),
+                child: Stack(
+                  children: <Widget>[
+                    Positioned.fill(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          _focusFirst(constraints.biggest);
+                          return InteractiveViewer(
+                            key: const Key('inspection-walk-map-viewer'),
+                            transformationController: _transformation,
+                            maxScale: 8,
+                            child: ValueListenableBuilder<LocationFix?>(
+                              valueListenable: widget.fix,
+                              builder: (context, fix, _) => InspectionWalkMap(
+                                key: const Key('inspection-walk-map-full'),
+                                walk: walk,
+                                marks: controls?.marks ?? widget.marks,
+                                network: widget.network,
+                                currentStation: currentStation,
+                                fix: fix,
+                                selectedTreeId: _selectedTreeId,
+                                rotation: rotation,
+                                currentIssueTreeIds: <String>{
+                                  for (final tree in controls?.trees ??
+                                      const <InspectionWalkTree>[])
+                                    if (tree.issueCount > 0) tree.item.treeId,
+                                },
+                                semanticsLabel: l10n.inspectionMapSemantics(
+                                  currentStation,
+                                  walk.stations.length,
+                                ),
+                                onTapTree: controls == null ? null : _report,
+                              ),
+                            ),
+                          );
+                        },
                       ),
-                    );
-                  },
+                    ),
+                    if (rotation != 0)
+                      PositionedDirectional(
+                        top: 10,
+                        end: 10,
+                        child: WalkNorthArrow(rotation: rotation),
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -949,7 +1295,8 @@ class _InspectionWalkMapPageState extends State<InspectionWalkMapPage> {
                 ],
               ),
             ),
-            if (controls != null) _WalkPanel(controls: controls, onReport: _report),
+            if (controls != null)
+              _WalkPanel(controls: controls, onReport: _report),
           ],
         ),
       ),
@@ -1022,7 +1369,9 @@ class _WalkPanel extends StatelessWidget {
               textDirection: TextDirection.ltr,
               child: Row(
                 children: <Widget>[
-                  for (var index = 0; index < trees.length; index++) ...<Widget>[
+                  for (var index = 0;
+                      index < trees.length;
+                      index++) ...<Widget>[
                     if (index > 0) const SizedBox(width: 8),
                     Expanded(
                       child: Directionality(
@@ -1049,8 +1398,9 @@ class _WalkPanel extends StatelessWidget {
                 if (controls.canGoBack) ...<Widget>[
                   OutlinedButton.icon(
                     key: const Key('inspection-map-previous'),
+                    style: walkButtonStyle(filled: false),
                     onPressed: controls.busy ? null : controls.previous,
-                    icon: const Icon(Icons.arrow_back),
+                    icon: const Icon(Icons.arrow_back, size: 22),
                     label: Text(l10n.commonBack),
                   ),
                   const SizedBox(width: 8),
@@ -1058,14 +1408,16 @@ class _WalkPanel extends StatelessWidget {
                 Expanded(
                   child: FilledButton.icon(
                     key: const Key('inspection-map-next'),
+                    style: walkButtonStyle(filled: true),
                     onPressed: controls.busy ? null : controls.next,
                     icon: controls.busy
                         ? const SizedBox.square(
-                            dimension: 18,
+                            dimension: 20,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : Icon(
                             allHealthy ? Icons.done_all : Icons.arrow_forward,
+                            size: 22,
                           ),
                     label: Text(
                       allHealthy

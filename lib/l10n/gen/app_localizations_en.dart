@@ -2762,6 +2762,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inspectionMapLegendCurrent => 'Current station';
 
   @override
+  String get inspectionMapNorth => 'North';
+
+  @override
+  String get inspectionMapNorthShort => 'N';
+
+  @override
+  String get inspectionMapWalkUp => 'Walking direction up';
+
+  @override
+  String get inspectionMapNorthUp => 'North up';
+
+  @override
   String get inspectionMapLegendPending => 'Not yet';
 
   @override

@@ -134,6 +134,55 @@ class InspectionWalk {
     );
   }
 
+  /// The turn, in radians counter-clockwise, that puts the walking
+  /// direction along [station]'s aisle at the top of a north-up map, so the
+  /// inspector's left-hand trees are on the left (TREES_AND_WALK_PLAN.md).
+  /// Null when the direction can't be told.
+  double? walkUpRotation(int station) {
+    if (!_byStation.containsKey(station)) return null;
+    final heading = _aisleHeading(aisleOf(station));
+    if (heading == null) return null;
+    final turn = math.pi / 2 - math.atan2(heading.north, heading.east);
+    // Within (-pi, pi].
+    return turn > math.pi ? turn - 2 * math.pi : turn;
+  }
+
+  ({double east, double north})? _aisleHeading(int aisle) {
+    final own = _headingAlong(_aisles[aisle]!);
+    if (own != null) return own;
+    // A one-station aisle: the walk goes the other way in the aisles either
+    // side of it.
+    final order = _aisles.keys.toList(growable: false);
+    final index = order.indexOf(aisle);
+    for (final neighbour in <int>[index - 1, index + 1]) {
+      if (neighbour < 0 || neighbour >= order.length) continue;
+      final heading = _headingAlong(_aisles[order[neighbour]]!);
+      if (heading != null) {
+        return (east: -heading.east, north: -heading.north);
+      }
+    }
+    return null;
+  }
+
+  /// From the first to the last located station of [aisleStations], in
+  /// metres; null when they are under a metre apart.
+  ({double east, double north})? _headingAlong(List<int> aisleStations) {
+    final located = aisleStations
+        .map((station) => _centers[station])
+        .whereType<({double latitude, double longitude})>()
+        .toList(growable: false);
+    if (located.length < 2) return null;
+    final first = located.first;
+    final last = located.last;
+    const metersPerDegree = 111320.0;
+    final east = (last.longitude - first.longitude) *
+        math.cos((first.latitude + last.latitude) / 2 * math.pi / 180) *
+        metersPerDegree;
+    final north = (last.latitude - first.latitude) * metersPerDegree;
+    if (east * east + north * north < 1) return null;
+    return (east: east, north: north);
+  }
+
   /// Station trees ordered left side first, which is how they are shown.
   List<InspectionRouteItem> station(int station) =>
       List<InspectionRouteItem>.of(_byStation[station] ?? const [])

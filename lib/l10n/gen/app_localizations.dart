@@ -4959,6 +4959,30 @@ abstract class AppLocalizations {
   /// **'Current station'**
   String get inspectionMapLegendCurrent;
 
+  /// No description provided for @inspectionMapNorth.
+  ///
+  /// In en, this message translates to:
+  /// **'North'**
+  String get inspectionMapNorth;
+
+  /// No description provided for @inspectionMapNorthShort.
+  ///
+  /// In en, this message translates to:
+  /// **'N'**
+  String get inspectionMapNorthShort;
+
+  /// No description provided for @inspectionMapWalkUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Walking direction up'**
+  String get inspectionMapWalkUp;
+
+  /// No description provided for @inspectionMapNorthUp.
+  ///
+  /// In en, this message translates to:
+  /// **'North up'**
+  String get inspectionMapNorthUp;
+
   /// No description provided for @inspectionMapLegendPending.
   ///
   /// In en, this message translates to:

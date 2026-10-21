@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:al_wahat_farm_flutter/core/location/location_service.dart';
 import 'package:al_wahat_farm_flutter/features/farm/data/farm_hierarchy_repository.dart';
 import 'package:al_wahat_farm_flutter/features/inspections/domain/inspection_route.dart';
@@ -45,6 +47,47 @@ void main() {
       total += step.stationsInAisle;
     }
     expect(total, 153);
+  });
+
+  test('walk up: a quarter turn per east-west aisle, flipping each aisle', () {
+    for (var aisle = 1; aisle <= walk.aisleCount; aisle++) {
+      final first = walk.walkUpRotation(firstOfAisle(aisle))!;
+      final last = walk.walkUpRotation(lastOfAisle(aisle))!;
+      // The same turn along the whole aisle.
+      expect(last, closeTo(first, 1e-9));
+      // Section A's rows run east-west: a quarter turn either way.
+      expect(first.abs(), closeTo(math.pi / 2, 0.15));
+      if (aisle > 1) {
+        final previous = walk.walkUpRotation(firstOfAisle(aisle - 1))!;
+        expect((first - previous).abs(), closeTo(math.pi, 0.15));
+      }
+    }
+    expect(walk.walkUpRotation(9999), isNull);
+  });
+
+  test('walk up puts the left-hand tree on the left and the next one above',
+      () {
+    Offset turned(InspectionRouteItem item, double rotation) {
+      final x = item.longitude! * math.cos(item.latitude! * math.pi / 180);
+      final y = item.latitude!;
+      return Offset(
+        x * math.cos(rotation) - y * math.sin(rotation),
+        x * math.sin(rotation) + y * math.cos(rotation),
+      );
+    }
+
+    for (final aisle in <int>[2, 3]) {
+      final station = firstOfAisle(aisle) + 2;
+      final rotation = walk.walkUpRotation(station)!;
+      final trees = walk.station(station);
+      final left = trees.firstWhere((t) => t.side == InspectionRouteSide.left);
+      final right =
+          trees.firstWhere((t) => t.side == InspectionRouteSide.right);
+      expect(turned(left, rotation).dx, lessThan(turned(right, rotation).dx));
+      // y points up here: the next station is further up.
+      final next = walk.station(station + 1).first;
+      expect(turned(next, rotation).dy, greaterThan(turned(left, rotation).dy));
+    }
   });
 
   test('the end of an aisle names the next one; the walk ends cleanly', () {

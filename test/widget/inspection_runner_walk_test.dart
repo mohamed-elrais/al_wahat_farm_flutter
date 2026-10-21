@@ -352,23 +352,11 @@ void main() {
         isNull);
   });
 
-  /// Opens the full map and resets its zoom, returning where a tree is.
-  Future<Offset Function(InspectionRouteItem)> openFullMap(
+  /// Where the full map, at zoom 1 and turned by [rotation], draws a tree.
+  Offset Function(InspectionRouteItem) projector(
     WidgetTester tester,
-  ) async {
-    await tester.tap(find.byKey(const Key('inspection-open-map')));
-    await tester.pumpAndSettle();
-    final viewer = tester.widget<InteractiveViewer>(
-      find.byKey(const Key('inspection-walk-map-viewer')),
-    );
-    // Walking, it opens zoomed in on the station.
-    expect(
-      viewer.transformationController!.value.getMaxScaleOnAxis(),
-      greaterThan(1),
-    );
-    viewer.transformationController!.value = Matrix4.identity();
-    await tester.pump();
-
+    double rotation,
+  ) {
     final box =
         tester.getRect(find.byKey(const Key('inspection-walk-map-full')));
     final located = _route.items;
@@ -381,9 +369,17 @@ void main() {
       final lat0 = mean(latitudes);
       final lng0 = mean(longitudes);
       final cosine = math.cos(lat0 * math.pi / 180);
-      final xs =
-          located.map((i) => (i.longitude! - lng0) * cosine * 111320).toList();
-      final ys = located.map((i) => (i.latitude! - lat0) * 111320).toList();
+      Offset turned(InspectionRouteItem i) {
+        final x = (i.longitude! - lng0) * cosine * 111320;
+        final y = (i.latitude! - lat0) * 111320;
+        return Offset(
+          x * math.cos(rotation) - y * math.sin(rotation),
+          x * math.sin(rotation) + y * math.cos(rotation),
+        );
+      }
+
+      final xs = located.map((i) => turned(i).dx).toList();
+      final ys = located.map((i) => turned(i).dy).toList();
       final minX = xs.reduce((a, b) => a < b ? a : b);
       final maxX = xs.reduce((a, b) => a > b ? a : b);
       final minY = ys.reduce((a, b) => a < b ? a : b);
@@ -396,10 +392,34 @@ void main() {
       );
       final ox = (box.width - width * scale) / 2 - minX * scale;
       final oy = (box.height + height * scale) / 2 + minY * scale;
-      final x = (item.longitude! - lng0) * cosine * 111320;
-      final y = (item.latitude! - lat0) * 111320;
-      return box.topLeft + Offset(ox + x * scale, oy - y * scale);
+      final at = turned(item);
+      return box.topLeft + Offset(ox + at.dx * scale, oy - at.dy * scale);
     };
+  }
+
+  /// Opens the full map at [station] and resets its zoom, returning where a
+  /// tree is. The map turns so the walk points up unless [northUp].
+  Future<Offset Function(InspectionRouteItem)> openFullMap(
+    WidgetTester tester, {
+    required int station,
+    bool northUp = false,
+  }) async {
+    await tester.tap(find.byKey(const Key('inspection-open-map')));
+    await tester.pumpAndSettle();
+    final viewer = tester.widget<InteractiveViewer>(
+      find.byKey(const Key('inspection-walk-map-viewer')),
+    );
+    // Walking, it opens zoomed in on the station.
+    expect(
+      viewer.transformationController!.value.getMaxScaleOnAxis(),
+      greaterThan(1),
+    );
+    viewer.transformationController!.value = Matrix4.identity();
+    await tester.pump();
+    return projector(
+      tester,
+      northUp ? 0.0 : walk.walkUpRotation(station)!,
+    );
   }
 
   testWidgets('the full map reports trees and blocks trees further along',
@@ -410,7 +430,7 @@ void main() {
     await tester.pumpWidget(_app(repository));
     await tester.pumpAndSettle();
 
-    final project = await openFullMap(tester);
+    final project = await openFullMap(tester, station: station);
     expect(find.text('Inspection map'), findsOneWidget);
     final panel = find.byKey(const Key('inspection-map-panel'));
     expect(
@@ -459,7 +479,7 @@ void main() {
     final repository = _Repository(_detailsAt(station));
     await tester.pumpWidget(_app(repository));
     await tester.pumpAndSettle();
-    await openFullMap(tester);
+    await openFullMap(tester, station: station);
 
     final trees = walk.station(station);
     for (final tree in trees) {
@@ -531,6 +551,77 @@ void main() {
 
     final save = tester.getRect(find.byKey(const Key('inspection-save-next')));
     expect(save.bottom, lessThanOrEqualTo(932 - 96));
+  });
+
+  testWidgets('Next and Back are 56 px tall for a thumb outdoors',
+      (tester) async {
+    phone(tester);
+    await tester.pumpWidget(_app(_Repository(_detailsAt(aisleThree + 2))));
+    await tester.pumpAndSettle();
+    for (final key in <String>['inspection-save-next', 'inspection-previous']) {
+      expect(
+        tester.getSize(find.byKey(Key(key))).height,
+        greaterThanOrEqualTo(56),
+      );
+    }
+    await openFullMap(tester, station: aisleThree + 2);
+    for (final key in <String>[
+      'inspection-map-next',
+      'inspection-map-previous'
+    ]) {
+      expect(
+        tester.getSize(find.byKey(Key(key))).height,
+        greaterThanOrEqualTo(56),
+      );
+    }
+  });
+
+  testWidgets('the map turns with the walk; north up is remembered',
+      (tester) async {
+    phone(tester);
+    final store = InMemoryCacheStore();
+    final station = aisleThree + 1;
+    await tester
+        .pumpWidget(_app(_Repository(_detailsAt(station)), store: store));
+    await tester.pumpAndSettle();
+    // Walk up by default: the north arrow shows on the small map.
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('inspection-walk-card')),
+        matching: find.byKey(const Key('inspection-map-north')),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const Key('inspection-open-map')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('inspection-map-orientation')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('inspection-map-north')), findsNothing);
+    expect(
+      await tester.runAsync(() => store.read('awf_inspection_walk_up')),
+      'false',
+    );
+
+    // Taps still find trees, north up.
+    final viewer = tester.widget<InteractiveViewer>(
+      find.byKey(const Key('inspection-walk-map-viewer')),
+    );
+    viewer.transformationController!.value = Matrix4.identity();
+    await tester.pump();
+    final project = projector(tester, 0);
+    await tester.tapAt(project(walk.station(station).first));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('inspection-issue-done')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('inspection-issue-done')));
+    await tester.pumpAndSettle();
+
+    // Opening again keeps north up.
+    await tester.pumpWidget(const SizedBox());
+    await tester
+        .pumpWidget(_app(_Repository(_detailsAt(station)), store: store));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('inspection-map-north')), findsNothing);
   });
 
   testWidgets('a manager watching another inspector sees the walk map',
