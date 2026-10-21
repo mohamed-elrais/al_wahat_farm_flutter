@@ -2461,6 +2461,44 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapShowIssueMatchesOnly => 'Show matching trees only';
 
   @override
+  String mapActiveIssueMatched(int matched, int total) {
+    return 'Active issues: $matched of $total trees';
+  }
+
+  @override
+  String mapIssueFilterMatches(int trees, int issues) {
+    String _temp0 = intl.Intl.pluralLogic(
+      trees,
+      locale: localeName,
+      other: '$trees trees match',
+      one: '1 tree matches',
+      zero: 'No trees match',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      issues,
+      locale: localeName,
+      other: '$issues issues',
+      one: '1 issue',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String mapIssueFilterShow(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Show $count trees',
+      one: 'Show 1 tree',
+      zero: 'No trees to show',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mapIssueFilterNoneIsAll => 'Choose none to include all.';
+
+  @override
   String mapIssueFilters(int count) {
     return 'Filters ($count)';
   }

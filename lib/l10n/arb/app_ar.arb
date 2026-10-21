@@ -1072,6 +1072,10 @@
     "placeholders": {"count": {"type": "int"}}
   },
   "mapShowIssueMatchesOnly": "إظهار الأشجار المطابقة فقط",
+  "mapActiveIssueMatched": "المشكلات النشطة: {matched} من {total} شجرة",
+  "mapIssueFilterMatches": "{trees, plural, =0{لا توجد أشجار مطابقة} =1{شجرة واحدة مطابقة} =2{شجرتان مطابقتان} few{{trees} أشجار مطابقة} other{{trees} شجرة مطابقة}} · {issues, plural, =1{مشكلة واحدة} =2{مشكلتان} few{{issues} مشكلات} other{{issues} مشكلة}}",
+  "mapIssueFilterShow": "{count, plural, =0{لا أشجار للعرض} =1{عرض شجرة واحدة} =2{عرض شجرتين} few{عرض {count} أشجار} other{عرض {count} شجرة}}",
+  "mapIssueFilterNoneIsAll": "اترك الكل بلا اختيار لإظهار الجميع.",
   "mapIssueFilters": "عوامل التصفية ({count})",
   "mapIssueTreeSemantics": "الشجرة {tree}، {count, plural, =1{مشكلة نشطة واحدة} other{{count} مشكلات نشطة}}، أعلى خطورة {severity}",
   "@mapIssueTreeSemantics": {"placeholders": {"tree": {"type": "String"}, "count": {"type": "int"}, "severity": {"type": "String"}}},

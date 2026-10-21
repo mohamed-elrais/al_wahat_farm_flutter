@@ -4473,6 +4473,30 @@ abstract class AppLocalizations {
   /// **'Show matching trees only'**
   String get mapShowIssueMatchesOnly;
 
+  /// No description provided for @mapActiveIssueMatched.
+  ///
+  /// In en, this message translates to:
+  /// **'Active issues: {matched} of {total} trees'**
+  String mapActiveIssueMatched(int matched, int total);
+
+  /// No description provided for @mapIssueFilterMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'{trees, plural, =0{No trees match} =1{1 tree matches} other{{trees} trees match}} · {issues, plural, =1{1 issue} other{{issues} issues}}'**
+  String mapIssueFilterMatches(int trees, int issues);
+
+  /// No description provided for @mapIssueFilterShow.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No trees to show} =1{Show 1 tree} other{Show {count} trees}}'**
+  String mapIssueFilterShow(int count);
+
+  /// No description provided for @mapIssueFilterNoneIsAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose none to include all.'**
+  String get mapIssueFilterNoneIsAll;
+
   /// No description provided for @mapIssueFilters.
   ///
   /// In en, this message translates to:

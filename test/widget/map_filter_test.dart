@@ -10,7 +10,9 @@ import 'package:al_wahat_farm_flutter/features/farm/presentation/farm_hierarchy_
 import 'package:al_wahat_farm_flutter/features/map/domain/projected_map.dart';
 import 'package:al_wahat_farm_flutter/features/map/presentation/farm_map_screen.dart';
 import 'package:al_wahat_farm_flutter/features/map/presentation/farm_map_painter.dart';
+import 'package:al_wahat_farm_flutter/l10n/gen/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/farm_hierarchy_fixture.dart';
@@ -304,10 +306,33 @@ void main() {
     expect(find.byKey(const Key('map-issue-severity-filter')), findsOneWidget);
     expect(find.byKey(const Key('map-issue-status-filter')), findsOneWidget);
     expect(find.byKey(const Key('map-issue-section-filter')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('map-issue-type-filter')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Dripper problem').last);
-    await tester.pumpAndSettle();
+    expect(find.text('2 trees match · 3 issues'), findsOneWidget);
+
+    // Several types at once, with a live count.
+    await tester.tap(find.byKey(const Key('map-issue-type-dripperProblem')));
+    await tester.tap(find.byKey(const Key('map-issue-type-treeDamage')));
+    await tester.pump();
+    expect(find.text('2 trees match · 2 issues'), findsOneWidget);
+    expect(find.text('Show 2 trees'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('map-issue-type-treeDamage')));
+    await tester.pump();
+    expect(find.text('1 tree matches · 1 issue'), findsOneWidget);
+
+    // Several sections: another section with no issues changes nothing.
+    final otherSection =
+        map.data.sections.firstWhere((s) => s.id != firstTree.section).id;
+    final sectionChip = find.byKey(Key('map-issue-section-$otherSection'));
+    await tester.ensureVisible(sectionChip);
+    await tester.tap(sectionChip);
+    await tester.pump();
+    expect(find.text('No trees match · 1 issue'), findsNothing);
+    expect(find.text('No trees match · 0 issues'), findsOneWidget);
+    await tester.tap(
+        find.byKey(Key('map-issue-section-${firstTree.section}')));
+    await tester.pump();
+    expect(find.text('1 tree matches · 1 issue'), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const Key('map-issue-matches-only')));
     await tester.tap(find.byKey(const Key('map-issue-matches-only')));
     await tester.tap(find.byKey(const Key('map-issue-filters-apply')));
     await tester.pumpAndSettle();
@@ -316,6 +341,9 @@ void main() {
     expect(painter.issueMarkers, hasLength(1));
     expect(painter.issueMarkers![firstTree.id]!.count, 1);
     expect(painter.showIssueMatchesOnly, isTrue);
+    expect(find.text('Active issues: 1 of 2 trees'), findsOneWidget);
+    // Two sections: the map shows the whole farm, not one section.
+    expect(painter.selectedSection, isNull);
 
     await tester.tap(find.byIcon(Icons.fullscreen));
     await tester.pumpAndSettle();
@@ -329,5 +357,82 @@ void main() {
     await tester.tap(find.byKey(const Key('fullscreen-map-issue-filters')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('map-issue-filters-sheet')), findsOneWidget);
+  });
+
+  testWidgets('golden: the filter sheet in Arabic, several types and a count',
+      (tester) async {
+    for (final (family, asset) in <(String, String)>[
+      ('Inter', 'assets/fonts/Inter-Variable.ttf'),
+      ('LibreBaskerville', 'assets/fonts/LibreBaskerville-Variable.ttf'),
+      ('NotoSansArabic', 'assets/fonts/NotoSansArabic-Variable.ttf'),
+      ('MaterialIcons', 'fonts/MaterialIcons-Regular.otf'),
+    ]) {
+      await (FontLoader(family)..addFont(rootBundle.load(asset))).load();
+    }
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final map = await tester.runAsync(loadComposedFarmMap);
+    final trees = map!.data.trees;
+    final now = DateTime.utc(2026, 10, 21);
+    final types = <TreeIssueType>[
+      TreeIssueType.dwarfism,
+      TreeIssueType.yellowLeaves,
+      TreeIssueType.harmfulWeed,
+      TreeIssueType.dripperProblem,
+    ];
+    final controller = IssueWorkspaceController(
+      farmId: 'farm-id',
+      repository: _IssueRepository(<TreeIssueSummary>[
+        for (var index = 0; index < 24; index++)
+          TreeIssueSummary(
+            id: 'issue-$index',
+            farmId: 'farm-id',
+            treeId: trees[index * 37 % trees.length].id,
+            treeCode: trees[index * 37 % trees.length].code,
+            sectionId: 'section-id',
+            sectionCode: trees[index * 37 % trees.length].section,
+            type: types[index % types.length],
+            severity: IssueSeverity.values[index % IssueSeverity.values.length],
+            status: TreeIssueStatus.open,
+            reportedAt: now,
+            activeIssueCount: 1,
+            isClaimed: false,
+            claimedByCurrentUser: false,
+            canViewDetails: false,
+          ),
+      ]),
+    );
+    await controller.load();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      IssueWorkspaceScope(
+        controller: controller,
+        child: MaterialApp(
+          theme: AppTheme.light,
+          debugShowCheckedModeBanner: false,
+          locale: const Locale('ar'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: FarmMapScreen(mapFuture: Future<ProjectedFarmMap>.value(map)),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('map-active-issue-layer')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('map-issue-filters')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('map-issue-type-dwarfism')));
+    await tester.tap(find.byKey(const Key('map-issue-type-yellowLeaves')));
+    final section = trees.first.section;
+    await tester.tap(find.byKey(Key('map-issue-section-$section')));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('../goldens/map_issue_filters_ar_390.png'),
+    );
   });
 }

@@ -81,7 +81,10 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
   MapColorBy _colorBy = MapColorBy.zone;
   bool _colorByLoaded = false;
   static const _colorByKey = 'awf_map_color_by';
-  TreeIssueType? _issueType;
+
+  /// Issue filters; an empty set means all (TREES_AND_WALK_PLAN.md).
+  Set<TreeIssueType> _issueTypes = const <TreeIssueType>{};
+  Set<String> _issueSections = const <String>{};
   IssueSeverity? _issueSeverity;
   TreeIssueStatus? _issueStatus;
   ProjectedFarmMap? _lastAssetMap;
@@ -333,9 +336,7 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
                                 Icons.report_problem_outlined,
                                 size: 18,
                               ),
-                              label: Text(context.l10n.mapActiveIssueFilter(
-                                activeIssueTreeIds.length,
-                              )),
+                              label: Text(_issueChipLabel(allIssues)),
                               onSelected: (value) => setState(() {
                                 _issueFilter = value;
                                 if (!value) _showIssueMatchesOnly = false;
@@ -345,9 +346,8 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
                               OutlinedButton.icon(
                                 key: const Key('map-issue-filters'),
                                 onPressed: () => _showIssueFilters(
-                                  sections: map.data.sections
-                                      .map((section) => section.id)
-                                      .toList(growable: false),
+                                  map: map,
+                                  viewport: constraints.biggest,
                                 ),
                                 icon: const Icon(Icons.tune, size: 18),
                                 label: Text(context.l10n.mapIssueFilters(
@@ -574,14 +574,20 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
     );
   }
 
+  /// The sections the issue filter covers: the chosen ones, else the
+  /// map's selected section; empty means the whole farm.
+  Set<String> get _filterSections => _issueSections.isNotEmpty
+      ? _issueSections
+      : <String>{if (_section != null) _section!};
+
   List<TreeIssueSummary> _matchingIssues(List<TreeIssueSummary> issues) =>
-      issues
-          .where((issue) =>
-              (_issueType == null || issue.type == _issueType) &&
-              (_issueSeverity == null || issue.severity == _issueSeverity) &&
-              (_issueStatus == null || issue.status == _issueStatus) &&
-              (_section == null || issue.sectionCode == _section))
-          .toList(growable: false);
+      matchingMapIssues(
+        issues,
+        types: _issueTypes,
+        severity: _issueSeverity,
+        status: _issueStatus,
+        sections: _filterSections,
+      );
 
   Map<String, FarmMapIssueMarker> _issueMarkers(
     List<TreeIssueSummary> issues,
@@ -603,17 +609,33 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
   IssueSeverity _moreSevere(IssueSeverity left, IssueSeverity right) =>
       left.index >= right.index ? left : right;
 
-  int get _activeIssueFilterCount => <Object?>[
-        _issueType,
-        _issueSeverity,
-        _issueStatus,
-        _section,
-      ].where((value) => value != null).length;
+  int get _activeIssueFilterCount => <bool>[
+        _issueTypes.isNotEmpty,
+        _issueSeverity != null,
+        _issueStatus != null,
+        _filterSections.isNotEmpty,
+      ].where((on) => on).length;
+
+  /// The chip's text: every active-issue tree, or how many of them match
+  /// when a filter is on.
+  String _issueChipLabel(List<TreeIssueSummary> all) {
+    final l10n = context.l10n;
+    final total = all.map((issue) => issue.treeId).toSet().length;
+    if (!_issueFilter || _activeIssueFilterCount == 0) {
+      return l10n.mapActiveIssueFilter(total);
+    }
+    final matched =
+        _matchingIssues(all).map((issue) => issue.treeId).toSet().length;
+    return l10n.mapActiveIssueMatched(matched, total);
+  }
 
   Future<void> _showIssueFilters({
     BuildContext? presentationContext,
-    required List<String> sections,
+    required ProjectedFarmMap map,
+    required Size viewport,
   }) async {
+    final issues = IssueWorkspaceScope.maybeOf(context)?.allIssues ??
+        const <TreeIssueSummary>[];
     final result = await showModalBottomSheet<_MapIssueFilterSelection>(
       context: presentationContext ?? context,
       useRootNavigator: true,
@@ -621,24 +643,70 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
       backgroundColor: Colors.transparent,
       builder: (_) => _MapIssueFiltersSheet(
         selection: _MapIssueFilterSelection(
-          type: _issueType,
+          types: _issueTypes,
           severity: _issueSeverity,
           status: _issueStatus,
-          section: _section,
+          sections: _filterSections,
           matchesOnly: _showIssueMatchesOnly,
         ),
-        sections: sections,
+        sections: map.data.sections
+            .map((section) => section.id)
+            .toList(growable: false),
+        issues: issues,
       ),
     );
     if (result == null || !mounted) return;
     setState(() {
       _issueFilter = true;
-      _issueType = result.type;
+      _issueTypes = result.types;
       _issueSeverity = result.severity;
       _issueStatus = result.status;
-      _section = result.section;
+      _issueSections = result.sections;
+      // One section is also the map's section, as before; several or none
+      // show the whole farm.
+      _section = result.sections.length == 1 ? result.sections.single : null;
+      _selectedTree = null;
+      _selectedPlantingPit = null;
       _showIssueMatchesOnly = result.matchesOnly;
     });
+    _fitIssues(map, _matchingIssues(issues), viewport);
+  }
+
+  /// Fits the trees that match the filter, else the chosen sections.
+  void _fitIssues(
+    ProjectedFarmMap map,
+    List<TreeIssueSummary> matching,
+    Size viewport,
+  ) {
+    final treeIds = matching.map((issue) => issue.treeId).toSet();
+    final points = <Offset>[
+      for (final projected in map.trees)
+        if (treeIds.contains(projected.tree.id)) projected.point,
+    ];
+    if (points.isNotEmpty) {
+      var rect = Rect.fromPoints(points.first, points.first);
+      for (final point in points.skip(1)) {
+        rect = rect.expandToInclude(Rect.fromPoints(point, point));
+      }
+      // A little room around them, and never closer than about a section.
+      final pad = math.max(30.0, math.max(rect.width, rect.height) * 0.15);
+      _fitRect(rect.inflate(pad), viewport);
+      return;
+    }
+    final sections = _filterSections;
+    if (sections.length == 1) {
+      _fit(map, sections.single, viewport);
+    } else if (sections.isEmpty) {
+      _fit(map, null, viewport);
+    } else {
+      _fitRect(
+        map.sections
+            .where((item) => sections.contains(item.section.id))
+            .map((item) => item.bounds)
+            .reduce((a, b) => a.expandToInclude(b)),
+        viewport,
+      );
+    }
   }
 
   void _selectPlantingPit(
@@ -947,9 +1015,17 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
   }
 
   void _fit(ProjectedFarmMap map, String? section, Size viewport) {
-    final rect = section == null
-        ? Offset.zero & MapProjection.canvasSize
-        : map.sections.firstWhere((item) => item.section.id == section).bounds;
+    _fitRect(
+      section == null
+          ? Offset.zero & MapProjection.canvasSize
+          : map.sections
+              .firstWhere((item) => item.section.id == section)
+              .bounds,
+      viewport,
+    );
+  }
+
+  void _fitRect(Rect rect, Size viewport) {
     final available = Size(viewport.width, viewport.height - 150);
     final scale = (available.width / rect.width).clamp(0.1, 8.0) <
             (available.height / rect.height).clamp(0.1, 8.0)
@@ -1132,19 +1208,36 @@ class _DiscrepancyBanner extends StatelessWidget {
   }
 }
 
+/// The issues the map's filters keep. An empty [types] or [sections] set
+/// means all.
+List<TreeIssueSummary> matchingMapIssues(
+  List<TreeIssueSummary> issues, {
+  required Set<TreeIssueType> types,
+  required IssueSeverity? severity,
+  required TreeIssueStatus? status,
+  required Set<String> sections,
+}) =>
+    issues
+        .where((issue) =>
+            (types.isEmpty || types.contains(issue.type)) &&
+            (severity == null || issue.severity == severity) &&
+            (status == null || issue.status == status) &&
+            (sections.isEmpty || sections.contains(issue.sectionCode)))
+        .toList(growable: false);
+
 class _MapIssueFilterSelection {
   const _MapIssueFilterSelection({
-    required this.type,
+    required this.types,
     required this.severity,
     required this.status,
-    required this.section,
+    required this.sections,
     required this.matchesOnly,
   });
 
-  final TreeIssueType? type;
+  final Set<TreeIssueType> types;
   final IssueSeverity? severity;
   final TreeIssueStatus? status;
-  final String? section;
+  final Set<String> sections;
   final bool matchesOnly;
 }
 
@@ -1152,25 +1245,45 @@ class _MapIssueFiltersSheet extends StatefulWidget {
   const _MapIssueFiltersSheet({
     required this.selection,
     required this.sections,
+    required this.issues,
   });
 
   final _MapIssueFilterSelection selection;
   final List<String> sections;
+
+  /// Every active issue, for the live count.
+  final List<TreeIssueSummary> issues;
 
   @override
   State<_MapIssueFiltersSheet> createState() => _MapIssueFiltersSheetState();
 }
 
 class _MapIssueFiltersSheetState extends State<_MapIssueFiltersSheet> {
-  late TreeIssueType? _type = widget.selection.type;
+  late Set<TreeIssueType> _types = Set.of(widget.selection.types);
   late IssueSeverity? _severity = widget.selection.severity;
   late TreeIssueStatus? _status = widget.selection.status;
-  late String? _section = widget.selection.section;
+  late Set<String> _sections = Set.of(widget.selection.sections);
   late bool _matchesOnly = widget.selection.matchesOnly;
+
+  void _toggle<T>(Set<T> set, T value, bool on) =>
+      setState(() => on ? set.add(value) : set.remove(value));
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final matching = matchingMapIssues(
+      widget.issues,
+      types: _types,
+      severity: _severity,
+      status: _status,
+      sections: _sections,
+    );
+    final trees = matching.map((issue) => issue.treeId).toSet().length;
+    Widget heading(String text) => Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Text(text, style: theme.textTheme.titleSmall),
+        );
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(
@@ -1179,108 +1292,140 @@ class _MapIssueFiltersSheetState extends State<_MapIssueFiltersSheet> {
           14,
           14 + MediaQuery.viewInsetsOf(context).bottom,
         ),
-        child: WahatCard(
-          key: const Key('map-issue-filters-sheet'),
-          child: SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+          ),
+          child: WahatCard(
+            key: const Key('map-issue-filters-sheet'),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 Text(
                   l10n.mapIssueFiltersTitle,
-                  style: Theme.of(context).textTheme.titleLarge,
+                  style: theme.textTheme.titleLarge,
                 ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<TreeIssueType?>(
-                  key: const Key('map-issue-type-filter'),
-                  value: _type,
-                  isExpanded: true,
-                  decoration: InputDecoration(labelText: l10n.issueTypeLabel),
-                  items: <DropdownMenuItem<TreeIssueType?>>[
-                    DropdownMenuItem(value: null, child: Text(l10n.commonAll)),
-                    for (final type in TreeIssueType.values)
-                      DropdownMenuItem(
-                        value: type,
-                        child: OptionLabel(
-                          type.visual,
-                          type.localizedLabel(l10n),
-                          size: 24,
-                          maxLines: 1,
-                        ),
-                      ),
-                  ],
-                  onChanged: (value) => setState(() => _type = value),
+                const SizedBox(height: 2),
+                Text(
+                  l10n.mapIssueFilterNoneIsAll,
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(color: AppColors.muted),
                 ),
                 const SizedBox(height: 10),
-                DropdownButtonFormField<IssueSeverity?>(
-                  key: const Key('map-issue-severity-filter'),
-                  value: _severity,
-                  isExpanded: true,
-                  decoration:
-                      InputDecoration(labelText: l10n.issueSeverityLabel),
-                  items: <DropdownMenuItem<IssueSeverity?>>[
-                    DropdownMenuItem(value: null, child: Text(l10n.commonAll)),
-                    for (final severity in IssueSeverity.values)
-                      DropdownMenuItem(
-                        value: severity,
-                        child: BarsLabel(
-                          severity.visual,
-                          severity.localizedLabel(l10n),
-                          fontSize: 14,
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        heading(l10n.issueTypeLabel),
+                        Wrap(
+                          key: const Key('map-issue-type-filter'),
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: <Widget>[
+                            for (final type in TreeIssueType.values)
+                              FilterChip(
+                                key: Key('map-issue-type-${type.name}'),
+                                selected: _types.contains(type),
+                                showCheckmark: false,
+                                avatar: Icon(
+                                  type.visual.icon,
+                                  size: 18,
+                                  color: type.visual.color,
+                                ),
+                                label: Text(type.localizedLabel(l10n)),
+                                onSelected: (on) => _toggle(_types, type, on),
+                              ),
+                          ],
                         ),
-                      ),
-                  ],
-                  onChanged: (value) => setState(() => _severity = value),
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<TreeIssueStatus?>(
-                  key: const Key('map-issue-status-filter'),
-                  value: _status,
-                  isExpanded: true,
-                  decoration:
-                      InputDecoration(labelText: l10n.mapIssueStatusFilter),
-                  items: <DropdownMenuItem<TreeIssueStatus?>>[
-                    DropdownMenuItem(value: null, child: Text(l10n.commonAll)),
-                    for (final status in <TreeIssueStatus>[
-                      TreeIssueStatus.open,
-                      TreeIssueStatus.inReview,
-                    ])
-                      DropdownMenuItem(
-                        value: status,
-                        child: OptionLabel(
-                          status.visual,
-                          status.localizedLabel(l10n),
-                          size: 24,
-                          maxLines: 1,
+                        const SizedBox(height: 12),
+                        heading(l10n.treeDetailSection),
+                        Wrap(
+                          key: const Key('map-issue-section-filter'),
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: <Widget>[
+                            for (final section in widget.sections)
+                              FilterChip(
+                                key: Key('map-issue-section-$section'),
+                                selected: _sections.contains(section),
+                                label: Text(l10n.mapSectionName(section)),
+                                onSelected: (on) =>
+                                    _toggle(_sections, section, on),
+                              ),
+                          ],
                         ),
-                      ),
-                  ],
-                  onChanged: (value) => setState(() => _status = value),
+                        const SizedBox(height: 14),
+                        DropdownButtonFormField<IssueSeverity?>(
+                          key: const Key('map-issue-severity-filter'),
+                          value: _severity,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                              labelText: l10n.issueSeverityLabel),
+                          items: <DropdownMenuItem<IssueSeverity?>>[
+                            DropdownMenuItem(
+                                value: null, child: Text(l10n.commonAll)),
+                            for (final severity in IssueSeverity.values)
+                              DropdownMenuItem(
+                                value: severity,
+                                child: BarsLabel(
+                                  severity.visual,
+                                  severity.localizedLabel(l10n),
+                                  fontSize: 14,
+                                ),
+                              ),
+                          ],
+                          onChanged: (value) =>
+                              setState(() => _severity = value),
+                        ),
+                        const SizedBox(height: 10),
+                        DropdownButtonFormField<TreeIssueStatus?>(
+                          key: const Key('map-issue-status-filter'),
+                          value: _status,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                              labelText: l10n.mapIssueStatusFilter),
+                          items: <DropdownMenuItem<TreeIssueStatus?>>[
+                            DropdownMenuItem(
+                                value: null, child: Text(l10n.commonAll)),
+                            for (final status in <TreeIssueStatus>[
+                              TreeIssueStatus.open,
+                              TreeIssueStatus.inReview,
+                            ])
+                              DropdownMenuItem(
+                                value: status,
+                                child: OptionLabel(
+                                  status.visual,
+                                  status.localizedLabel(l10n),
+                                  size: 24,
+                                  maxLines: 1,
+                                ),
+                              ),
+                          ],
+                          onChanged: (value) => setState(() => _status = value),
+                        ),
+                        const SizedBox(height: 4),
+                        SwitchListTile.adaptive(
+                          key: const Key('map-issue-matches-only'),
+                          contentPadding: EdgeInsets.zero,
+                          value: _matchesOnly,
+                          title: Text(l10n.mapShowIssueMatchesOnly),
+                          onChanged: (value) =>
+                              setState(() => _matchesOnly = value),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String?>(
-                  key: const Key('map-issue-section-filter'),
-                  value: _section,
-                  isExpanded: true,
-                  decoration:
-                      InputDecoration(labelText: l10n.treeDetailSection),
-                  items: <DropdownMenuItem<String?>>[
-                    DropdownMenuItem(value: null, child: Text(l10n.commonAll)),
-                    for (final section in widget.sections)
-                      DropdownMenuItem(
-                        value: section,
-                        child: Text(l10n.mapSectionName(section)),
-                      ),
-                  ],
-                  onChanged: (value) => setState(() => _section = value),
-                ),
-                const SizedBox(height: 4),
-                SwitchListTile.adaptive(
-                  key: const Key('map-issue-matches-only'),
-                  contentPadding: EdgeInsets.zero,
-                  value: _matchesOnly,
-                  title: Text(l10n.mapShowIssueMatchesOnly),
-                  onChanged: (value) => setState(() => _matchesOnly = value),
+                const SizedBox(height: 8),
+                Text(
+                  l10n.mapIssueFilterMatches(trees, matching.length),
+                  key: const Key('map-issue-filter-count'),
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: trees == 0 ? AppColors.issue : AppColors.green,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -1288,27 +1433,33 @@ class _MapIssueFiltersSheetState extends State<_MapIssueFiltersSheet> {
                     TextButton(
                       key: const Key('map-issue-filters-clear'),
                       onPressed: () => setState(() {
-                        _type = null;
+                        _types = <TreeIssueType>{};
                         _severity = null;
                         _status = null;
-                        _section = null;
+                        _sections = <String>{};
                         _matchesOnly = false;
                       }),
                       child: Text(l10n.commonClear),
                     ),
-                    const Spacer(),
-                    FilledButton(
-                      key: const Key('map-issue-filters-apply'),
-                      onPressed: () => Navigator.of(context).pop(
-                        _MapIssueFilterSelection(
-                          type: _type,
-                          severity: _severity,
-                          status: _status,
-                          section: _section,
-                          matchesOnly: _matchesOnly,
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: FilledButton(
+                        key: const Key('map-issue-filters-apply'),
+                        onPressed: () => Navigator.of(context).pop(
+                          _MapIssueFilterSelection(
+                            types: Set.unmodifiable(_types),
+                            severity: _severity,
+                            status: _status,
+                            sections: Set.unmodifiable(_sections),
+                            matchesOnly: _matchesOnly,
+                          ),
+                        ),
+                        child: Text(
+                          l10n.mapIssueFilterShow(trees),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      child: Text(l10n.commonApply),
                     ),
                   ],
                 ),
@@ -1992,9 +2143,7 @@ class _FullScreenMapState extends State<_FullScreenMap> {
               child: _FullScreenControls(
                 host: host,
                 map: widget.map,
-                hasIssues: allIssues.isNotEmpty,
-                issueTreeCount:
-                    allIssues.map((issue) => issue.treeId).toSet().length,
+                allIssues: allIssues,
                 onChanged: () => setState(() {}),
               ),
             ),
@@ -2012,15 +2161,14 @@ class _FullScreenControls extends StatelessWidget {
   const _FullScreenControls({
     required this.host,
     required this.map,
-    required this.hasIssues,
-    required this.issueTreeCount,
+    required this.allIssues,
     required this.onChanged,
   });
 
   final _FarmMapScreenState host;
   final ProjectedFarmMap map;
-  final bool hasIssues;
-  final int issueTreeCount;
+  final List<TreeIssueSummary> allIssues;
+  bool get hasIssues => allIssues.isNotEmpty;
   final VoidCallback onChanged;
 
   Size _viewport(BuildContext context) => MediaQuery.sizeOf(context);
@@ -2110,7 +2258,7 @@ class _FullScreenControls extends StatelessWidget {
             if (hasIssues) ...<Widget>[
               IconButton(
                 key: const Key('fullscreen-map-issue-layer'),
-                tooltip: l10n.mapActiveIssueFilter(issueTreeCount),
+                tooltip: host._issueChipLabel(allIssues),
                 isSelected: host._issueFilter,
                 onPressed: () {
                   // ignore: invalid_use_of_protected_member
@@ -2129,9 +2277,8 @@ class _FullScreenControls extends StatelessWidget {
                   onPressed: () async {
                     await host._showIssueFilters(
                       presentationContext: context,
-                      sections: map.data.sections
-                          .map((section) => section.id)
-                          .toList(growable: false),
+                      map: map,
+                      viewport: _viewport(context),
                     );
                     onChanged();
                   },

@@ -2475,6 +2475,50 @@ class AppLocalizationsAr extends AppLocalizations {
   String get mapShowIssueMatchesOnly => 'إظهار الأشجار المطابقة فقط';
 
   @override
+  String mapActiveIssueMatched(int matched, int total) {
+    return 'المشكلات النشطة: $matched من $total شجرة';
+  }
+
+  @override
+  String mapIssueFilterMatches(int trees, int issues) {
+    String _temp0 = intl.Intl.pluralLogic(
+      trees,
+      locale: localeName,
+      other: '$trees شجرة مطابقة',
+      few: '$trees أشجار مطابقة',
+      two: 'شجرتان مطابقتان',
+      one: 'شجرة واحدة مطابقة',
+      zero: 'لا توجد أشجار مطابقة',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      issues,
+      locale: localeName,
+      other: '$issues مشكلة',
+      few: '$issues مشكلات',
+      two: 'مشكلتان',
+      one: 'مشكلة واحدة',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String mapIssueFilterShow(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'عرض $count شجرة',
+      few: 'عرض $count أشجار',
+      two: 'عرض شجرتين',
+      one: 'عرض شجرة واحدة',
+      zero: 'لا أشجار للعرض',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mapIssueFilterNoneIsAll => 'اترك الكل بلا اختيار لإظهار الجميع.';
+
+  @override
   String mapIssueFilters(int count) {
     return 'عوامل التصفية ($count)';
   }
