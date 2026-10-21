@@ -34,6 +34,7 @@ import 'package:al_wahat_farm_flutter/features/tasks/presentation/task_workspace
 import 'package:al_wahat_farm_flutter/features/trees/data/tree_record_repository.dart';
 import 'package:al_wahat_farm_flutter/features/trees/presentation/tree_detail_sheet.dart';
 import 'package:al_wahat_farm_flutter/features/farm/domain/farm_hierarchy.dart';
+import 'package:al_wahat_farm_flutter/shared/models/farm_role.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -79,6 +80,14 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
   /// Optional grades picked at this station, sent after it is saved
   /// (TREES_AND_WALK_PLAN.md).
   final Map<String, TreeGrade> _grades = <String, TreeGrade>{};
+
+  /// The owner's optional offshoot counts at this station, sent after it is
+  /// saved like the grades (TREE_EDIT_PLAN.md).
+  final Map<String, int> _offshoots = <String, int>{};
+
+  bool get _isOwner =>
+      OperationalContextScope.maybeOf(context)?.selectedMembership.role ==
+      FarmRole.owner;
 
   final TaskEvidencePicker _evidencePicker = DeviceTaskEvidencePicker();
   InspectionDraftStore? _draftStore;
@@ -888,8 +897,10 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
               originalCount: _original[item.routeItem.treeId]!.length,
               hasReport: _selected[item.routeItem.treeId]!.isNotEmpty ||
                   _notes[item.routeItem.treeId]!.text.isNotEmpty ||
-                  _grades.containsKey(item.routeItem.treeId),
+                  _grades.containsKey(item.routeItem.treeId) ||
+                  _offshoots.containsKey(item.routeItem.treeId),
               grade: _grades[item.routeItem.treeId],
+              offshoots: _offshoots[item.routeItem.treeId],
               onReport: () => _openIssueSheet(item.routeItem, session),
             ),
           ),
@@ -977,6 +988,17 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
                                   _grades[treeId] = grade;
                                 }
                               })),
+                          offshoots: _offshoots[treeId],
+                          onOffshoots: _isOwner
+                              ? (count) => setSheet(() => setState(() {
+                                    _touched = true;
+                                    if (count == null) {
+                                      _offshoots.remove(treeId);
+                                    } else {
+                                      _offshoots[treeId] = count;
+                                    }
+                                  }))
+                              : null,
                         ),
                       ),
                     ),
@@ -1205,7 +1227,7 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
       _draftDebounce?.cancel();
       await _draftStore?.clear(details.session.id, _stationIndex!);
       _draftDirty = false;
-      await _sendGrades(details, stationItems);
+      await _sendTreeRecords(details, stationItems);
       for (final item in stationItems) {
         for (final type in TreeIssueType.values) {
           _issuePhotos.remove(_photoKey(item.routeItem.treeId, type));
@@ -1223,8 +1245,9 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
     }
   }
 
-  /// Queues the grades picked at a saved station, after the station itself.
-  Future<void> _sendGrades(
+  /// Queues the grades and offshoot counts picked at a saved station, after
+  /// the station itself.
+  Future<void> _sendTreeRecords(
     InspectionDetails details,
     List<InspectionSessionItem> stationItems,
   ) async {
@@ -1234,18 +1257,29 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
     for (final item in stationItems) {
       final treeId = item.routeItem.treeId;
       final grade = _grades.remove(treeId);
-      if (grade == null || records == null) continue;
-      try {
-        await records.setGrade(
-          treeId: treeId,
-          grade: grade,
-          sessionId: details.session.id,
-          observedAt: now,
-        );
-        hierarchy?.showGrade(treeId, grade, now);
-      } catch (_) {
-        // The station is saved; a grade that can't be queued isn't worth
-        // stopping the walk for.
+      final offshoots = _offshoots.remove(treeId);
+      if (records == null) continue;
+      // The station is saved; a record that can't be queued isn't worth
+      // stopping the walk for.
+      if (grade != null) {
+        try {
+          await records.setGrade(
+            treeId: treeId,
+            grade: grade,
+            sessionId: details.session.id,
+            observedAt: now,
+          );
+          hierarchy?.showGrade(treeId, grade, now);
+        } catch (_) {}
+      }
+      if (offshoots != null) {
+        try {
+          await records.setOffshoots(
+            treeId: treeId,
+            count: offshoots,
+            countedAt: now,
+          );
+        } catch (_) {}
       }
     }
   }
@@ -1499,12 +1533,14 @@ class _TreeTile extends StatelessWidget {
     required this.hasReport,
     required this.onReport,
     this.grade,
+    this.offshoots,
   });
 
   final InspectionRouteItem item;
 
-  /// A grade picked at this station, not saved yet.
+  /// A grade and an offshoot count picked at this station, not saved yet.
   final TreeGrade? grade;
+  final int? offshoots;
   final int selectedCount;
   final int originalCount;
 
@@ -1571,6 +1607,13 @@ class _TreeTile extends StatelessWidget {
                   maxLines: 1,
                 ),
               ),
+            if (offshoots case final offshoots?)
+              Text(
+                l10n.inspectionOffshootsPicked(offshoots),
+                key: Key('inspection-tile-offshoots-${item.treeId}'),
+                style: theme.textTheme.bodySmall
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
             if (originalCount > 0)
               Text(
                 l10n.inspectionExistingIssues(originalCount),
@@ -1615,9 +1658,7 @@ class _TreeTile extends StatelessWidget {
               ),
               icon: Icon(hasReport ? Icons.edit_outlined : Icons.add, size: 18),
               label: Text(
-                hasReport
-                    ? l10n.inspectionEditIssues
-                    : l10n.inspectionReportIssue,
+                hasReport ? l10n.inspectionEditCheck : l10n.inspectionCheckTree,
               ),
             ),
           ],
@@ -1642,6 +1683,8 @@ class _IssueEditor extends StatelessWidget {
     required this.grade,
     required this.currentGrade,
     required this.onGrade,
+    required this.offshoots,
+    required this.onOffshoots,
   });
 
   final InspectionRouteItem item;
@@ -1659,6 +1702,11 @@ class _IssueEditor extends StatelessWidget {
   final TreeGrade? grade;
   final TreeGrade? currentGrade;
   final ValueChanged<TreeGrade> onGrade;
+
+  /// The owner's new offshoot count; [onOffshoots] is null for everyone
+  /// else, which hides it.
+  final int? offshoots;
+  final ValueChanged<int?>? onOffshoots;
 
   @override
   Widget build(BuildContext context) {
@@ -1695,7 +1743,29 @@ class _IssueEditor extends StatelessWidget {
             key: Key('inspection-grade-${item.treeId}'),
             child: TreeGradePicker(selected: grade, onChanged: onGrade),
           ),
-          const SizedBox(height: 12),
+          if (onOffshoots case final onOffshoots?) ...<Widget>[
+            const SizedBox(height: 14),
+            Row(
+              children: <Widget>[
+                Flexible(
+                  child: Text(
+                    l10n.treeOffshootsNewOptional,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                const Icon(Icons.lock_outline, size: 16, color: AppColors.muted),
+              ],
+            ),
+            const SizedBox(height: 4),
+            KeyedSubtree(
+              key: Key('inspection-offshoots-${item.treeId}'),
+              child: OffshootStepper(value: offshoots, onChanged: onOffshoots),
+            ),
+          ],
+          const SizedBox(height: 14),
+          Text(l10n.inspectionIssuesHeading, style: theme.textTheme.titleSmall),
+          const SizedBox(height: 6),
           OptionTileGrid(
             children: <Widget>[
               for (final type in TreeIssueType.values)

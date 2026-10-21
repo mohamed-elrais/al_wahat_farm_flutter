@@ -183,7 +183,7 @@ void main() {
 
     expect(find.text('Station 2 of 2'), findsOneWidget);
     expect(find.text('TREE-A-002'), findsOneWidget);
-    expect(find.text('Edit issues'), findsOneWidget);
+    expect(find.text('Edit check'), findsOneWidget);
     await tester.tap(find.byKey(const Key('inspection-report-tree-2')));
     await tester.pumpAndSettle();
     final damageChip = tester.widget<OptionTile>(

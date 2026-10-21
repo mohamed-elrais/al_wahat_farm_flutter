@@ -1344,6 +1344,74 @@ class AppLocalizationsAr extends AppLocalizations {
   String get treeOffshootsIncrease => 'أكثر بواحدة';
 
   @override
+  String get treeOffshootsClear => 'بدون عدّ';
+
+  @override
+  String get treeOffshootsNewOptional => 'الفسائل الجديدة (اختياري، لا يراها غيرك)';
+
+  @override
+  String get inspectionCheckTree => 'فحص الشجرة';
+
+  @override
+  String get inspectionEditCheck => 'تعديل الفحص';
+
+  @override
+  String get inspectionIssuesHeading => 'المشكلات';
+
+  @override
+  String inspectionOffshootsPicked(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count فسيلة جديدة',
+      many: '$count فسيلة جديدة',
+      few: '$count فسائل جديدة',
+      two: 'فسيلتان جديدتان',
+      one: 'فسيلة جديدة واحدة',
+      zero: 'لا فسائل جديدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get treeEdit => 'تعديل';
+
+  @override
+  String treeEditTitle(String code) {
+    return 'تعديل $code';
+  }
+
+  @override
+  String get treeEditSaved => 'حُفظ. سيُرسل عند توفر الإنترنت.';
+
+  @override
+  String treeEditFailed(String error) {
+    return 'لم يُحفظ: $error';
+  }
+
+  @override
+  String get treeEditHealthNote => 'تتغير الحالة الصحية أيضًا تلقائيًا عندما تتغير مشكلات الشجرة.';
+
+  @override
+  String treeEditHealthIssuesWarning(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'لهذه الشجرة $count مشكلات صحية مفتوحة. عندما تتغير تعود الحالة الصحية لتتبع المشكلات.',
+      one: 'لهذه الشجرة مشكلة صحية مفتوحة. عندما تتغير تعود الحالة الصحية لتتبع المشكلات.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String treeEditOffshootsLast(String last) {
+    return 'آخر عدّ: $last';
+  }
+
+  @override
+  String get failedOpsKindTreeHealth => 'صحة الشجرة';
+
+  @override
   String get mapLegendNotChecked => 'لم تُفحص منذ 14 يومًا';
 
   @override
@@ -2900,12 +2968,6 @@ class AppLocalizationsAr extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get inspectionReportIssue => 'الإبلاغ عن مشكلة';
-
-  @override
-  String get inspectionEditIssues => 'تعديل المشكلات';
 
   @override
   String get inspectionIssuesDone => 'تم';

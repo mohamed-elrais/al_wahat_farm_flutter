@@ -310,6 +310,71 @@ class TreeGradePicker extends StatelessWidget {
   }
 }
 
+/// − / + for a count of new offshoots, 0 to [max]; null is "not counted",
+/// shown as a dash, so skipping costs no tap. From null, − gives 0 and +
+/// gives 1; the clear button goes back to null. Used in the inspection and
+/// the tree's Edit form.
+class OffshootStepper extends StatelessWidget {
+  const OffshootStepper({
+    required this.value,
+    required this.onChanged,
+    super.key,
+  });
+
+  static const max = 50;
+
+  final int? value;
+  final ValueChanged<int?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final value = this.value;
+    return Row(
+      children: <Widget>[
+        IconButton.outlined(
+          key: const Key('tree-offshoots-minus'),
+          tooltip: l10n.treeOffshootsDecrease,
+          iconSize: 26,
+          constraints: const BoxConstraints.tightFor(width: 52, height: 52),
+          onPressed: value == null || value > 0
+              ? () => onChanged(value == null ? 0 : value - 1)
+              : null,
+          icon: const Icon(Icons.remove),
+        ),
+        SizedBox(
+          width: 64,
+          child: Text(
+            value?.toString() ?? '—',
+            key: const Key('tree-offshoots-count'),
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+        ),
+        IconButton.outlined(
+          key: const Key('tree-offshoots-plus'),
+          tooltip: l10n.treeOffshootsIncrease,
+          iconSize: 26,
+          constraints: const BoxConstraints.tightFor(width: 52, height: 52),
+          onPressed: value == null || value < max
+              ? () => onChanged(value == null ? 1 : value + 1)
+              : null,
+          icon: const Icon(Icons.add),
+        ),
+        if (value != null) ...<Widget>[
+          const SizedBox(width: 6),
+          IconButton(
+            key: const Key('tree-offshoots-clear'),
+            tooltip: l10n.treeOffshootsClear,
+            onPressed: () => onChanged(null),
+            icon: const Icon(Icons.close),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 /// The owner's offshoot count: the last one, and − / + to record a new one.
 class _OffshootsSection extends StatefulWidget {
   const _OffshootsSection({required this.load, required this.onSave});

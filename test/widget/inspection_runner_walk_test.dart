@@ -81,6 +81,17 @@ class _Grades implements TreeRecordRepository {
   }) async =>
       grades.add('$treeId ${grade.wireValue} $sessionId');
 
+  final offshoots = <String>[];
+
+  @override
+  Future<void> setOffshoots({
+    required String treeId,
+    required int count,
+    DateTime? countedAt,
+    String? opId,
+  }) async =>
+      offshoots.add('$treeId $count');
+
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }
@@ -311,7 +322,7 @@ void main() {
     await tester.tap(find.byKey(const Key('inspection-issue-done')));
     await tester.pumpAndSettle();
     expect(find.byKey(Key('inspection-editor-${left.treeId}')), findsNothing);
-    expect(find.text('Edit issues'), findsOneWidget);
+    expect(find.text('Edit check'), findsOneWidget);
 
     await tester.tap(find.text('Save station and continue'));
     await tester.pumpAndSettle();
@@ -750,6 +761,125 @@ void main() {
     expect(repository.saved[station]!.every((r) => r.noNewIssueFound), isTrue);
   });
 
+  OperationalContext inspectorAs(FarmRole role) => OperationalContext(
+        profile: const UserProfile(
+            id: 'worker', fullName: 'Inspector', isActive: true),
+        memberships: <FarmMembership>[
+          FarmMembership(
+            id: 'membership',
+            profileId: 'worker',
+            role: role,
+            isActive: true,
+            farm: const FarmSummary(
+              id: 'farm',
+              name: 'Al Wahat',
+              code: 'AL-WAHAT',
+              timezone: 'Africa/Cairo',
+            ),
+          ),
+        ],
+      );
+
+  testWidgets('an owner inspecting can count new offshoots, sent after the '
+      'station', (tester) async {
+    phone(tester);
+    final station = aisleThree + 2;
+    final repository = _Repository(_detailsAt(station));
+    final records = _Grades();
+    await tester.pumpWidget(OperationalContextScope(
+      contextData: inspectorAs(FarmRole.owner),
+      child: _app(
+        repository,
+        wrap: (runner) => TreeRecordScope(repository: records, child: runner),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final tree = walk.station(station).last;
+    await tester.tap(find.byKey(Key('inspection-report-${tree.treeId}')));
+    await tester.pumpAndSettle();
+    expect(textsWithoutBundledFont(tester), isEmpty);
+
+    final stepper = find.byKey(Key('inspection-offshoots-${tree.treeId}'));
+    Finder inStepper(String key) =>
+        find.descendant(of: stepper, matching: find.byKey(Key(key)));
+    // Not counted until the owner taps.
+    expect(tester.widget<Text>(inStepper('tree-offshoots-count')).data, '—');
+    for (var tap = 0; tap < 3; tap++) {
+      await tester.tap(inStepper('tree-offshoots-plus'));
+      await tester.pump();
+    }
+    await tester.tap(inStepper('tree-offshoots-minus'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(inStepper('tree-offshoots-count')).data, '2');
+    await tester.tap(find.byKey(const Key('inspection-issue-done')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(Key('inspection-tile-offshoots-${tree.treeId}')),
+        findsOneWidget);
+    expect(find.text('2 new offshoots'), findsOneWidget);
+    expect(find.text('Edit check'), findsOneWidget);
+    expect(records.offshoots, isEmpty);
+
+    await tester.tap(find.byKey(const Key('inspection-save-next')));
+    await tester.pumpAndSettle();
+    expect(records.offshoots, <String>['${tree.treeId} 2']);
+    expect(records.grades, isEmpty);
+    expect(repository.saved[station]!.every((r) => r.noNewIssueFound), isTrue);
+  });
+
+  testWidgets('a cleared offshoot count is not sent', (tester) async {
+    phone(tester);
+    final station = aisleThree + 2;
+    final repository = _Repository(_detailsAt(station));
+    final records = _Grades();
+    await tester.pumpWidget(OperationalContextScope(
+      contextData: inspectorAs(FarmRole.owner),
+      child: _app(
+        repository,
+        wrap: (runner) => TreeRecordScope(repository: records, child: runner),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final tree = walk.station(station).first;
+    await tester.tap(find.byKey(Key('inspection-report-${tree.treeId}')));
+    await tester.pumpAndSettle();
+    final stepper = find.byKey(Key('inspection-offshoots-${tree.treeId}'));
+    Finder inStepper(String key) =>
+        find.descendant(of: stepper, matching: find.byKey(Key(key)));
+    // From "not counted", minus records zero.
+    await tester.tap(inStepper('tree-offshoots-minus'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(inStepper('tree-offshoots-count')).data, '0');
+    await tester.tap(inStepper('tree-offshoots-clear'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(inStepper('tree-offshoots-count')).data, '—');
+    await tester.tap(find.byKey(const Key('inspection-issue-done')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('inspection-save-next')));
+    await tester.pumpAndSettle();
+    expect(repository.saved[station], isNotNull);
+    expect(records.offshoots, isEmpty);
+  });
+
+  testWidgets('offshoots are hidden from inspectors who are not the owner',
+      (tester) async {
+    phone(tester);
+    final station = aisleThree + 2;
+    await tester.pumpWidget(OperationalContextScope(
+      contextData: inspectorAs(FarmRole.agriculturalEngineer),
+      child: _app(
+        _Repository(_detailsAt(station)),
+        wrap: (runner) => TreeRecordScope(repository: _Grades(), child: runner),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final tree = walk.station(station).first;
+    await tester.tap(find.byKey(Key('inspection-report-${tree.treeId}')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(Key('inspection-grade-${tree.treeId}')), findsOneWidget);
+    expect(find.byKey(Key('inspection-offshoots-${tree.treeId}')),
+        findsNothing);
+  });
+
   testWidgets('a manager watching another inspector sees the walk map',
       (tester) async {
     phone(tester);
@@ -865,6 +995,52 @@ void main() {
     await expectLater(
       find.byType(InspectionWalkMapPage),
       matchesGoldenFile('../goldens/inspection_full_map_ar_390x844.png'),
+    );
+  });
+
+  testWidgets('tree check golden: grade, owner offshoots and issues (ar)', (
+    tester,
+  ) async {
+    for (final (family, asset) in <(String, String)>[
+      ('Inter', 'assets/fonts/Inter-Variable.ttf'),
+      ('LibreBaskerville', 'assets/fonts/LibreBaskerville-Variable.ttf'),
+      ('NotoSansArabic', 'assets/fonts/NotoSansArabic-Variable.ttf'),
+      ('MaterialIcons', 'fonts/MaterialIcons-Regular.otf'),
+    ]) {
+      await (FontLoader(family)..addFont(rootBundle.load(asset))).load();
+    }
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(OperationalContextScope(
+      contextData: inspectorAs(FarmRole.owner),
+      child: _app(
+        _Repository(_detailsAt(1)),
+        locale: const Locale('ar'),
+        wrap: (runner) => TreeRecordScope(
+          repository: _Grades(),
+          child: FarmHierarchyScope(snapshot: _snapshot, child: runner),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final tree = walk.station(1).first;
+    await tester.tap(find.byKey(Key('inspection-report-${tree.treeId}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(
+      of: find.byKey(Key('inspection-grade-${tree.treeId}')),
+      matching: find.byKey(const Key('tree-grade-good')),
+    ));
+    await tester.pump();
+    await tester.tap(find.descendant(
+      of: find.byKey(Key('inspection-offshoots-${tree.treeId}')),
+      matching: find.byKey(const Key('tree-offshoots-plus')),
+    ));
+    await tester.pumpAndSettle();
+    expect(textsWithoutBundledFont(tester), isEmpty);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('../goldens/inspection_tree_check_ar_390x844.png'),
     );
   });
 

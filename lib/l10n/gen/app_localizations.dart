@@ -2493,6 +2493,90 @@ abstract class AppLocalizations {
   /// **'One more'**
   String get treeOffshootsIncrease;
 
+  /// No description provided for @treeOffshootsClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Not counted'**
+  String get treeOffshootsClear;
+
+  /// No description provided for @treeOffshootsNewOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'New offshoots (optional, only you see this)'**
+  String get treeOffshootsNewOptional;
+
+  /// No description provided for @inspectionCheckTree.
+  ///
+  /// In en, this message translates to:
+  /// **'Check tree'**
+  String get inspectionCheckTree;
+
+  /// No description provided for @inspectionEditCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit check'**
+  String get inspectionEditCheck;
+
+  /// No description provided for @inspectionIssuesHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Issues'**
+  String get inspectionIssuesHeading;
+
+  /// No description provided for @inspectionOffshootsPicked.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No new offshoots} =1{1 new offshoot} other{{count} new offshoots}}'**
+  String inspectionOffshootsPicked(int count);
+
+  /// No description provided for @treeEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get treeEdit;
+
+  /// No description provided for @treeEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit {code}'**
+  String treeEditTitle(String code);
+
+  /// No description provided for @treeEditSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved. It syncs when there is internet.'**
+  String get treeEditSaved;
+
+  /// No description provided for @treeEditFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not saved: {error}'**
+  String treeEditFailed(String error);
+
+  /// No description provided for @treeEditHealthNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Health also changes on its own when the tree\'s issues change.'**
+  String get treeEditHealthNote;
+
+  /// No description provided for @treeEditHealthIssuesWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{This tree has 1 open health issue. When it changes, health follows the issues again.} other{This tree has {count} open health issues. When they change, health follows the issues again.}}'**
+  String treeEditHealthIssuesWarning(int count);
+
+  /// No description provided for @treeEditOffshootsLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last count: {last}'**
+  String treeEditOffshootsLast(String last);
+
+  /// No description provided for @failedOpsKindTreeHealth.
+  ///
+  /// In en, this message translates to:
+  /// **'Tree health'**
+  String get failedOpsKindTreeHealth;
+
   /// No description provided for @mapLegendNotChecked.
   ///
   /// In en, this message translates to:
@@ -5102,18 +5186,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 issue} other{{count} issues}}'**
   String inspectionIssueCount(int count);
-
-  /// No description provided for @inspectionReportIssue.
-  ///
-  /// In en, this message translates to:
-  /// **'Report issue'**
-  String get inspectionReportIssue;
-
-  /// No description provided for @inspectionEditIssues.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit issues'**
-  String get inspectionEditIssues;
 
   /// No description provided for @inspectionIssuesDone.
   ///

@@ -1332,6 +1332,71 @@ class AppLocalizationsEn extends AppLocalizations {
   String get treeOffshootsIncrease => 'One more';
 
   @override
+  String get treeOffshootsClear => 'Not counted';
+
+  @override
+  String get treeOffshootsNewOptional => 'New offshoots (optional, only you see this)';
+
+  @override
+  String get inspectionCheckTree => 'Check tree';
+
+  @override
+  String get inspectionEditCheck => 'Edit check';
+
+  @override
+  String get inspectionIssuesHeading => 'Issues';
+
+  @override
+  String inspectionOffshootsPicked(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count new offshoots',
+      one: '1 new offshoot',
+      zero: 'No new offshoots',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get treeEdit => 'Edit';
+
+  @override
+  String treeEditTitle(String code) {
+    return 'Edit $code';
+  }
+
+  @override
+  String get treeEditSaved => 'Saved. It syncs when there is internet.';
+
+  @override
+  String treeEditFailed(String error) {
+    return 'Not saved: $error';
+  }
+
+  @override
+  String get treeEditHealthNote => 'Health also changes on its own when the tree\'s issues change.';
+
+  @override
+  String treeEditHealthIssuesWarning(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'This tree has $count open health issues. When they change, health follows the issues again.',
+      one: 'This tree has 1 open health issue. When it changes, health follows the issues again.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String treeEditOffshootsLast(String last) {
+    return 'Last count: $last';
+  }
+
+  @override
+  String get failedOpsKindTreeHealth => 'Tree health';
+
+  @override
   String get mapLegendNotChecked => 'Not checked in 14 days';
 
   @override
@@ -2875,12 +2940,6 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get inspectionReportIssue => 'Report issue';
-
-  @override
-  String get inspectionEditIssues => 'Edit issues';
 
   @override
   String get inspectionIssuesDone => 'Done';
