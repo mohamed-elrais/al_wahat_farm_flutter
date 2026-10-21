@@ -1,3 +1,4 @@
+import 'package:al_wahat_farm_flutter/core/diagnostics/diag.dart';
 import 'package:al_wahat_farm_flutter/features/issues/data/issue_workspace_repository.dart';
 import 'package:al_wahat_farm_flutter/features/issues/domain/issue_workspace.dart';
 import 'package:al_wahat_farm_flutter/features/issues/domain/issue_photo.dart';
@@ -110,6 +111,7 @@ class IssueWorkspaceController extends ChangeNotifier {
   int get historyCount => allIssues.where((issue) => !issue.isActive).length;
 
   Future<void> load() async {
+    Diag.hit('issues.load');
     status = IssueWorkspaceStatus.loading;
     error = null;
     notifyListeners();
@@ -436,6 +438,7 @@ class _IssueWorkspaceProviderState extends State<IssueWorkspaceProvider> {
   }
 
   void _handleSync() {
+    Diag.hit('issues.onSync');
     final engine = widget.syncEngine;
     final completedAt = engine?.lastSyncedAtMillis;
     if (engine == null ||

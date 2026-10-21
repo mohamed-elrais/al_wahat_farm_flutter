@@ -7,6 +7,7 @@ import 'package:al_wahat_farm_flutter/core/cache/sqflite_cache_store.dart';
 import 'package:al_wahat_farm_flutter/core/connectivity/connectivity_service.dart';
 import 'package:al_wahat_farm_flutter/core/config/app_config.dart';
 import 'package:al_wahat_farm_flutter/core/database/app_database.dart';
+import 'package:al_wahat_farm_flutter/core/diagnostics/diag.dart';
 import 'package:al_wahat_farm_flutter/core/database/database_platform.dart';
 import 'package:al_wahat_farm_flutter/core/l10n/locale_controller.dart';
 import 'package:al_wahat_farm_flutter/core/logging/safe_log.dart';
@@ -23,7 +24,12 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   const config = AppConfig.fromEnvironment();
   if (config.isConfigured) {
-    await Supabase.initialize(url: config.supabaseUrl, anonKey: config.anonKey);
+    await Supabase.initialize(
+      url: config.supabaseUrl,
+      anonKey: config.anonKey,
+      // Counts requests only when the page was opened with ?diag=1.
+      httpClient: Diag.enabled ? DiagHttpClient() : null,
+    );
   }
   // Only one tab may own the offline database and sync engine (web only;
   // native has no channel and always owns).

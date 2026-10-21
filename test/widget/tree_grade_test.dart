@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/font_coverage.dart';
+
 /// TREES_AND_WALK_PLAN.md T5: grade and offshoots on the tree sheet.
 void main() {
   final tree = TreeIdentity(
@@ -136,6 +138,7 @@ void main() {
       locale: const Locale('ar'),
     ));
     await tester.pumpAndSettle();
+    expect(textsWithoutBundledFont(tester), isEmpty);
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('../goldens/tree_grade_ar_390.png'),

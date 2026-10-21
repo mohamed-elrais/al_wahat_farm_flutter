@@ -39,6 +39,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/farm_hierarchy_fixture.dart';
+import '../support/font_coverage.dart';
 
 class _Repository implements InspectionRepository {
   _Repository(this.details);
@@ -513,8 +514,7 @@ void main() {
     );
     InspectionWalkMap.numberLabels.clear();
     for (final zoom in <double>[3, 4, 5, 6, 7, 8, 3]) {
-      viewer.transformationController!.value = Matrix4.identity()
-        ..scale(zoom);
+      viewer.transformationController!.value = Matrix4.identity()..scale(zoom);
       await tester.pump();
     }
     final afterZoom = InspectionWalkMap.numberLabels.length;
@@ -683,6 +683,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('inspection-map-north')), findsNothing);
   });
+
+  for (final locale in <Locale>[const Locale('en'), const Locale('ar')]) {
+    testWidgets(
+        'every special character has a bundled font (${locale.languageCode})',
+        (tester) async {
+      phone(tester);
+      final station = aisleThree + 2;
+      await tester.pumpWidget(_app(
+        _Repository(_detailsAt(station)),
+        locale: locale,
+        wrap: (runner) => TreeRecordScope(repository: _Grades(), child: runner),
+      ));
+      await tester.pumpAndSettle();
+      expect(textsWithoutBundledFont(tester), isEmpty, reason: 'walk screen');
+
+      final tree = walk.station(station).first;
+      await tester.tap(find.byKey(Key('inspection-report-${tree.treeId}')));
+      await tester.pumpAndSettle();
+      expect(textsWithoutBundledFont(tester), isEmpty, reason: 'issue sheet');
+      await tester.tap(find.byKey(const Key('inspection-issue-done')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('inspection-open-map')));
+      await tester.pumpAndSettle();
+      expect(textsWithoutBundledFont(tester), isEmpty, reason: 'full map');
+    });
+  }
 
   testWidgets('an optional grade picked in the walk is sent after the station',
       (tester) async {

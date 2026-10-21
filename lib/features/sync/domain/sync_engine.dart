@@ -1,3 +1,4 @@
+import 'package:al_wahat_farm_flutter/core/diagnostics/diag.dart';
 import 'dart:async';
 
 import 'package:al_wahat_farm_flutter/core/connectivity/connectivity_service.dart';
@@ -63,6 +64,7 @@ class SyncEngine extends ChangeNotifier {
   /// Re-reads the queue sizes and notifies listeners (used after an enqueue so
   /// badges update immediately, even while offline).
   Future<void> refresh() async {
+    Diag.hit('sync.refresh');
     _pendingCount = await _outbox.pendingCount();
     _failedCount = await _outbox.failedCount();
     notifyListeners();
@@ -81,6 +83,7 @@ class SyncEngine extends ChangeNotifier {
   }
 
   Future<SyncOutcome> sync() async {
+    Diag.hit('sync.call');
     if (_running) {
       _again = true;
       unawaited(refresh());
@@ -93,6 +96,7 @@ class SyncEngine extends ChangeNotifier {
       return SyncOutcome.offline;
     }
     _running = true;
+    Diag.hit('sync.run');
     notifyListeners();
     var hadFailures = false;
     var deferred = false;

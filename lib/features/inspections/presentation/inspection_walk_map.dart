@@ -1,3 +1,4 @@
+import 'package:al_wahat_farm_flutter/core/diagnostics/diag.dart';
 import 'dart:math' as math;
 
 import 'package:al_wahat_farm_flutter/app/theme/app_tokens.dart';
@@ -22,9 +23,17 @@ const valveMarkerRadius = 6.0;
 /// (TREES_AND_WALK_PLAN.md).
 const walkButtonHeight = 56.0;
 
-ButtonStyle walkButtonStyle({required bool filled}) {
+///
+/// The label keeps the theme's font. A button text style replaces the
+/// theme's, and without a font family the web engine treated the label's
+/// "·" as uncovered, fetched a fallback font that the site blocks, and the
+/// failed fetch re-laid out every text without end: the inspection page
+/// redrew ten times a second until the iPhone ran out of memory
+/// (2026-10-21).
+ButtonStyle walkButtonStyle(BuildContext context, {required bool filled}) {
   const size = Size(0, walkButtonHeight);
-  const text = TextStyle(fontSize: 16, fontWeight: FontWeight.w700);
+  final text = (Theme.of(context).textTheme.labelLarge ?? const TextStyle())
+      .copyWith(fontSize: 16, fontWeight: FontWeight.w700);
   return filled
       ? FilledButton.styleFrom(minimumSize: size, textStyle: text)
       : OutlinedButton.styleFrom(minimumSize: size, textStyle: text);
@@ -174,6 +183,7 @@ class _InspectionWalkMapState extends State<InspectionWalkMap> {
 
   @override
   Widget build(BuildContext context) {
+    Diag.hit('walk.build');
     final viewer = context
         .findAncestorWidgetOfExactType<InteractiveViewer>()
         ?.transformationController;
@@ -191,6 +201,7 @@ class _InspectionWalkMapState extends State<InspectionWalkMap> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final size = constraints.biggest;
+              Diag.hit('walk.layout', '$size');
               Widget painter(double rotation) {
                 Widget paint(double zoom) => CustomPaint(
                       size: size,
@@ -221,7 +232,10 @@ class _InspectionWalkMapState extends State<InspectionWalkMap> {
                 tween: Tween<double>(end: _rotation),
                 duration: duration,
                 curve: Curves.easeInOut,
-                builder: (context, rotation, _) => painter(rotation),
+                builder: (context, rotation, _) {
+                  Diag.hit('walk.tween', rotation.toStringAsFixed(6));
+                  return painter(rotation);
+                },
               );
               final onTapTree = widget.onTapTree;
               if (onTapTree == null) return drawn;
@@ -534,6 +548,7 @@ class _WalkPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    Diag.hit('walk.paint');
     final network = this.network;
     final geometry = _WalkGeometry(
       walk,
@@ -875,7 +890,12 @@ class _WalkPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _WalkPainter oldDelegate) =>
+  bool shouldRepaint(covariant _WalkPainter oldDelegate) {
+    Diag.hit('walk.shouldRepaint');
+    return _shouldRepaint(oldDelegate);
+  }
+
+  bool _shouldRepaint(_WalkPainter oldDelegate) =>
       oldDelegate.walk != walk ||
       oldDelegate.marks != marks ||
       oldDelegate.currentStation != currentStation ||
@@ -1419,7 +1439,7 @@ class _WalkPanel extends StatelessWidget {
                 if (controls.canGoBack) ...<Widget>[
                   OutlinedButton.icon(
                     key: const Key('inspection-map-previous'),
-                    style: walkButtonStyle(filled: false),
+                    style: walkButtonStyle(context, filled: false),
                     onPressed: controls.busy ? null : controls.previous,
                     icon: const Icon(Icons.arrow_back, size: 22),
                     label: Text(l10n.commonBack),
@@ -1429,7 +1449,7 @@ class _WalkPanel extends StatelessWidget {
                 Expanded(
                   child: FilledButton.icon(
                     key: const Key('inspection-map-next'),
-                    style: walkButtonStyle(filled: true),
+                    style: walkButtonStyle(context, filled: true),
                     onPressed: controls.busy ? null : controls.next,
                     icon: controls.busy
                         ? const SizedBox.square(

@@ -1,3 +1,4 @@
+import 'package:al_wahat_farm_flutter/core/diagnostics/diag.dart';
 import 'dart:async';
 
 import 'package:al_wahat_farm_flutter/core/cache/local_cache_store.dart';
@@ -125,6 +126,7 @@ class LocationWatcher extends ChangeNotifier {
     notifyListeners();
     _subscription = _service.watch().listen(
       (value) {
+        Diag.hit('gps');
         fix.value = value;
         if (_error != null) {
           _error = null;

@@ -1,3 +1,4 @@
+import 'package:al_wahat_farm_flutter/core/diagnostics/diag.dart';
 import 'package:al_wahat_farm_flutter/app/router.dart';
 import 'package:al_wahat_farm_flutter/app/theme/app_theme.dart';
 import 'package:al_wahat_farm_flutter/core/app_services.dart';
@@ -84,8 +85,10 @@ class _AlWahatAppState extends State<AlWahatApp> {
               ),
               child: AppServicesScope(
                 services: _services,
-                child: AppUpdateBanner(
-                  child: child ?? const SizedBox.shrink(),
+                child: DiagOverlay(
+                  child: AppUpdateBanner(
+                    child: child ?? const SizedBox.shrink(),
+                  ),
                 ),
               ),
             );

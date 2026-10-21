@@ -1,3 +1,4 @@
+import 'package:al_wahat_farm_flutter/core/diagnostics/diag.dart';
 import 'dart:convert';
 
 import 'package:al_wahat_farm_flutter/core/database/app_database.dart';
@@ -62,6 +63,7 @@ class SqfliteOutboxStore implements OutboxStore {
   }
 
   Future<List<PendingMutation>> _byStatus(PendingMutationStatus status) async {
+    Diag.hit('outbox.list', status.name);
     final rows = await _db.query(
       AppDatabase.outboxTable,
       where: 'status = ?',
@@ -80,6 +82,7 @@ class SqfliteOutboxStore implements OutboxStore {
       _byStatus(PendingMutationStatus.failed);
 
   Future<int> _count(PendingMutationStatus status) async {
+    Diag.hit('outbox.count');
     final result = await _db.rawQuery(
       'SELECT COUNT(*) AS c FROM ${AppDatabase.outboxTable} WHERE status = ?',
       <Object?>[status.wireValue],

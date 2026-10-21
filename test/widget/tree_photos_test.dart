@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/font_coverage.dart';
+
 /// TREES_AND_WALK_PLAN.md T4: the selected tree's photos.
 void main() {
   const tree = TreeIdentity(
@@ -184,9 +186,13 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('tree-photos')));
     await tester.tap(find.byKey(const Key('tree-photos')));
     await tester.pumpAndSettle();
+    expect(textsWithoutBundledFont(tester), isEmpty, reason: 'gallery');
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('../goldens/tree_photos_ar_390.png'),
     );
+    await tester.tap(find.byKey(const Key('tree-photo-p1')));
+    await tester.pumpAndSettle();
+    expect(textsWithoutBundledFont(tester), isEmpty, reason: 'viewer');
   });
 }

@@ -16,6 +16,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/farm_hierarchy_fixture.dart';
+import '../support/font_coverage.dart';
 import '../support/projected_farm_map_fixture.dart';
 
 class _IssueRepository implements IssueWorkspaceRepository {
@@ -430,6 +431,7 @@ void main() {
     final section = trees.first.section;
     await tester.tap(find.byKey(Key('map-issue-section-$section')));
     await tester.pumpAndSettle();
+    expect(textsWithoutBundledFont(tester), isEmpty);
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('../goldens/map_issue_filters_ar_390.png'),

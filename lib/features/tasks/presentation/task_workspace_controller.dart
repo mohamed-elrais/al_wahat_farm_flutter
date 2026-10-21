@@ -1,3 +1,4 @@
+import 'package:al_wahat_farm_flutter/core/diagnostics/diag.dart';
 import 'package:al_wahat_farm_flutter/core/errors/operation_failure.dart';
 import 'package:al_wahat_farm_flutter/core/l10n/l10n.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/data/task_repository.dart';
@@ -78,6 +79,7 @@ class TaskWorkspaceController extends ChangeNotifier {
   Object? get membersError => _membersError;
 
   Future<void> load() async {
+    Diag.hit('tasks.load');
     _snapshot = TaskWorkspaceSnapshot(
       status: TaskWorkspaceStatus.loading,
       tasks: _snapshot.tasks,
@@ -87,6 +89,7 @@ class TaskWorkspaceController extends ChangeNotifier {
   }
 
   Future<void> refresh() async {
+    Diag.hit('tasks.refresh');
     if (_snapshot.status == TaskWorkspaceStatus.loading ||
         _snapshot.isRefreshing) {
       return;
@@ -287,6 +290,7 @@ class _TaskWorkspaceProviderState extends State<TaskWorkspaceProvider> {
   }
 
   void _handleSync() {
+    Diag.hit('tasks.onSync');
     final engine = widget.syncEngine;
     final completedAt = engine?.lastSyncedAtMillis;
     if (engine == null ||

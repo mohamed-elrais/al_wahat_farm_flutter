@@ -1,3 +1,4 @@
+import 'package:al_wahat_farm_flutter/core/diagnostics/diag.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -416,6 +417,7 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
   }
 
   Widget _body(InspectionDetails details) {
+    Diag.hit('runner.build');
     final l10n = context.l10n;
     final session = details.session;
     final operational = OperationalContextScope.maybeOf(context);
@@ -982,7 +984,7 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                       child: FilledButton(
                         key: const Key('inspection-issue-done'),
-                        style: walkButtonStyle(filled: true),
+                        style: walkButtonStyle(context, filled: true),
                         onPressed: () => Navigator.of(sheetContext).pop(),
                         child: Text(sheetContext.l10n.inspectionIssuesDone),
                       ),
@@ -1015,7 +1017,7 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
             if (_stationIndex! > 1) ...<Widget>[
               OutlinedButton.icon(
                 key: const Key('inspection-previous'),
-                style: walkButtonStyle(filled: false),
+                style: walkButtonStyle(context, filled: false),
                 onPressed: _busy ? null : _goPreviousStation,
                 icon: const Icon(Icons.arrow_back, size: 22),
                 label: Text(l10n.commonBack),
@@ -1025,7 +1027,7 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
             Expanded(
               child: FilledButton.icon(
                 key: const Key('inspection-save-next'),
-                style: walkButtonStyle(filled: true),
+                style: walkButtonStyle(context, filled: true),
                 onPressed: _busy ? null : _saveStation,
                 icon: _busy
                     ? const SizedBox.square(

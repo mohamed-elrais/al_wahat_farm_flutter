@@ -1,3 +1,4 @@
+import 'package:al_wahat_farm_flutter/core/diagnostics/diag.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -98,6 +99,7 @@ class SupabaseInspectionRepository implements InspectionRepository {
 
   @override
   Future<InspectionDetails> loadByTask(String taskId) => _guard(() async {
+        Diag.hit('insp.server.load');
         final sessionJson = await _client
             .from('inspection_sessions')
             .select(sessionColumns)
@@ -289,6 +291,7 @@ class OfflineInspectionRepository implements InspectionRepository {
   /// This phone's copy of the inspection, already showing every station
   /// saved here; null when the phone has none. Never touches the network.
   Future<InspectionDetails?> loadCached(String taskId) async {
+    Diag.hit('insp.loadCached');
     final raw = await _cache.read(cacheKey(taskId));
     if (raw == null) return null;
     try {

@@ -1,3 +1,4 @@
+import 'package:al_wahat_farm_flutter/core/diagnostics/diag.dart';
 import 'package:al_wahat_farm_flutter/core/cache/local_cache_store.dart';
 import 'package:al_wahat_farm_flutter/core/database/app_database.dart';
 import 'package:sqflite/sqflite.dart';
@@ -19,6 +20,7 @@ class SqfliteCacheStore implements LocalCacheStore {
 
   @override
   Future<String?> read(String key) async {
+    Diag.hit('cache.read', key);
     final db = _database.db;
     final sizes = await db.rawQuery(
       'SELECT length(value) AS size FROM ${AppDatabase.cacheTable} '
@@ -54,8 +56,10 @@ class SqfliteCacheStore implements LocalCacheStore {
   }
 
   @override
-  Future<void> write(String key, String value) =>
-      writeWithExecutor(_database.db, key, value);
+  Future<void> write(String key, String value) {
+    Diag.hit('cache.write', '$key ${value.length}');
+    return writeWithExecutor(_database.db, key, value);
+  }
 
   static Future<void> writeWithExecutor(
     DatabaseExecutor executor,

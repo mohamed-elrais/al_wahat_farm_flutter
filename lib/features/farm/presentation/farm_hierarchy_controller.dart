@@ -1,3 +1,4 @@
+import 'package:al_wahat_farm_flutter/core/diagnostics/diag.dart';
 import 'package:al_wahat_farm_flutter/features/farm/data/farm_hierarchy_repository.dart';
 import 'package:al_wahat_farm_flutter/features/farm/domain/farm_hierarchy.dart';
 import 'package:flutter/foundation.dart';
@@ -91,6 +92,7 @@ class FarmHierarchyController extends ChangeNotifier {
   }
 
   void _setState(FarmHierarchyState state) {
+    Diag.hit('hierarchy.state', state.runtimeType.toString());
     _state = state;
     notifyListeners();
   }
