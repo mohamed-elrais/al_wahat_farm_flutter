@@ -161,8 +161,14 @@ class _InspectionWalkMapState extends State<InspectionWalkMap> {
   @override
   void didUpdateWidget(covariant InspectionWalkMap oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // Only a new direction turns the map. Re-deriving the angle on every
+    // rebuild (each GPS fix) could change it by rounding noise and restart
+    // the animation each time: the map then redrew without pause and Safari
+    // ran out of memory (2026-10-21).
+    if (widget.rotation == oldWidget.rotation) return;
     var delta = (widget.rotation - _rotation) % (2 * math.pi);
     if (delta > math.pi) delta -= 2 * math.pi;
+    if (delta.abs() < 1e-9) return;
     _rotation += delta;
   }
 
