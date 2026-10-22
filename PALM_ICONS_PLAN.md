@@ -20,7 +20,7 @@ coloured circles (very weak to excellent).
 | P1 | Icon font AwfIcons (`tool/icons/build_icons.py` → `assets/fonts/AwfIcons.ttf`, code points in `lib/app/theme/awf_icons.dart`): 5 grade palms, 9 issue pictures | done |
 | P2 | Database: `palm_weevil` and `weevil_infested` (20261022100000), then health, fix task, notification text and the 6 issues (20261022100100); rolled-back trial on the live DB, applied | done |
 | P3 | App: grade picker as palm badges with names; palm weevil in every list (`TreeIssueType.reportable`), tree damage retired; weevil infested health; new pictures everywhere; goldens | done |
-| P4 | Deploy staging and production | |
+| P4 | Deploy staging and production | done |
 
 ## Notes
 
