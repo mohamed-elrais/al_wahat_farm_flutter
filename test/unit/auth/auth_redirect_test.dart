@@ -1,5 +1,7 @@
 import 'package:al_wahat_farm_flutter/app/router.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 void main() {
   String? redirect(
@@ -17,6 +19,38 @@ void main() {
   }
 
   const token = 'd195fa5b-f0e0-4482-9b9e-510c1b207957';
+
+  test('the bare site address goes Home, or to login when signed out', () {
+    expect(redirect('/', signedIn: true), '/home');
+    expect(redirect('/'), '/login');
+  });
+
+  testWidgets('going to the bare address in an open tab lands Home',
+      (tester) async {
+    // Like the app's router: the same redirect and a "/" route.
+    final router = GoRouter(
+      initialLocation: '/home',
+      redirect: (_, state) => authRedirect(
+        configured: true,
+        signedIn: true,
+        matchedLocation: state.matchedLocation,
+        uri: state.uri,
+      ),
+      routes: <RouteBase>[
+        GoRoute(path: '/splash', builder: (_, __) => const Text('splash')),
+        GoRoute(path: '/', redirect: (_, __) => '/splash'),
+        GoRoute(path: '/home', builder: (_, __) => const Text('home')),
+      ],
+      errorBuilder: (_, state) => Text('unavailable ${state.uri.path}'),
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpAndSettle();
+    router.go('/');
+    await tester.pumpAndSettle();
+    expect(find.text('home'), findsOneWidget);
+    expect(find.textContaining('unavailable'), findsNothing);
+  });
 
   test('a signed-out tree label link goes to login and keeps the link', () {
     final target = redirect('/t/$token')!;

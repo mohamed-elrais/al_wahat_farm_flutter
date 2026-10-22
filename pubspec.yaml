@@ -42,25 +42,16 @@ flutter:
   generate: true
   assets:
     - assets/data/al_wahat_map_data.json
+  # One entry per font file: each entry is a separate download on the web
+  # (the same variable file listed per weight was fetched 5 times on a
+  # first visit, 2026-10-22), and the engine reads weights from the file.
   fonts:
     - family: Inter
       fonts:
         - asset: assets/fonts/Inter-Variable.ttf
-          weight: 400
-        - asset: assets/fonts/Inter-Variable.ttf
-          weight: 600
-        - asset: assets/fonts/Inter-Variable.ttf
-          weight: 700
-        - asset: assets/fonts/Inter-Variable.ttf
-          weight: 800
-        - asset: assets/fonts/Inter-Variable.ttf
-          weight: 900
     - family: LibreBaskerville
       fonts:
         - asset: assets/fonts/LibreBaskerville-Variable.ttf
-          weight: 400
-        - asset: assets/fonts/LibreBaskerville-Variable.ttf
-          weight: 700
     # The web CanvasKit renderer downloads Roboto from fonts.gstatic.com unless a
     # "Roboto" family is bundled (OFL; see assets/fonts/NOTICE-Roboto.txt).
     - family: Roboto
@@ -74,11 +65,6 @@ flutter:
     - family: NotoSansArabic
       fonts:
         - asset: assets/fonts/NotoSansArabic-Variable.ttf
-          weight: 400
-        - asset: assets/fonts/NotoSansArabic-Variable.ttf
-          weight: 600
-        - asset: assets/fonts/NotoSansArabic-Variable.ttf
-          weight: 700
 
 # Launcher icons are generated from the painter in
 # test/golden/app_icon_test.dart (see that file for the regen steps).

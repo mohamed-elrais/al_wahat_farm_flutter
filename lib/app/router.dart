@@ -51,6 +51,11 @@ GoRouter createRouter(AppConfig config) {
     ),
     routes: <RouteBase>[
       GoRoute(path: '/splash', builder: (_, __) => const _SplashScreen()),
+      // The bare site address (al-wahat-farm.pages.dev/#/), which the browser
+      // asks for when the address changes in an open tab or a tab is
+      // restored: it showed "Route unavailable: /" to anyone signed in
+      // (2026-10-22). authRedirect sends it on like the splash screen.
+      GoRoute(path: '/', redirect: (_, __) => '/splash'),
       GoRoute(
         path: '/login',
         builder: (_, __) => LoginScreen(config: config),
@@ -263,7 +268,9 @@ String? authRedirect({
   required String matchedLocation,
   required Uri uri,
 }) {
-  if (matchedLocation == '/splash') return signedIn ? '/home' : '/login';
+  if (matchedLocation == '/splash' || matchedLocation == '/') {
+    return signedIn ? '/home' : '/login';
+  }
   if (matchedLocation == '/login') {
     if (!signedIn) return null;
     return _safeReturnPath(uri.queryParameters['from']) ?? '/home';
