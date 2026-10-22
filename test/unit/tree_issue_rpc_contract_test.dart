@@ -18,7 +18,7 @@ void main() {
     });
   });
 
-  test('issue types match the database enum (palm types 2026-10-19)', () {
+  test('issue types match the database enum (palm weevil 2026-10-22)', () {
     expect(
       TreeIssueType.values.map((type) => type.wireValue),
       <String>[
@@ -28,6 +28,7 @@ void main() {
         'harmful_weed',
         'pest_or_disease',
         'tree_damage',
+        'palm_weevil',
         'dwarfism',
         'yellow_leaves',
         'other',
@@ -36,6 +37,14 @@ void main() {
     for (final type in TreeIssueType.values) {
       expect(TreeIssueType.fromJson(type.wireValue), type);
     }
+  });
+
+  test('tree damage is retired: never offered, still read', () {
+    expect(TreeIssueType.reportable, isNot(contains(TreeIssueType.treeDamage)));
+    expect(TreeIssueType.reportable, contains(TreeIssueType.palmWeevil));
+    expect(TreeIssueType.reportable,
+        hasLength(TreeIssueType.values.length - 1));
+    expect(TreeIssueType.fromJson('tree_damage'), TreeIssueType.treeDamage);
   });
 
   test('the retired leak type reads as a dripper problem', () {

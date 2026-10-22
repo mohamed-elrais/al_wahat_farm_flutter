@@ -493,6 +493,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get issueTypeTreeDamage => 'Tree damage';
 
   @override
+  String get issueTypePalmWeevil => 'Palm weevil';
+
+  @override
   String get issueTypeDwarfism => 'Dwarfism';
 
   @override
@@ -1499,6 +1502,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get healthYellowing => 'Yellowing';
+
+  @override
+  String get healthWeevilInfested => 'Weevil infested';
 
   @override
   String get treeDetailHealth => 'Health';

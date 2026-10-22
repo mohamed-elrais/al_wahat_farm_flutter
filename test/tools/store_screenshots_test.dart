@@ -54,6 +54,9 @@ void main() {
     await (FontLoader('MaterialIcons')
           ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf')))
         .load();
+    await (FontLoader('AwfIcons')
+          ..addFont(rootBundle.load('assets/fonts/AwfIcons.ttf')))
+        .load();
   });
 
   testWidgets('generate store screenshots', (tester) async {

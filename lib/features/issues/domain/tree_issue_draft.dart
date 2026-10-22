@@ -8,7 +8,13 @@ enum TreeIssueType {
   dripperProblem,
   harmfulWeed,
   pestOrDisease,
+
+  /// Retired 2026-10-22 (PALM_ICONS_PLAN.md): the open ones became pest or
+  /// disease; closed ones keep it in their history. Never offered again.
   treeDamage,
+
+  /// The red palm weevil (added 2026-10-22, in tree damage's place).
+  palmWeevil,
 
   /// A palm that stays short (added 2026-10-19).
   dwarfism,
@@ -24,6 +30,7 @@ enum TreeIssueType {
         harmfulWeed => 'harmful_weed',
         pestOrDisease => 'pest_or_disease',
         treeDamage => 'tree_damage',
+        palmWeevil => 'palm_weevil',
         dwarfism => 'dwarfism',
         yellowLeaves => 'yellow_leaves',
         other => 'other',
@@ -38,16 +45,29 @@ enum TreeIssueType {
         'harmful_weed' => harmfulWeed,
         'pest_or_disease' => pestOrDisease,
         'tree_damage' => treeDamage,
+        'palm_weevil' => palmWeevil,
         'dwarfism' => dwarfism,
         'yellow_leaves' => yellowLeaves,
         'other' => other,
         _ => other,
       };
 
+  /// The types a person can report or filter by: every one but the
+  /// retired [treeDamage].
+  static final reportable = <TreeIssueType>[
+    for (final type in values)
+      if (type != treeDamage) type,
+  ];
+
   /// Whether an open issue of this type sets the tree's health (the
   /// database's private.health_status_for_issue).
   bool get setsTreeHealth => switch (this) {
-        pestOrDisease || treeDamage || dwarfism || yellowLeaves || other =>
+        pestOrDisease ||
+        treeDamage ||
+        palmWeevil ||
+        dwarfism ||
+        yellowLeaves ||
+        other =>
           true,
         insufficientIrrigation ||
         excessIrrigation ||
@@ -63,6 +83,7 @@ enum TreeIssueType {
         harmfulWeed => 'Harmful weed',
         pestOrDisease => 'Pest or disease',
         treeDamage => 'Tree damage',
+        palmWeevil => 'Palm weevil',
         dwarfism => 'Dwarfism',
         yellowLeaves => 'Yellow leaves',
         other => 'Other',

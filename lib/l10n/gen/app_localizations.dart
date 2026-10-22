@@ -1005,6 +1005,12 @@ abstract class AppLocalizations {
   /// **'Tree damage'**
   String get issueTypeTreeDamage;
 
+  /// No description provided for @issueTypePalmWeevil.
+  ///
+  /// In en, this message translates to:
+  /// **'Palm weevil'**
+  String get issueTypePalmWeevil;
+
   /// No description provided for @issueTypeDwarfism.
   ///
   /// In en, this message translates to:
@@ -2738,6 +2744,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Yellowing'**
   String get healthYellowing;
+
+  /// No description provided for @healthWeevilInfested.
+  ///
+  /// In en, this message translates to:
+  /// **'Weevil infested'**
+  String get healthWeevilInfested;
 
   /// No description provided for @treeDetailHealth.
   ///

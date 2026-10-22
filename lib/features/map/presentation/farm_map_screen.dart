@@ -1374,7 +1374,7 @@ class _MapIssueFiltersSheetState extends State<_MapIssueFiltersSheet> {
                           spacing: 6,
                           runSpacing: 6,
                           children: <Widget>[
-                            for (final type in TreeIssueType.values)
+                            for (final type in TreeIssueType.reportable)
                               FilterChip(
                                 key: Key('map-issue-type-${type.name}'),
                                 selected: _types.contains(type),
@@ -2701,7 +2701,9 @@ class _ColorLegendState extends State<_ColorLegend> {
           ],
         MapColorBy.health => <(Color, String)>[
             for (final status in TreeHealthStatus.values)
-              if (status != TreeHealthStatus.inactive)
+              // Inactive trees aren't drawn; damage is no longer reported.
+              if (status != TreeHealthStatus.inactive &&
+                  status != TreeHealthStatus.damaged)
                 (status.visual.color, status.localizedLabel(l10n)),
             (MapPalettes.notChecked, l10n.mapLegendNotChecked),
           ],

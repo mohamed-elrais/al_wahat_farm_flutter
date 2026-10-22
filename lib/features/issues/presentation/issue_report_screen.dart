@@ -155,7 +155,7 @@ class _IssueReportScreenState extends State<IssueReportScreen> {
                   OptionTileGrid(
                     key: const Key('issue-type'),
                     children: <Widget>[
-                      for (final value in TreeIssueType.values)
+                      for (final value in TreeIssueType.reportable)
                         OptionTile(
                           key: Key('issue-type-${value.wireValue}'),
                           visual: value.visual,

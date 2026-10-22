@@ -1754,7 +1754,8 @@ class _IssueEditor extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 6),
-                const Icon(Icons.lock_outline, size: 16, color: AppColors.muted),
+                const Icon(Icons.lock_outline,
+                    size: 16, color: AppColors.muted),
               ],
             ),
             const SizedBox(height: 4),
@@ -1768,15 +1769,20 @@ class _IssueEditor extends StatelessWidget {
           const SizedBox(height: 6),
           OptionTileGrid(
             children: <Widget>[
+              // A retired type stays only where this tree already has it.
               for (final type in TreeIssueType.values)
-                OptionTile(
-                  key: Key('inspection-issue-${item.treeId}-${type.wireValue}'),
-                  visual: type.visual,
-                  label: type.localizedLabel(l10n),
-                  selected: selected.containsKey(type),
-                  marker: original.containsKey(type) ? Icons.history : null,
-                  onTap: () => onToggle(type, !selected.containsKey(type)),
-                ),
+                if (TreeIssueType.reportable.contains(type) ||
+                    selected.containsKey(type) ||
+                    original.containsKey(type))
+                  OptionTile(
+                    key: Key(
+                        'inspection-issue-${item.treeId}-${type.wireValue}'),
+                    visual: type.visual,
+                    label: type.localizedLabel(l10n),
+                    selected: selected.containsKey(type),
+                    marker: original.containsKey(type) ? Icons.history : null,
+                    onTap: () => onToggle(type, !selected.containsKey(type)),
+                  ),
             ],
           ),
           for (final entry in selected.entries) ...<Widget>[

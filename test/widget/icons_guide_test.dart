@@ -28,7 +28,7 @@ void main() {
       'Dripper maintenance',
       'Dripper problem',
       'Too much water',
-      'Tree damage',
+      'Palm weevil',
       'Urgent',
       'Needs review',
     ]) {

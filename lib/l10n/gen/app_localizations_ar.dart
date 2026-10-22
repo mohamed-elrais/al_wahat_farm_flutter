@@ -496,6 +496,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get issueTypeTreeDamage => 'تلف في الشجرة';
 
   @override
+  String get issueTypePalmWeevil => 'سوسة النخيل';
+
+  @override
   String get issueTypeDwarfism => 'تقزّم';
 
   @override
@@ -1516,6 +1519,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get healthYellowing => 'مصفرّة';
+
+  @override
+  String get healthWeevilInfested => 'مصابة بالسوسة';
 
   @override
   String get treeDetailHealth => 'الحالة الصحية';

@@ -30,7 +30,7 @@ class IconsGuideScreen extends StatelessWidget {
       (
         l10n.issueTypeLabel,
         [
-          for (final v in TreeIssueType.values)
+          for (final v in TreeIssueType.reportable)
             (v.visual, v.localizedLabel(l10n)),
         ],
       ),

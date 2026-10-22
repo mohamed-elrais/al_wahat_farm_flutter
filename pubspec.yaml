@@ -66,6 +66,10 @@ flutter:
     - family: Roboto
       fonts:
         - asset: assets/fonts/Roboto-Variable.ttf
+    # The app's own palm pictures, drawn by tool/icons/build_icons.py.
+    - family: AwfIcons
+      fonts:
+        - asset: assets/fonts/AwfIcons.ttf
     # Arabic glyphs (OFL; see assets/fonts/NOTICE-NotoSansArabic.txt).
     - family: NotoSansArabic
       fonts:

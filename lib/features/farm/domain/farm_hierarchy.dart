@@ -12,7 +12,11 @@ enum TreeHealthStatus {
   diseased,
   damaged,
   stunted,
-  yellowing;
+  yellowing,
+
+  /// An open palm weevil issue (2026-10-22, PALM_ICONS_PLAN.md); it
+  /// outranks every other health issue on the tree.
+  weevilInfested;
 
   /// A status this app version doesn't know yet reads as needing the
   /// engineer, so the farm data still loads.
@@ -25,6 +29,7 @@ enum TreeHealthStatus {
         'damaged' => damaged,
         'stunted' => stunted,
         'yellowing' => yellowing,
+        'weevil_infested' => weevilInfested,
         _ => needsEngineerReview,
       };
 
@@ -37,6 +42,7 @@ enum TreeHealthStatus {
         damaged => 'damaged',
         stunted => 'stunted',
         yellowing => 'yellowing',
+        weevilInfested => 'weevil_infested',
       };
 }
 

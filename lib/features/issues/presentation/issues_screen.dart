@@ -378,7 +378,7 @@ class _Filters extends StatelessWidget {
         items: <DropdownMenuItem<TreeIssueType?>>[
           DropdownMenuItem(
               value: null, child: Text(context.l10n.issuesAllTypes)),
-          for (final type in TreeIssueType.values)
+          for (final type in TreeIssueType.reportable)
             DropdownMenuItem(
               value: type,
               child: OptionLabel(

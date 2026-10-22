@@ -8,6 +8,7 @@ const bundledFontFamilies = <String>{
   'NotoSansArabic',
   'Roboto',
   'MaterialIcons',
+  'AwfIcons',
 };
 
 /// Texts on screen with a character from U+00A0 up that name no bundled

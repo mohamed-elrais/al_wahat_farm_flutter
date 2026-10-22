@@ -38,7 +38,13 @@ class OptionBadge extends StatelessWidget {
         decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
         child: Center(
           child: bars == null
-              ? Icon(visual.icon, size: size * 0.58, color: ink)
+              // The palm pictures leave a margin in their glyph box.
+              ? Icon(
+                  visual.icon,
+                  size: size *
+                      (visual.icon?.fontFamily == 'AwfIcons' ? 0.68 : 0.58),
+                  color: ink,
+                )
               : SizedBox(
                   width: size * 0.56,
                   height: size * 0.46,

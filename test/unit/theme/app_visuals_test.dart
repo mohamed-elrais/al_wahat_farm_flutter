@@ -76,14 +76,17 @@ void main() {
   }
 
   test('one idea looks the same in every set', () {
-    expect(TaskType.pestControl.visual, TreeIssueType.pestOrDisease.visual);
+    // Issues are palm pictures (PALM_ICONS_PLAN.md); an issue and the
+    // work that fixes it share the family colour.
+    expect(TaskType.pestControl.visual.color,
+        TreeIssueType.pestOrDisease.visual.color);
     expect(TaskType.pestControl.visual, inventoryCategoryVisual('insecticide'));
-    expect(
-        TaskType.harmfulWeedControl.visual, TreeIssueType.harmfulWeed.visual);
+    expect(TaskType.harmfulWeedControl.visual.color,
+        TreeIssueType.harmfulWeed.visual.color);
     expect(TaskType.harmfulWeedControl.visual,
         inventoryCategoryVisual('herbicide'));
-    expect(TaskType.dripperMaintenance.visual,
-        TreeIssueType.dripperProblem.visual);
+    expect(TaskType.dripperMaintenance.visual.color,
+        TreeIssueType.dripperProblem.visual.color);
     expect(
         TaskType.dripperMaintenance.visual, inventoryCategoryVisual('dripper'));
     expect(

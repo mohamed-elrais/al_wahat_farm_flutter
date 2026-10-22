@@ -261,7 +261,7 @@ void main() {
           id: 'issue-3',
           treeId: secondTree.id,
           treeCode: secondTree.code,
-          type: TreeIssueType.treeDamage,
+          type: TreeIssueType.palmWeevil,
           severity: IssueSeverity.medium,
           status: TreeIssueStatus.open,
         ),
@@ -311,11 +311,11 @@ void main() {
 
     // Several types at once, with a live count.
     await tester.tap(find.byKey(const Key('map-issue-type-dripperProblem')));
-    await tester.tap(find.byKey(const Key('map-issue-type-treeDamage')));
+    await tester.tap(find.byKey(const Key('map-issue-type-palmWeevil')));
     await tester.pump();
     expect(find.text('2 trees match · 2 issues'), findsOneWidget);
     expect(find.text('Show 2 trees'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('map-issue-type-treeDamage')));
+    await tester.tap(find.byKey(const Key('map-issue-type-palmWeevil')));
     await tester.pump();
     expect(find.text('1 tree matches · 1 issue'), findsOneWidget);
 
@@ -367,6 +367,7 @@ void main() {
       ('LibreBaskerville', 'assets/fonts/LibreBaskerville-Variable.ttf'),
       ('NotoSansArabic', 'assets/fonts/NotoSansArabic-Variable.ttf'),
       ('MaterialIcons', 'fonts/MaterialIcons-Regular.otf'),
+      ('AwfIcons', 'assets/fonts/AwfIcons.ttf'),
     ]) {
       await (FontLoader(family)..addFont(rootBundle.load(asset))).load();
     }

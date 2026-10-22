@@ -25,6 +25,9 @@ void main() {
       'MaterialIcons',
     )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf')))
         .load();
+    await (FontLoader('AwfIcons')
+          ..addFont(rootBundle.load('assets/fonts/AwfIcons.ttf')))
+        .load();
   });
 
   testWidgets('login visual at 390 by 844', (tester) async {

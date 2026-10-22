@@ -347,8 +347,9 @@ class _OffshootsText extends StatelessWidget {
   }
 }
 
-/// Five grade chips, very weak to excellent; used on the tree sheet and in
-/// the inspection.
+/// The five grades as palm pictures with their names under them, very weak
+/// to excellent, in one row (PALM_ICONS_PLAN.md); used on the Edit form and
+/// in the inspection. Once one is picked the others fade.
 class TreeGradePicker extends StatelessWidget {
   const TreeGradePicker({
     required this.selected,
@@ -360,31 +361,113 @@ class TreeGradePicker extends StatelessWidget {
   final ValueChanged<TreeGrade>? onChanged;
 
   @override
+  Widget build(BuildContext context) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          for (final grade in TreeGrade.values)
+            Expanded(
+              child: TreeGradeOption(
+                key: Key('tree-grade-${grade.name}'),
+                grade: grade,
+                selected: grade == selected,
+                faded: selected != null && grade != selected,
+                onTap: onChanged == null ? null : () => onChanged!(grade),
+              ),
+            ),
+        ],
+      );
+}
+
+/// One grade in [TreeGradePicker]: its palm, a ring and ✓ when chosen, and
+/// its name.
+class TreeGradeOption extends StatelessWidget {
+  const TreeGradeOption({
+    required this.grade,
+    required this.selected,
+    required this.onTap,
+    this.faded = false,
+    super.key,
+  });
+
+  static const badgeSize = 54.0;
+
+  final TreeGrade grade;
+  final bool selected;
+  final bool faded;
+  final VoidCallback? onTap;
+
+  @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: <Widget>[
-        for (final grade in TreeGrade.values)
-          ChoiceChip(
-            key: Key('tree-grade-${grade.name}'),
-            selected: grade == selected,
-            showCheckmark: false,
-            avatar: Icon(
-              grade.visual.icon,
-              size: 18,
-              color: grade == selected ? Colors.white : grade.visual.color,
-            ),
-            selectedColor: grade.visual.color,
-            labelStyle: TextStyle(
-              color: grade == selected ? Colors.white : AppColors.ink,
-              fontWeight: FontWeight.w600,
-            ),
-            label: Text(grade.localizedLabel(l10n)),
-            onSelected: onChanged == null ? null : (_) => onChanged!(grade),
+    final label = grade.localizedLabel(context.l10n);
+    final color = grade.visual.color;
+    return Semantics(
+      button: true,
+      selected: selected,
+      enabled: onTap != null,
+      label: label,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            children: <Widget>[
+              SizedBox.square(
+                dimension: badgeSize + 10,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  alignment: Alignment.center,
+                  children: <Widget>[
+                    if (selected)
+                      Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: color, width: 3),
+                        ),
+                      ),
+                    Opacity(
+                      opacity: faded ? 0.4 : 1,
+                      child: OptionBadge(grade.visual, size: badgeSize),
+                    ),
+                    if (selected)
+                      PositionedDirectional(
+                        top: 0,
+                        end: 0,
+                        child: Container(
+                          width: 22,
+                          height: 22,
+                          decoration: BoxDecoration(
+                            color: color,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 2),
+                          ),
+                          child: const Icon(
+                            Icons.check,
+                            size: 14,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.15,
+                  color: faded ? AppColors.muted : AppColors.ink,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                ),
+              ),
+            ],
           ),
-      ],
+        ),
+      ),
     );
   }
 }
@@ -484,6 +567,7 @@ class TreeEditScreen extends StatefulWidget {
     TreeHealthStatus.healthy,
     TreeHealthStatus.needsMonitoring,
     TreeHealthStatus.needsEngineerReview,
+    TreeHealthStatus.weevilInfested,
     TreeHealthStatus.diseased,
     TreeHealthStatus.damaged,
     TreeHealthStatus.stunted,

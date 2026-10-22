@@ -1,3 +1,4 @@
+import 'package:al_wahat_farm_flutter/app/theme/awf_icons.dart';
 import 'package:al_wahat_farm_flutter/features/dashboard/domain/dashboard_attention.dart';
 import 'package:al_wahat_farm_flutter/features/farm/domain/farm_hierarchy.dart';
 import 'package:al_wahat_farm_flutter/features/inventory/domain/inventory_models.dart';
@@ -16,8 +17,8 @@ import 'package:flutter/material.dart';
 ///
 /// Rules (tested in test/unit/theme/app_visuals_test.dart):
 /// - icon and colour are unique within each set;
-/// - the same idea looks the same in every set (pest task = insecticide =
-///   pest issue);
+/// - the same idea looks the same in every set (pest task = insecticide);
+///   tree issues are palm pictures (AwfIcons) in their family's colour;
 /// - every colour is at least 3:1 against white and the card, so the white
 ///   glyph inside a badge stays visible. Labels stay ink, never these colours.
 @immutable
@@ -62,6 +63,7 @@ abstract final class OptionColors {
   static const disease = Color(0xFF7B4B94);
   static const tree = Color(0xFF285C36);
   static const treeDamage = Color(0xFFA23B72);
+  static const weevil = Color(0xFF5A2318);
   static const yellowLeaves = Color(0xFF94760A);
   static const stunted = Color(0xFF7D5230);
   static const engineer = Color(0xFF3F51A3);
@@ -185,29 +187,34 @@ extension OperationPlanTypeVisual on OperationPlanType {
       };
 }
 
+/// Tree issues are palm pictures in the grades' style (PALM_ICONS_PLAN.md),
+/// in the colour of their family (water, dripper, weed, pest...).
 extension TreeIssueTypeVisual on TreeIssueType {
   OptionVisual get visual => switch (this) {
         TreeIssueType.insufficientIrrigation =>
-          const OptionVisual(Icons.format_color_reset, OptionColors.water),
+          const OptionVisual(AwfIcons.issueDry, OptionColors.water),
         TreeIssueType.excessIrrigation =>
-          const OptionVisual(Icons.flood, OptionColors.excessWater),
-        TreeIssueType.dripperProblem => _Family.dripper,
-        TreeIssueType.harmfulWeed => _Family.weed,
-        TreeIssueType.pestOrDisease => _Family.pest,
+          const OptionVisual(AwfIcons.issueFlood, OptionColors.excessWater),
+        TreeIssueType.dripperProblem =>
+          const OptionVisual(AwfIcons.issueDripper, OptionColors.dripper),
+        TreeIssueType.harmfulWeed =>
+          const OptionVisual(AwfIcons.issueWeed, OptionColors.weed),
+        TreeIssueType.pestOrDisease =>
+          const OptionVisual(AwfIcons.issuePest, OptionColors.pest),
+        // Retired; only closed history shows it.
         TreeIssueType.treeDamage => const OptionVisual(
             Icons.park,
             OptionColors.treeDamage,
             corner: Icons.close,
           ),
-        TreeIssueType.dwarfism => const OptionVisual(
-            Icons.park,
-            OptionColors.stunted,
-            corner: Icons.arrow_downward,
-          ),
+        TreeIssueType.palmWeevil =>
+          const OptionVisual(AwfIcons.issueWeevil, OptionColors.weevil),
+        TreeIssueType.dwarfism =>
+          const OptionVisual(AwfIcons.issueDwarf, OptionColors.stunted),
         TreeIssueType.yellowLeaves =>
-          const OptionVisual(Icons.eco, OptionColors.yellowLeaves),
+          const OptionVisual(AwfIcons.issueYellow, OptionColors.yellowLeaves),
         TreeIssueType.other =>
-          const OptionVisual(Icons.help, OptionColors.general),
+          const OptionVisual(AwfIcons.issueOther, OptionColors.general),
       };
 }
 
@@ -216,7 +223,7 @@ extension TreeIssueTypeVisual on TreeIssueType {
 extension TreeHealthStatusVisual on TreeHealthStatus {
   OptionVisual get visual => switch (this) {
         TreeHealthStatus.healthy =>
-          const OptionVisual(Icons.park, OptionColors.good),
+          const OptionVisual(AwfIcons.gradeGood, OptionColors.good),
         TreeHealthStatus.needsMonitoring =>
           const OptionVisual(Icons.visibility, OptionColors.dripper),
         TreeHealthStatus.needsEngineerReview =>
@@ -227,23 +234,25 @@ extension TreeHealthStatusVisual on TreeHealthStatus {
         TreeHealthStatus.damaged => TreeIssueType.treeDamage.visual,
         TreeHealthStatus.stunted => TreeIssueType.dwarfism.visual,
         TreeHealthStatus.yellowing => TreeIssueType.yellowLeaves.visual,
+        TreeHealthStatus.weevilInfested => TreeIssueType.palmWeevil.visual,
       };
 }
 
-/// Grades run from red-brown (very weak) to deep green (excellent), with
-/// arrows that say the order without colour (TREES_AND_WALK_PLAN.md).
+/// Grades are palms from bent and bare (very weak, red-brown) to full and
+/// lush (excellent, deep green), so the picture says the order without
+/// colour (PALM_ICONS_PLAN.md).
 extension TreeGradeVisual on TreeGrade {
   OptionVisual get visual => switch (this) {
-        TreeGrade.veryWeak => const OptionVisual(
-            Icons.keyboard_double_arrow_down, Color(0xFF8E3B2E)),
+        TreeGrade.veryWeak =>
+          const OptionVisual(AwfIcons.gradeVeryWeak, Color(0xFF8E3B2E)),
         TreeGrade.weak =>
-          const OptionVisual(Icons.keyboard_arrow_down, Color(0xFFD9822B)),
+          const OptionVisual(AwfIcons.gradeWeak, Color(0xFFD9822B)),
         TreeGrade.average =>
-          const OptionVisual(Icons.drag_handle, Color(0xFFB8963A)),
+          const OptionVisual(AwfIcons.gradeAverage, Color(0xFFB8963A)),
         TreeGrade.good =>
-          const OptionVisual(Icons.keyboard_arrow_up, Color(0xFF6FA83A)),
-        TreeGrade.excellent => const OptionVisual(
-            Icons.keyboard_double_arrow_up, Color(0xFF1B5E20)),
+          const OptionVisual(AwfIcons.gradeGood, Color(0xFF6FA83A)),
+        TreeGrade.excellent =>
+          const OptionVisual(AwfIcons.gradeExcellent, Color(0xFF1B5E20)),
       };
 }
 

@@ -27,6 +27,7 @@ import 'package:al_wahat_farm_flutter/features/map/domain/farm_map_data.dart';
 import 'package:al_wahat_farm_flutter/features/farm/domain/farm_hierarchy.dart';
 import 'package:al_wahat_farm_flutter/features/sync/data/outbox_store.dart';
 import 'package:al_wahat_farm_flutter/features/trees/data/tree_record_repository.dart';
+import 'package:al_wahat_farm_flutter/features/trees/presentation/tree_detail_sheet.dart';
 import 'package:al_wahat_farm_flutter/features/sync/data/pending_photo_store.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/domain/task_evidence.dart';
 import 'package:al_wahat_farm_flutter/l10n/gen/app_localizations.dart';
@@ -292,8 +293,10 @@ void main() {
     await tester.tap(find.byKey(Key('inspection-report-${left.treeId}')));
     await tester.pumpAndSettle();
     expect(find.byKey(Key('inspection-editor-${left.treeId}')), findsOneWidget);
+    // Palm weevil took tree damage's place (PALM_ICONS_PLAN.md).
+    expect(find.widgetWithText(OptionTile, 'Tree damage'), findsNothing);
 
-    final chip = find.widgetWithText(OptionTile, 'Tree damage');
+    final chip = find.widgetWithText(OptionTile, 'Palm weevil');
     await tester.ensureVisible(chip);
     await tester.pumpAndSettle();
     await tester.tap(chip);
@@ -304,7 +307,7 @@ void main() {
     expect(find.text('1 issue'), findsOneWidget);
     expect(find.text('All healthy · next'), findsNothing);
     final severity = find.byKey(
-      Key('inspection-severity-${left.treeId}-tree_damage'),
+      Key('inspection-severity-${left.treeId}-palm_weevil'),
     );
     expect(
       find.descendant(of: severity, matching: find.text('High')),
@@ -329,7 +332,7 @@ void main() {
     final result = repository.saved[station]!
         .firstWhere((result) => result.treeId == left.treeId);
     expect(result.noNewIssueFound, isFalse);
-    expect(result.selectedIssues.single.type, TreeIssueType.treeDamage);
+    expect(result.selectedIssues.single.type, TreeIssueType.palmWeevil);
     expect(result.selectedIssues.single.severity, IssueSeverity.low);
   });
 
@@ -741,10 +744,10 @@ void main() {
       of: find.byKey(Key('inspection-grade-${tree.treeId}')),
       matching: find.byKey(const Key('tree-grade-good')),
     );
-    expect(tester.widget<ChoiceChip>(good).selected, isFalse);
+    expect(tester.widget<TreeGradeOption>(good).selected, isFalse);
     await tester.tap(good);
     await tester.pumpAndSettle();
-    expect(tester.widget<ChoiceChip>(good).selected, isTrue);
+    expect(tester.widget<TreeGradeOption>(good).selected, isTrue);
     await tester.tap(find.byKey(const Key('inspection-issue-done')));
     await tester.pumpAndSettle();
     expect(
@@ -971,6 +974,7 @@ void main() {
       ('LibreBaskerville', 'assets/fonts/LibreBaskerville-Variable.ttf'),
       ('NotoSansArabic', 'assets/fonts/NotoSansArabic-Variable.ttf'),
       ('MaterialIcons', 'fonts/MaterialIcons-Regular.otf'),
+      ('AwfIcons', 'assets/fonts/AwfIcons.ttf'),
     ]) {
       await (FontLoader(family)..addFont(rootBundle.load(asset))).load();
     }
@@ -1006,6 +1010,7 @@ void main() {
       ('LibreBaskerville', 'assets/fonts/LibreBaskerville-Variable.ttf'),
       ('NotoSansArabic', 'assets/fonts/NotoSansArabic-Variable.ttf'),
       ('MaterialIcons', 'fonts/MaterialIcons-Regular.otf'),
+      ('AwfIcons', 'assets/fonts/AwfIcons.ttf'),
     ]) {
       await (FontLoader(family)..addFont(rootBundle.load(asset))).load();
     }

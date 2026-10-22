@@ -93,6 +93,7 @@ extension TreeIssueTypeL10n on TreeIssueType {
         TreeIssueType.harmfulWeed => l10n.issueTypeHarmfulWeed,
         TreeIssueType.pestOrDisease => l10n.issueTypePestOrDisease,
         TreeIssueType.treeDamage => l10n.issueTypeTreeDamage,
+        TreeIssueType.palmWeevil => l10n.issueTypePalmWeevil,
         TreeIssueType.dwarfism => l10n.issueTypeDwarfism,
         TreeIssueType.yellowLeaves => l10n.issueTypeYellowLeaves,
         TreeIssueType.other => l10n.issueTypeOther,
@@ -109,6 +110,7 @@ extension TreeHealthStatusL10n on TreeHealthStatus {
         TreeHealthStatus.damaged => l10n.healthDamaged,
         TreeHealthStatus.stunted => l10n.healthStunted,
         TreeHealthStatus.yellowing => l10n.healthYellowing,
+        TreeHealthStatus.weevilInfested => l10n.healthWeevilInfested,
       };
 }
 

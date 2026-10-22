@@ -19,6 +19,7 @@ void main() {
       ('LibreBaskerville', 'assets/fonts/LibreBaskerville-Variable.ttf'),
       ('NotoSansArabic', 'assets/fonts/NotoSansArabic-Variable.ttf'),
       ('MaterialIcons', 'fonts/MaterialIcons-Regular.otf'),
+      ('AwfIcons', 'assets/fonts/AwfIcons.ttf'),
     ]) {
       await (FontLoader(family)..addFont(rootBundle.load(asset))).load();
     }
