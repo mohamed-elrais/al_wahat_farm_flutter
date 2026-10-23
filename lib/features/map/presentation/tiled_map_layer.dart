@@ -11,9 +11,9 @@ import 'package:flutter/widgets.dart';
 /// Draws a small tile with the map's kinds of shapes, so the browser sets up
 /// its picture-to-image surface and drawing programs before the map needs a
 /// tile: done the first time a map opens, it froze the screen for about
-/// 1.4 s on a budget phone (2026-10-23). Web only; a no-op elsewhere.
+/// 1.4 s on a budget phone (2026-10-23). Only where tiles are used.
 Future<void> warmTileDrawing() async {
-  if (!kIsWeb) return;
+  if (!TiledMapLayer.usedHere) return;
   const pixels = TiledMapLayer.tilePixels + 2 * TiledMapLayer.tilePadding;
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder)
@@ -132,20 +132,30 @@ Future<void> warmTileDrawing() async {
 /// On a budget phone (OPPO CPH2641, Snapdragon 662) that dragged at about
 /// 30 fps; the same map as an image dragged at 58 (2026-10-23).
 ///
-/// Tiles are drawn at the camera's exact scale once a pinch has rested, and
-/// placed on whole screen pixels, so they are as sharp as the live drawing.
-/// A tile not drawn yet shows an older tile scaled, or else the map drawn
-/// live, so nothing is ever blank; missing tiles are drawn one per frame,
-/// nearest the middle of the view first. Anything that changes the drawing
-/// (selection, layers, issues) redraws the tiles.
+/// Tiles are drawn at the camera's exact scale, and placed on whole screen
+/// pixels, so they are as sharp as the live drawing. They are drawn only
+/// while the map rests: a tile mid-pinch made zooming stutter
+/// (2026-10-23). Moving, the map shows the tiles it has, scaled, or else
+/// draws live, so nothing is ever blank. At rest, missing tiles are drawn
+/// one per frame, nearest the middle of the view first, then a ring just
+/// outside it so a drag rarely meets a gap. Anything that changes the
+/// drawing (selection, layers, issues) redraws the tiles.
+///
+/// Used on Android browsers only ([usedHere]): iPhones and computers drew
+/// the map live smoothly, and copying a tile out of the GPU is slow in
+/// Safari, which made zooming lag on an iPhone (owner, 2026-10-23).
 class TiledMapLayer extends StatefulWidget {
   const TiledMapLayer({
     required this.painter,
     required this.transformation,
     required this.viewport,
-    this.enabled = kIsWeb,
+    this.enabled,
     super.key,
   });
+
+  /// Whether this device draws the map from tiles: the web on Android.
+  static bool get usedHere =>
+      kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   final FarmMapPainter painter;
 
@@ -154,9 +164,9 @@ class TiledMapLayer extends StatefulWidget {
   final TransformationController transformation;
   final Size? viewport;
 
-  /// Off: the painter draws live, as on phones' native builds, where the
-  /// engine caches on its own (and in tests).
-  final bool enabled;
+  /// Tiles on or off; null follows [usedHere]. Off, the painter draws live,
+  /// as on iPhones, computers and native builds (and in tests).
+  final bool? enabled;
 
   /// Tiles are this many device pixels square, plus a border of
   /// [tilePadding] drawn around them so neighbours overlap without
@@ -164,10 +174,10 @@ class TiledMapLayer extends StatefulWidget {
   static const tilePixels = 512;
   static const tilePadding = 1;
 
-  /// About three screens' worth on a phone.
-  static const maxTiles = 36;
+  /// The screen and a ring around it on a phone, about 30 MB.
+  static const maxTiles = 30;
 
-  /// How long a pinch must rest before tiles are drawn at its scale.
+  /// How long the map must rest before tiles are drawn.
   static const settle = Duration(milliseconds: 250);
 
   @override
@@ -246,6 +256,13 @@ class _TiledMapLayerState extends State<TiledMapLayer> {
   double? _tileScale;
   Timer? _settle;
 
+  /// When the camera last moved (a drag or a pinch); no tile is drawn until
+  /// it has rested for [TiledMapLayer.settle].
+  DateTime _lastMove = DateTime.fromMillisecondsSinceEpoch(0);
+
+  bool get _moving =>
+      DateTime.now().difference(_lastMove) < TiledMapLayer.settle;
+
   @override
   void initState() {
     super.initState();
@@ -273,6 +290,7 @@ class _TiledMapLayerState extends State<TiledMapLayer> {
   }
 
   void _onCamera() {
+    _lastMove = DateTime.now();
     final scale = widget.transformation.value.getMaxScaleOnAxis();
     final current = _tileScale;
     if (current == null) {
@@ -304,16 +322,26 @@ class _TiledMapLayerState extends State<TiledMapLayer> {
     _pictures.clear();
   }
 
-  /// The whole map with today's marker sizes, recorded once.
+  /// The whole map with today's marker sizes, recorded once; the one
+  /// before stays for [_fallback].
   ui.Picture get _picture => _pictures.putIfAbsent(widget.painter.zoom, () {
-        for (final old in _pictures.values) {
-          old.dispose();
+        while (_pictures.length > 1) {
+          _pictures.remove(_pictures.keys.first)!.dispose();
         }
-        _pictures.clear();
         final recorder = ui.PictureRecorder();
         widget.painter.paint(Canvas(recorder), MapProjection.canvasSize);
         return recorder.endRecording();
       });
+
+  /// The map drawn live where no tile covers: while moving, an earlier
+  /// recording rather than a new one mid-pinch (markers a step off for a
+  /// moment).
+  ui.Picture get _fallback {
+    final current = _pictures[widget.painter.zoom];
+    if (current != null) return current;
+    if (_moving && _pictures.isNotEmpty) return _pictures.values.last;
+    return _picture;
+  }
 
   /// Called while painting with the tiles the view needs, nearest first.
   void _want(List<_TileKey> wanted) {
@@ -330,6 +358,13 @@ class _TiledMapLayerState extends State<TiledMapLayer> {
   /// burst of tiles never freezes a drag.
   Future<void> _drawNext() async {
     while (!_disposed) {
+      // Never while the map moves: wait until it rests.
+      if (_moving) {
+        await Future<void>.delayed(
+          TiledMapLayer.settle - DateTime.now().difference(_lastMove),
+        );
+        continue;
+      }
       // A tile asked for before the scale or look changed is not needed.
       final key = _wanted
           .where((key) => _current(key) && !_tiles.containsKey(key))
@@ -378,7 +413,7 @@ class _TiledMapLayerState extends State<TiledMapLayer> {
   @override
   Widget build(BuildContext context) {
     final viewport = widget.viewport;
-    if (!widget.enabled || viewport == null) {
+    if (!(widget.enabled ?? TiledMapLayer.usedHere) || viewport == null) {
       return CustomPaint(
         size: MapProjection.canvasSize,
         painter: widget.painter,
@@ -430,12 +465,17 @@ class _TilesPainter extends CustomPainter {
     if (view.isEmpty) return;
     final side = TiledMapLayer.tilePixels / (tileScale * ratio);
     final center = view.center;
-    final keys = <_TileKey>[
-      for (var y = (view.top / side).floor(); y * side < view.bottom; y++)
-        for (var x = (view.left / side).floor(); x * side < view.right; x++)
-          _TileKey(tileScale, look, x, y),
-    ]..sort((a, b) =>
-        _distance(a, side, center).compareTo(_distance(b, side, center)));
+    List<_TileKey> keysIn(Rect area) => <_TileKey>[
+          for (var y = (area.top / side).floor(); y * side < area.bottom; y++)
+            for (var x = (area.left / side).floor(); x * side < area.right; x++)
+              _TileKey(tileScale, look, x, y),
+        ]..sort((a, b) =>
+            _distance(a, side, center).compareTo(_distance(b, side, center)));
+    final keys = keysIn(view);
+    // Drawn ahead at rest, as far as the cache allows.
+    final ring = keysIn(view.inflate(side * 0.75).intersect(bounds))
+        .where((key) => !keys.contains(key))
+        .take(math.max(0, TiledMapLayer.maxTiles - 4 - keys.length));
 
     // At the tiles' own scale, move them onto whole screen pixels: the
     // camera's offset can fall between pixels, which would blur them.
@@ -476,10 +516,10 @@ class _TilesPainter extends CustomPainter {
       canvas
         ..save()
         ..clipPath(missing, doAntiAlias: false)
-        ..drawPicture(state._picture)
+        ..drawPicture(state._fallback)
         ..restore();
     }
-    state._want(keys);
+    state._want(<_TileKey>[...keys, ...ring]);
   }
 
   /// How far [value] is past the nearest whole number (-0.5 to 0.5).
