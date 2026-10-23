@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' show PointMode;
 
 import 'package:al_wahat_farm_flutter/app/theme/app_tokens.dart';
@@ -6,6 +7,7 @@ import 'package:al_wahat_farm_flutter/app/theme/app_visuals.dart';
 import 'package:al_wahat_farm_flutter/features/farm/domain/farm_hierarchy.dart';
 import 'package:al_wahat_farm_flutter/features/issues/domain/tree_issue_draft.dart';
 import 'package:al_wahat_farm_flutter/features/map/domain/farm_map_data.dart';
+import 'package:al_wahat_farm_flutter/features/map/domain/map_projection.dart';
 import 'package:al_wahat_farm_flutter/features/map/domain/projected_map.dart';
 import 'package:al_wahat_farm_flutter/features/planting_pits/domain/planting_pit.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/label_cache.dart';
@@ -182,12 +184,15 @@ class FarmMapPainter extends CustomPainter {
       ..color = const Color(0x29BDA77C)
       ..style = PaintingStyle.stroke
       ..strokeWidth = _sizes.stroke(1, 1);
-    for (double x = 0; x < size.width; x += 18) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
-    }
-    for (double y = 0; y < size.height; y += 18) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
-    }
+    final lines = <double>[
+      for (double x = 0; x < size.width; x += 18) ...<double>[
+        x, 0, x, size.height, //
+      ],
+      for (double y = 0; y < size.height; y += 18) ...<double>[
+        0, y, size.width, y, //
+      ],
+    ];
+    canvas.drawRawPoints(PointMode.lines, Float32List.fromList(lines), grid);
   }
 
   void _drawLayout(Canvas canvas) {
@@ -245,51 +250,76 @@ class FarmMapPainter extends CustomPainter {
 
   void _drawIrrigation(Canvas canvas) {
     final sizes = _sizes;
+    final submainDashes = <double>[];
     for (final line in map.waterLines) {
       final main = line.name.contains('Mainline');
-      final paint = Paint()
-        ..color = main ? AppColors.waterMain : AppColors.waterSubmain
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeWidth = main ? sizes.stroke(3, 4) : sizes.stroke(1.5, 2);
       if (main) {
-        canvas.drawPoints(PointMode.polygon, line.points, paint);
+        canvas.drawPoints(
+          PointMode.polygon,
+          line.points,
+          Paint()
+            ..color = AppColors.waterMain
+            ..style = PaintingStyle.stroke
+            ..strokeCap = StrokeCap.round
+            ..strokeWidth = sizes.stroke(3, 4),
+        );
       } else {
-        _drawDashedPolyline(canvas, line.points, paint);
+        _addDashes(submainDashes, line.points);
       }
     }
+    canvas.drawRawPoints(
+      PointMode.lines,
+      Float32List.fromList(submainDashes),
+      Paint()
+        ..color = AppColors.waterSubmain
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = sizes.stroke(1.5, 2),
+    );
     // Branch lines in their zone color, so each zone's reach is visible.
     // Zone-recede mode only applies when highlighted zones are set (a zone
     // valve's own zone, or every zone downstream of an isolation valve).
+    // One path per colour and width, not one command per line.
     final zoneMode = highlightZoneUuids != null;
+    final branches = <(Color, double), Path>{};
     for (final branch in map.branchLines) {
       final inZone = zoneMode &&
           branch.line.zoneUuid != null &&
           highlightZoneUuids!.contains(branch.line.zoneUuid);
       final dim = zoneMode ? !inZone : _dimmed(branch.line.section);
-      canvas.drawPoints(
-        PointMode.polygon,
-        branch.points,
+      final color = (branch.line.color ?? AppColors.waterSubmain)
+          .withOpacity(dim
+              ? 0.12
+              : inZone
+                  ? 1
+                  : 0.8);
+      final width = inZone ? sizes.stroke(2.4, 3.2) : sizes.stroke(1.1, 1.6);
+      (branches[(color, width)] ??= Path())
+          .addPolygon(branch.points, false);
+    }
+    for (final MapEntry(key: (color, width), value: path)
+        in branches.entries) {
+      canvas.drawPath(
+        path,
         Paint()
-          ..color =
-              (branch.line.color ?? AppColors.waterSubmain).withOpacity(dim
-                  ? 0.12
-                  : inZone
-                      ? 1
-                      : 0.8)
+          ..color = color
           ..style = PaintingStyle.stroke
           ..strokeCap = StrokeCap.round
-          ..strokeWidth =
-              inZone ? sizes.stroke(2.4, 3.2) : sizes.stroke(1.1, 1.6),
+          ..strokeJoin = StrokeJoin.round
+          ..strokeWidth = width,
       );
     }
+    // Squares: points with square caps, one command per shade.
+    final risers = _Dots();
     for (final riser in map.risers) {
       final dim = _networkDimmed(riser.feature.submain, riser.feature.section);
-      canvas.drawRect(
-        Rect.fromCircle(center: riser.point, radius: sizes.riserRadius),
-        Paint()..color = AppColors.waterMain.withOpacity(dim ? 0.2 : 1),
+      risers.add(
+        AppColors.waterMain.withOpacity(dim ? 0.2 : 1),
+        sizes.riserRadius * 2,
+        riser.point,
       );
     }
+    risers.draw(canvas, cap: StrokeCap.square);
   }
 
   /// Dimming for submain-bound hardware (risers, flush valves): when a
@@ -310,9 +340,15 @@ class FarmMapPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeWidth = sizes.stroke(2, 2.5);
+    final dashes = <double>[];
     for (final line in map.supplyLines) {
-      _drawDashedPolyline(canvas, line.points, linePaint);
+      _addDashes(dashes, line.points);
     }
+    canvas.drawRawPoints(
+      PointMode.lines,
+      Float32List.fromList(dashes),
+      linePaint,
+    );
     for (final point in map.supplyPoints) {
       canvas.drawCircle(
         point.point,
@@ -349,6 +385,13 @@ class FarmMapPainter extends CustomPainter {
   void _drawValves(Canvas canvas) {
     final sizes = _sizes;
     final valveRadius = sizes.valveRadius;
+    // Diamonds are squares turned 45°: square-capped points in a turned
+    // canvas, one command per colour; outlines are cut-out squares in one
+    // layer, like the tree rings.
+    final fills = _Dots();
+    final outlineOuter = _Dots();
+    final outlineInner = _Dots();
+    final outline = sizes.px(1);
     for (final projected in map.valves) {
       final valve = projected.valve;
       final selected =
@@ -373,24 +416,41 @@ class FarmMapPainter extends CustomPainter {
           Paint()..color = Colors.white,
         );
       }
-      final diamond = Path()
-        ..moveTo(center.dx, center.dy - radius)
-        ..lineTo(center.dx + radius, center.dy)
-        ..lineTo(center.dx, center.dy + radius)
-        ..lineTo(center.dx - radius, center.dy)
-        ..close();
-      canvas.drawPath(
-        diamond,
-        Paint()..color = fill.withOpacity(dim ? 0.2 : 1),
+      // A diamond reaching [radius] from its centre is a square of side
+      // radius·√2 in the turned canvas.
+      final turned = _unturn(center);
+      final side = radius * math.sqrt2;
+      fills.add(fill.withOpacity(dim ? 0.2 : 1), side, turned);
+      outlineOuter.add(
+        Colors.white.withOpacity(dim ? 0.25 : 0.95),
+        side + outline,
+        turned,
       );
-      canvas.drawPath(
-        diamond,
-        Paint()
-          ..color = Colors.white.withOpacity(dim ? 0.25 : 0.95)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = sizes.px(1),
-      );
+      outlineInner.add(Colors.white, side - outline, turned);
     }
+    canvas
+      ..save()
+      ..rotate(math.pi / 4);
+    fills.draw(canvas, cap: StrokeCap.square);
+    canvas.saveLayer(null, Paint());
+    outlineOuter.draw(canvas, cap: StrokeCap.square);
+    outlineInner.draw(
+      canvas,
+      cap: StrokeCap.square,
+      blendMode: BlendMode.clear,
+    );
+    canvas
+      ..restore()
+      ..restore();
+  }
+
+  /// [point] in a canvas turned 45° about the origin.
+  static Offset _unturn(Offset point) {
+    const c = math.sqrt1_2;
+    return Offset(
+      (point.dx + point.dy) * c,
+      (point.dy - point.dx) * c,
+    );
   }
 
   /// Section-scoped dimming for network features (features with no section,
@@ -477,8 +537,14 @@ class FarmMapPainter extends CustomPainter {
 
   void _drawTrees(Canvas canvas) {
     final sizes = _sizes;
-    // Close in, each tree shows the number on its label, from its code
-    // (TREE-B-023 -> 23). One layout per number and size, kept in [labels].
+    // Dots of one colour and size are one command, and every white ring is
+    // drawn in one layer: the map is replayed on each frame of a drag, so a
+    // command per tree made it stutter on budget phones (2026-10-23).
+    final fills = _Dots();
+    final ringOuter = _Dots();
+    final ringInner = _Dots();
+    (ProjectedTree, Color)? selectedTree;
+    final labelsOnTop = <void Function()>[];
     for (final projected in map.trees) {
       if (selectedSection != null &&
           projected.tree.section != selectedSection) {
@@ -499,71 +565,90 @@ class FarmMapPainter extends CustomPainter {
           : hasIssue
               ? sizes.issueTreeRadius
               : sizes.treeRadius;
+      final fill = hasIssue
+          ? marker.color
+          : outsideZone || issueMode
+              ? treeColor.withOpacity(0.15)
+              : treeColor;
       if (selected) {
-        canvas.drawCircle(
-          projected.point,
-          radius + sizes.px(2.5),
-          Paint()..color = Colors.white,
-        );
-      }
-      canvas.drawCircle(
-        projected.point,
-        radius,
-        Paint()
-          ..color = hasIssue
-              ? marker.color
-              : outsideZone || issueMode
-                  ? treeColor.withOpacity(0.15)
-                  : treeColor,
-      );
-      if (!selected) {
-        canvas.drawCircle(
-          projected.point,
-          radius,
-          Paint()
-            ..color = Colors.white.withOpacity(0.9)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = sizes.px(hasIssue ? 1.2 : 0.75),
-        );
+        // Drawn last, over its neighbours.
+        selectedTree = (projected, fill);
+      } else {
+        fills.add(fill, radius * 2, projected.point);
+        final ring = sizes.px(hasIssue ? 1.2 : 0.75);
+        ringOuter.add(Colors.white, radius * 2 + ring, projected.point);
+        ringInner.add(Colors.white, radius * 2 - ring, projected.point);
       }
       // One issue needs no number; two or more show it once readable.
       if (hasIssue && marker.count > 1 && sizes.showIssueCounts) {
-        _text(
-          canvas,
-          marker.count > 9 ? '9+' : '${marker.count}',
-          projected.point,
-          radius * 1.15,
-          FontWeight.w900,
-          Colors.white,
-        );
+        labelsOnTop.add(() => _text(
+              canvas,
+              marker.count > 9 ? '9+' : '${marker.count}',
+              projected.point,
+              radius * 1.15,
+              FontWeight.w900,
+              Colors.white,
+            ));
       }
       if (sizes.showTreeNumbers && !(outsideZone || (issueMode && !hasIssue))) {
         final label = treeLabelNumber(projected.tree.code);
         if (label != null) {
-          final fontSize = sizes.px(9);
-          final painter = labels.get(
-            '$label|$fontSize',
-            () => TextPainter(
-              text: TextSpan(
-                text: label,
-                style: TextStyle(
-                  fontSize: fontSize,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.muted,
-                  fontFamilyFallback: const <String>['Roboto'],
-                ),
-              ),
-              textDirection: TextDirection.ltr,
-            ),
-          );
-          painter.paint(
-            canvas,
-            projected.point +
-                Offset(-painter.width / 2, radius + sizes.px(1.5)),
-          );
+          labelsOnTop.add(() => _treeNumber(canvas, label, projected, radius));
         }
       }
     }
+    fills.draw(canvas);
+    // The rings: white discs with their middles cut out, in a layer at 90%,
+    // so each ring sits on its dot the way a stroked circle did.
+    if (!ringOuter.isEmpty) {
+      canvas.saveLayer(null, Paint()..color = Colors.white.withOpacity(0.9));
+      ringOuter.draw(canvas);
+      ringInner.draw(canvas, blendMode: BlendMode.clear);
+      canvas.restore();
+    }
+    if (selectedTree case (final tree, final fill)) {
+      final radius = sizes.selectedTreeRadius;
+      canvas.drawCircle(
+        tree.point,
+        radius + sizes.px(2.5),
+        Paint()..color = Colors.white,
+      );
+      canvas.drawCircle(tree.point, radius, Paint()..color = fill);
+    }
+    for (final draw in labelsOnTop) {
+      draw();
+    }
+  }
+
+  /// A tree's number under its dot, close in (TREE-B-023 -> 23). One layout
+  /// per number and size, kept in [labels].
+  void _treeNumber(
+    Canvas canvas,
+    String label,
+    ProjectedTree projected,
+    double radius,
+  ) {
+    final sizes = _sizes;
+    final fontSize = sizes.px(9);
+    final painter = labels.get(
+      '$label|$fontSize',
+      () => TextPainter(
+        text: TextSpan(
+          text: label,
+          style: TextStyle(
+            fontSize: fontSize,
+            fontWeight: FontWeight.w700,
+            color: AppColors.muted,
+            fontFamilyFallback: const <String>['Roboto'],
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      ),
+    );
+    painter.paint(
+      canvas,
+      projected.point + Offset(-painter.width / 2, radius + sizes.px(1.5)),
+    );
   }
 
   /// The number printed on a tree's label: TREE-B-023 -> "23".
@@ -574,6 +659,7 @@ class FarmMapPainter extends CustomPainter {
 
   void _drawPlantingPits(Canvas canvas) {
     final sizes = _sizes;
+    final planned = _Dots();
     for (final projected in plantingPits) {
       if (selectedSection != null && projected.sectionCode != selectedSection) {
         continue;
@@ -590,10 +676,10 @@ class FarmMapPainter extends CustomPainter {
       // 1,876 planned pits fill the empty ground: tiny faint dots there,
       // rings only once work starts (owner decision 2026-10-19).
       if (projected.pit.status == PlantingPitStatus.planned && !selected) {
-        canvas.drawCircle(
+        planned.add(
+          color.withOpacity(0.35),
+          sizes.plannedPitRadius * 2,
           projected.point,
-          sizes.plannedPitRadius,
-          Paint()..color = color.withOpacity(0.35),
         );
         continue;
       }
@@ -621,6 +707,7 @@ class FarmMapPainter extends CustomPainter {
         Paint()..color = color,
       );
     }
+    planned.draw(canvas);
   }
 
   void _text(
@@ -655,7 +742,9 @@ class FarmMapPainter extends CustomPainter {
     );
   }
 
-  void _drawDashedPolyline(Canvas canvas, List<Offset> points, Paint paint) {
+  /// Adds the dashes along [points] to [out] as line segments (x1, y1,
+  /// x2, y2), so all of one kind draw with one command.
+  void _addDashes(List<double> out, List<Offset> points) {
     // Dashes stay about 9 px long on screen when zoomed in.
     final step = math.min(5.0, 15 / zoom);
     final dash = step * 0.6;
@@ -667,11 +756,13 @@ class FarmMapPainter extends CustomPainter {
       if (length == 0) continue;
       final direction = vector / length;
       for (double distance = 0; distance < length; distance += step) {
-        canvas.drawLine(
-          start + direction * distance,
-          start + direction * math.min(distance + dash, length),
-          paint,
-        );
+        final from = start + direction * distance;
+        final to = start + direction * math.min(distance + dash, length);
+        out
+          ..add(from.dx)
+          ..add(from.dy)
+          ..add(to.dx)
+          ..add(to.dy);
       }
     }
   }
@@ -794,4 +885,38 @@ class FarmMapSizes {
 
   /// Hidden once trees are 30 px apart: the section fills the screen.
   bool get showSectionLabels => gapPx < 30;
+}
+
+/// Round (or square) dots grouped by colour and diameter, each group drawn
+/// with one command: a point with a round cap is a filled circle as wide as
+/// the stroke.
+class _Dots {
+  final _groups = <(Color, double), List<double>>{};
+
+  bool get isEmpty => _groups.isEmpty;
+
+  void add(Color color, double diameter, Offset center) {
+    (_groups[(color, diameter)] ??= <double>[])
+      ..add(center.dx)
+      ..add(center.dy);
+  }
+
+  void draw(
+    Canvas canvas, {
+    StrokeCap cap = StrokeCap.round,
+    BlendMode blendMode = BlendMode.srcOver,
+  }) {
+    for (final MapEntry(key: (color, diameter), value: points)
+        in _groups.entries) {
+      canvas.drawRawPoints(
+        PointMode.points,
+        Float32List.fromList(points),
+        Paint()
+          ..color = color
+          ..strokeWidth = diameter
+          ..strokeCap = cap
+          ..blendMode = blendMode,
+      );
+    }
+  }
 }
