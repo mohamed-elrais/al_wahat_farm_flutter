@@ -16,7 +16,9 @@ import 'package:al_wahat_farm_flutter/core/web/web_platform.dart';
 import 'package:al_wahat_farm_flutter/features/inspections/data/inspection_station_local_store.dart';
 import 'package:al_wahat_farm_flutter/features/sync/data/outbox_store.dart';
 import 'package:al_wahat_farm_flutter/features/sync/data/pending_photo_store.dart';
+import 'package:al_wahat_farm_flutter/features/map/presentation/tiled_map_layer.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
@@ -47,6 +49,18 @@ Future<void> main() async {
   installQrReader();
   runApp(AlWahatApp(config: config, services: services));
   unawaited(_warmOfflineCache());
+  unawaited(_warmMapTiles());
+}
+
+/// Web only: once the first screen has settled, set up the browser's
+/// picture-to-image drawing while nothing else happens, so the map's first
+/// tiles don't freeze it when it opens (see warmTileDrawing).
+Future<void> _warmMapTiles() async {
+  await Future<void>.delayed(const Duration(seconds: 6));
+  await SchedulerBinding.instance.scheduleTask(
+    warmTileDrawing,
+    Priority.idle,
+  );
 }
 
 /// Web only: after the first screen has had time to load, fetch the rest of

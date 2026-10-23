@@ -71,11 +71,14 @@ Future<void> main() async {
     final ratio =
         WidgetsBinding.instance.platformDispatcher.views.first.devicePixelRatio;
     final lines = <String>[];
+    if (Uri.base.queryParameters.containsKey('warm')) {
+      final watch = Stopwatch()..start();
+      await warmTileDrawing();
+      lines.add('warm-up ${watch.elapsedMilliseconds} ms');
+    }
     for (final zoom in <double>[1, 2.44, 5.96]) {
       final scale = zoom * ratio;
-      final watch = Stopwatch()..start();
-      final recorder = ui.PictureRecorder();
-      FarmMapPainter(
+      final tilePainter = FarmMapPainter(
         map: map,
         selectedSection: null,
         selectedTreeId: null,
@@ -86,26 +89,25 @@ Future<void> main() async {
         showIrrigation: true,
         showUtilities: true,
         zoom: zoom,
-      ).paint(Canvas(recorder), MapProjection.canvasSize);
-      final picture = recorder.endRecording();
-      final recorded = watch.elapsedMilliseconds;
+      );
       final tile = 512 / scale;
-      var count = 0;
+      final times = <int>[];
       for (var y = 300.0; y < 300 + tile * 2; y += tile) {
         for (var x = 300.0; x < 300 + tile * 2; x += tile) {
+          final watch = Stopwatch()..start();
+          final area = Rect.fromLTWH(x, y, tile, tile);
           final r = ui.PictureRecorder();
-          Canvas(r)
+          final canvas = Canvas(r)
             ..scale(scale)
             ..translate(-x, -y)
-            ..clipRect(Rect.fromLTWH(x, y, tile, tile))
-            ..drawPicture(picture);
-          final image = await r.endRecording().toImage(512, 512);
+            ..clipRect(area);
+          tilePainter.paintArea(canvas, MapProjection.canvasSize, area);
+          final image = await r.endRecording().toImage(514, 514);
           image.dispose();
-          count++;
+          times.add(watch.elapsedMilliseconds);
         }
       }
-      lines.add('zoom $zoom: record ${recorded}ms, '
-          '$count tiles ${(watch.elapsedMilliseconds - recorded) / count}ms each');
+      lines.add('zoom $zoom: tiles ${times.join('/')} ms');
     }
     // ignore: avoid_print
     print('[bench] ${lines.join(' | ')}');

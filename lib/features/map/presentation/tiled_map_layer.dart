@@ -8,6 +8,123 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+/// Draws a small tile with the map's kinds of shapes, so the browser sets up
+/// its picture-to-image surface and drawing programs before the map needs a
+/// tile: done the first time a map opens, it froze the screen for about
+/// 1.4 s on a budget phone (2026-10-23). Web only; a no-op elsewhere.
+Future<void> warmTileDrawing() async {
+  if (!kIsWeb) return;
+  const pixels = TiledMapLayer.tilePixels + 2 * TiledMapLayer.tilePadding;
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder)
+    ..drawRect(const Rect.fromLTWH(0, 0, 64, 64),
+        Paint()..color = const Color(0xFFEFE6D2))
+    ..drawPath(
+      Path()
+        ..moveTo(4, 4)
+        ..lineTo(60, 10)
+        ..lineTo(30, 60)
+        ..close(),
+      Paint()..color = const Color(0x99DDE2BB),
+    )
+    ..drawPath(
+      Path()
+        ..moveTo(4, 30)
+        ..lineTo(60, 34),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..color = const Color(0xCC2E7D32),
+    )
+    ..drawRawPoints(
+      ui.PointMode.lines,
+      Float32List.fromList(<double>[2, 50, 30, 50, 34, 50, 62, 50]),
+      Paint()
+        ..strokeWidth = 1
+        ..color = const Color(0xFF5D8AA8),
+    )
+    ..drawRawPoints(
+      ui.PointMode.points,
+      Float32List.fromList(<double>[10, 10, 20, 20, 30, 30]),
+      Paint()
+        ..strokeWidth = 6
+        ..strokeCap = StrokeCap.round
+        ..color = const Color(0xFF2E7D32),
+    )
+    ..drawRawPoints(
+      ui.PointMode.points,
+      Float32List.fromList(<double>[40, 10]),
+      Paint()
+        ..strokeWidth = 5
+        ..strokeCap = StrokeCap.square
+        ..color = const Color(0xFF1565C0),
+    )
+    ..saveLayer(null, Paint())
+    ..drawRawPoints(
+      ui.PointMode.points,
+      Float32List.fromList(<double>[10, 10]),
+      Paint()
+        ..strokeWidth = 7
+        ..strokeCap = StrokeCap.round
+        ..color = const Color(0xFFFFFFFF),
+    )
+    ..drawRawPoints(
+      ui.PointMode.points,
+      Float32List.fromList(<double>[10, 10]),
+      Paint()
+        ..strokeWidth = 5
+        ..strokeCap = StrokeCap.round
+        ..blendMode = BlendMode.clear,
+    )
+    ..restore()
+    ..drawCircle(
+        const Offset(50, 50), 4, Paint()..color = const Color(0xFFB71C1C))
+    ..drawRRect(
+      RRect.fromRectAndRadius(
+          const Rect.fromLTWH(36, 36, 20, 14), const Radius.circular(4)),
+      Paint()..color = const Color(0xFFFFFAF0),
+    );
+  // Labels as the map draws them (section cards, tree numbers), and a layer
+  // as large as a tile.
+  for (final (text, size, weight) in <(String, double, FontWeight)>[
+    ('B', 13, FontWeight.w900),
+    ('330', 7, FontWeight.w700),
+    ('23', 9, FontWeight.w700),
+  ]) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          fontSize: size,
+          fontWeight: weight,
+          color: const Color(0xFF2E5E3A),
+          fontFamilyFallback: const <String>['Roboto'],
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    painter.paint(canvas, Offset(8, size * 3));
+    painter.dispose();
+  }
+  canvas
+    ..saveLayer(null, Paint()..color = const Color(0xE6FFFFFF))
+    ..drawRawPoints(
+      ui.PointMode.points,
+      Float32List.fromList(<double>[60, 60]),
+      Paint()
+        ..strokeWidth = 4
+        ..strokeCap = StrokeCap.round
+        ..color = const Color(0xFFFFFFFF),
+    )
+    ..restore();
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(pixels, pixels);
+  picture.dispose();
+  image.dispose();
+}
+
 /// The farm map drawn into image tiles, so a drag only moves images.
 ///
 /// On the web (CanvasKit, Flutter 3.13) nothing caches what was drawn: the
@@ -238,11 +355,12 @@ class _TiledMapLayerState extends State<TiledMapLayer> {
     final covered = key.covered(_ratio);
     const pixels = TiledMapLayer.tilePixels + 2 * TiledMapLayer.tilePadding;
     final recorder = ui.PictureRecorder();
-    Canvas(recorder)
+    final canvas = Canvas(recorder)
       ..scale(key.pixelsPerUnit(_ratio))
       ..translate(-covered.left, -covered.top)
-      ..clipRect(covered)
-      ..drawPicture(_picture);
+      ..clipRect(covered);
+    // Only what the tile shows, so it costs a tile's worth, not the farm's.
+    widget.painter.paintArea(canvas, MapProjection.canvasSize, covered);
     final picture = recorder.endRecording();
     try {
       return await picture.toImage(pixels, pixels);

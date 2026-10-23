@@ -135,18 +135,26 @@ class FarmMapPainter extends CustomPainter {
       FarmMapSizes(zoom: zoom, treeGap: FarmMapSizes.treeGapFor(map));
 
   @override
-  void paint(Canvas canvas, Size size) {
+  void paint(Canvas canvas, Size size) => paintArea(canvas, size, null);
+
+  /// Draws only what falls in [area] (map units), or everything when null:
+  /// one tile of the web map's cache (TiledMapLayer) then costs what it
+  /// shows, not the whole farm. Dots, valves and dashes outside are left
+  /// out; the few large shapes are clipped by the caller.
+  void paintArea(Canvas canvas, Size size, Rect? area) {
+    // Room for rings, halos and the numbers under trees.
+    final cull = area?.inflate(_sizes.px(48));
     _drawGround(canvas, size);
     _drawLayout(canvas);
     _drawSections(canvas);
-    if (showIrrigation) _drawIrrigation(canvas);
-    if (showWaterSupply) _drawWaterSupply(canvas);
+    if (showIrrigation) _drawIrrigation(canvas, cull);
+    if (showWaterSupply) _drawWaterSupply(canvas, cull);
     if (showUtilities) _drawUtilities(canvas);
     _drawHighlightLine(canvas);
-    if (showFlushValves) _drawFlushValves(canvas);
-    if (showTrees) _drawTrees(canvas);
-    if (showPlantingPits) _drawPlantingPits(canvas);
-    if (showValves) _drawValves(canvas);
+    if (showFlushValves) _drawFlushValves(canvas, cull);
+    if (showTrees) _drawTrees(canvas, cull);
+    if (showPlantingPits) _drawPlantingPits(canvas, cull);
+    if (showValves) _drawValves(canvas, cull);
     // On top, so they stay readable over planted sections; they hide once
     // zoomed in close.
     _drawLabels(canvas);
@@ -248,7 +256,25 @@ class FarmMapPainter extends CustomPainter {
     }
   }
 
-  void _drawIrrigation(Canvas canvas) {
+  /// Whether [point] is drawn when only [cull] is wanted.
+  static bool _wanted(Rect? cull, Offset point) =>
+      cull == null || cull.contains(point);
+
+  /// Whether the line through [points] may cross [cull].
+  static bool _overlaps(Rect cull, List<Offset> points) {
+    if (points.isEmpty) return false;
+    var left = points.first.dx, right = left;
+    var top = points.first.dy, bottom = top;
+    for (final point in points) {
+      left = math.min(left, point.dx);
+      right = math.max(right, point.dx);
+      top = math.min(top, point.dy);
+      bottom = math.max(bottom, point.dy);
+    }
+    return cull.overlaps(Rect.fromLTRB(left, top, right, bottom));
+  }
+
+  void _drawIrrigation(Canvas canvas, Rect? cull) {
     final sizes = _sizes;
     final submainDashes = <double>[];
     for (final line in map.waterLines) {
@@ -264,7 +290,7 @@ class FarmMapPainter extends CustomPainter {
             ..strokeWidth = sizes.stroke(3, 4),
         );
       } else {
-        _addDashes(submainDashes, line.points);
+        _addDashes(submainDashes, line.points, cull);
       }
     }
     canvas.drawRawPoints(
@@ -283,6 +309,7 @@ class FarmMapPainter extends CustomPainter {
     final zoneMode = highlightZoneUuids != null;
     final branches = <(Color, double), Path>{};
     for (final branch in map.branchLines) {
+      if (cull != null && !_overlaps(cull, branch.points)) continue;
       final inZone = zoneMode &&
           branch.line.zoneUuid != null &&
           highlightZoneUuids!.contains(branch.line.zoneUuid);
@@ -312,6 +339,7 @@ class FarmMapPainter extends CustomPainter {
     // Squares: points with square caps, one command per shade.
     final risers = _Dots();
     for (final riser in map.risers) {
+      if (!_wanted(cull, riser.point)) continue;
       final dim = _networkDimmed(riser.feature.submain, riser.feature.section);
       risers.add(
         AppColors.waterMain.withOpacity(dim ? 0.2 : 1),
@@ -333,7 +361,7 @@ class FarmMapPainter extends CustomPainter {
     return _dimmed(section);
   }
 
-  void _drawWaterSupply(Canvas canvas) {
+  void _drawWaterSupply(Canvas canvas, Rect? cull) {
     final sizes = _sizes;
     final linePaint = Paint()
       ..color = const Color(0xFF3E7C96)
@@ -342,7 +370,7 @@ class FarmMapPainter extends CustomPainter {
       ..strokeWidth = sizes.stroke(2, 2.5);
     final dashes = <double>[];
     for (final line in map.supplyLines) {
-      _addDashes(dashes, line.points);
+      _addDashes(dashes, line.points, cull);
     }
     canvas.drawRawPoints(
       PointMode.lines,
@@ -366,9 +394,10 @@ class FarmMapPainter extends CustomPainter {
     }
   }
 
-  void _drawFlushValves(Canvas canvas) {
+  void _drawFlushValves(Canvas canvas, Rect? cull) {
     final flushValveRadius = _sizes.flushValveRadius;
     for (final flush in map.flushValves) {
+      if (!_wanted(cull, flush.point)) continue;
       final dim = _networkDimmed(flush.feature.submain, flush.feature.section);
       final paint = Paint()
         ..color = const Color(0xFF8A6D4F).withOpacity(dim ? 0.2 : 0.95);
@@ -382,7 +411,7 @@ class FarmMapPainter extends CustomPainter {
     }
   }
 
-  void _drawValves(Canvas canvas) {
+  void _drawValves(Canvas canvas, Rect? cull) {
     final sizes = _sizes;
     final valveRadius = sizes.valveRadius;
     // Diamonds are squares turned 45°: square-capped points in a turned
@@ -393,6 +422,7 @@ class FarmMapPainter extends CustomPainter {
     final outlineInner = _Dots();
     final outline = sizes.px(1);
     for (final projected in map.valves) {
+      if (!_wanted(cull, projected.point)) continue;
       final valve = projected.valve;
       final selected =
           selectedValveId != null && valve.assetId == selectedValveId;
@@ -535,7 +565,7 @@ class FarmMapPainter extends CustomPainter {
     }
   }
 
-  void _drawTrees(Canvas canvas) {
+  void _drawTrees(Canvas canvas, Rect? cull) {
     final sizes = _sizes;
     // Dots of one colour and size are one command, and every white ring is
     // drawn in one layer: the map is replayed on each frame of a drag, so a
@@ -546,6 +576,7 @@ class FarmMapPainter extends CustomPainter {
     (ProjectedTree, Color)? selectedTree;
     final labelsOnTop = <void Function()>[];
     for (final projected in map.trees) {
+      if (!_wanted(cull, projected.point)) continue;
       if (selectedSection != null &&
           projected.tree.section != selectedSection) {
         continue;
@@ -657,10 +688,11 @@ class FarmMapPainter extends CustomPainter {
     return number?.toString();
   }
 
-  void _drawPlantingPits(Canvas canvas) {
+  void _drawPlantingPits(Canvas canvas, Rect? cull) {
     final sizes = _sizes;
     final planned = _Dots();
     for (final projected in plantingPits) {
+      if (!_wanted(cull, projected.point)) continue;
       if (selectedSection != null && projected.sectionCode != selectedSection) {
         continue;
       }
@@ -744,7 +776,7 @@ class FarmMapPainter extends CustomPainter {
 
   /// Adds the dashes along [points] to [out] as line segments (x1, y1,
   /// x2, y2), so all of one kind draw with one command.
-  void _addDashes(List<double> out, List<Offset> points) {
+  void _addDashes(List<double> out, List<Offset> points, Rect? cull) {
     // Dashes stay about 9 px long on screen when zoomed in.
     final step = math.min(5.0, 15 / zoom);
     final dash = step * 0.6;
@@ -754,6 +786,9 @@ class FarmMapPainter extends CustomPainter {
       final vector = end - start;
       final length = vector.distance;
       if (length == 0) continue;
+      if (cull != null && !cull.overlaps(Rect.fromPoints(start, end))) {
+        continue;
+      }
       final direction = vector / length;
       for (double distance = 0; distance < length; distance += step) {
         final from = start + direction * distance;
