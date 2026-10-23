@@ -20,6 +20,7 @@ import 'package:al_wahat_farm_flutter/features/map/domain/map_projection.dart';
 import 'package:al_wahat_farm_flutter/features/map/domain/projected_map.dart';
 import 'package:al_wahat_farm_flutter/features/map/domain/tree_reconciliation.dart';
 import 'package:al_wahat_farm_flutter/features/map/presentation/farm_map_painter.dart';
+import 'package:al_wahat_farm_flutter/features/map/presentation/tiled_map_layer.dart';
 import 'package:al_wahat_farm_flutter/features/issues/presentation/issue_workspace_controller.dart';
 import 'package:al_wahat_farm_flutter/features/issues/domain/issue_workspace.dart';
 import 'package:al_wahat_farm_flutter/features/issues/domain/tree_issue.dart';
@@ -1824,8 +1825,12 @@ class _MapPanelState extends State<_MapPanel> {
                                 RepaintBoundary(
                                   child: ValueListenableBuilder<double>(
                                     valueListenable: _markerZoom,
-                                    builder: (context, zoom, _) => CustomPaint(
-                                      size: MapProjection.canvasSize,
+                                    // Image tiles on the web, so a drag
+                                    // stays smooth on budget phones.
+                                    builder: (context, zoom, _) =>
+                                        TiledMapLayer(
+                                      transformation: widget.transformation,
+                                      viewport: _viewport,
                                       painter: FarmMapPainter(
                                         zoom: zoom,
                                         map: widget.map,

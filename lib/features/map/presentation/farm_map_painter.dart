@@ -788,6 +788,11 @@ class FarmMapPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant FarmMapPainter oldDelegate) =>
+      oldDelegate.zoom != zoom || drawsDifferentlyFrom(oldDelegate);
+
+  /// Whether anything but the zoom differs: the map's cached tiles
+  /// (TiledMapLayer) stay valid across zoom steps otherwise.
+  bool drawsDifferentlyFrom(FarmMapPainter oldDelegate) =>
       oldDelegate.map != map ||
       oldDelegate.selectedSection != selectedSection ||
       oldDelegate.selectedTreeId != selectedTreeId ||
@@ -806,7 +811,6 @@ class FarmMapPainter extends CustomPainter {
       oldDelegate.highlightLine != highlightLine ||
       oldDelegate.issueMarkers != issueMarkers ||
       oldDelegate.showIssueMatchesOnly != showIssueMatchesOnly ||
-      oldDelegate.zoom != zoom ||
       oldDelegate.colorBy != colorBy ||
       oldDelegate.now != now;
 
