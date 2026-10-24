@@ -129,6 +129,26 @@ abstract final class MapPalettes {
   /// Trees on no known valve, zone or section.
   static const unknown = Color(0xFF9D9A93);
 
+  /// Offshoots on a tree (owner only): none, 1, 2–3, 4 or more. Light brown
+  /// for none, then teals, apart from the grades' greens; a tree never
+  /// counted takes [notChecked].
+  static const offshootSteps = <Color>[
+    Color(0xFFC9A27A),
+    Color(0xFF8FC9BE),
+    Color(0xFF3B9A8E),
+    Color(0xFF1C5C57),
+  ];
+
+  static Color offshoots(int? count) => count == null
+      ? notChecked
+      : offshootSteps[count <= 0
+          ? 0
+          : count == 1
+              ? 1
+              : count <= 3
+                  ? 2
+                  : 3];
+
   /// ML-01 -> the first colour; null for any other valve.
   static Color? isolationValve(String assetId) {
     final match = RegExp(r'-ML-(\d+)$').firstMatch(assetId);

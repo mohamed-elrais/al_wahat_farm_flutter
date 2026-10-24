@@ -15,6 +15,7 @@ import 'package:al_wahat_farm_flutter/features/issues/presentation/issue_detail_
 import 'package:al_wahat_farm_flutter/features/issues/presentation/issue_report_screen.dart';
 import 'package:al_wahat_farm_flutter/features/issues/presentation/issue_workspace_controller.dart';
 import 'package:al_wahat_farm_flutter/features/issues/presentation/issues_screen.dart';
+import 'package:al_wahat_farm_flutter/features/map/presentation/farm_map_painter.dart';
 import 'package:al_wahat_farm_flutter/features/map/presentation/farm_map_screen.dart';
 import 'package:al_wahat_farm_flutter/features/map/presentation/scanner_screen.dart';
 import 'package:al_wahat_farm_flutter/features/notifications/presentation/notifications_screen.dart';
@@ -97,7 +98,12 @@ GoRouter createRouter(AppConfig config) {
                 path: '/map',
                 builder: (_, state) => FarmMapScreen(
                   focus: state.uri.queryParameters['focus'],
-                  showIssues: state.uri.queryParameters['issues'] == '1',
+                  linkColorBy: state.uri.queryParameters['issues'] == '1'
+                      ? MapColorBy.issues
+                      : MapColorBy.values
+                          .where((mode) =>
+                              mode.name == state.uri.queryParameters['color'])
+                          .firstOrNull,
                 ),
                 routes: <RouteBase>[
                   GoRoute(

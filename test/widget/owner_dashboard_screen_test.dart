@@ -4,6 +4,8 @@ import 'package:al_wahat_farm_flutter/features/dashboard/presentation/dashboard_
 import 'package:al_wahat_farm_flutter/features/dashboard/presentation/dashboard_focus_card.dart';
 import 'package:al_wahat_farm_flutter/features/dashboard/presentation/owner_dashboard_screen.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/domain/farm_task.dart';
+import 'package:al_wahat_farm_flutter/features/trees/data/tree_record_repository.dart';
+import 'package:al_wahat_farm_flutter/features/trees/presentation/offshoot_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,12 +13,26 @@ import 'package:go_router/go_router.dart';
 
 import '../support/dashboard_fakes.dart';
 
+class _Offshoots implements TreeRecordRepository {
+  _Offshoots(this.counts);
+
+  final Map<String, TreeOffshootCount> counts;
+
+  @override
+  Future<Map<String, TreeOffshootCount>> farmOffshoots(String farmId) async =>
+      counts;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
+
 void main() {
   Future<(DashboardController, GoRouter)> pumpDashboard(
     WidgetTester tester, {
     Locale locale = const Locale('en'),
     Size size = const Size(390, 844),
     FakeDashboardRepository? repository,
+    OffshootController? offshoots,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -31,9 +47,12 @@ void main() {
       routes: <RouteBase>[
         GoRoute(
           path: '/',
-          builder: (_, __) => OwnerDashboardScreen(
-            controller: controller,
-            today: DateTime(2026, 10, 17),
+          builder: (_, __) => Material(
+            child: OwnerDashboardScreen(
+              controller: controller,
+              hierarchy: offshoots == null ? null : dashboardHierarchy(),
+              today: DateTime(2026, 10, 17),
+            ),
           ),
         ),
         for (final path in <String>['/tasks', '/issues', '/map'])
@@ -58,7 +77,7 @@ void main() {
       ],
     );
     addTearDown(router.dispose);
-    await tester.pumpWidget(MaterialApp.router(
+    final app = MaterialApp.router(
       theme: AppTheme.light,
       locale: locale,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -69,7 +88,10 @@ void main() {
         GlobalCupertinoLocalizations.delegate,
       ],
       routerConfig: router,
-    ));
+    );
+    await tester.pumpWidget(offshoots == null
+        ? app
+        : OffshootScope(controller: offshoots, child: app));
     await tester.pumpAndSettle();
     return (controller, router);
   }
@@ -136,8 +158,7 @@ void main() {
 
   testWidgets('offline, the last numbers stay with a note', (tester) async {
     final repository = FakeDashboardRepository();
-    final (controller, _) =
-        await pumpDashboard(tester, repository: repository);
+    final (controller, _) = await pumpDashboard(tester, repository: repository);
     repository.failure = Exception('offline');
     await controller.load();
     await tester.pumpAndSettle();
@@ -149,7 +170,8 @@ void main() {
     await pumpDashboard(tester, locale: const Locale('ar'));
     expect(find.text('8 أمور تنتظرك اليوم'), findsOneWidget);
     expect(
-      Directionality.of(tester.element(find.byKey(const Key('dashboard-title')))),
+      Directionality.of(
+          tester.element(find.byKey(const Key('dashboard-title')))),
       TextDirection.rtl,
     );
     expect(tester.takeException(), isNull);
@@ -178,6 +200,55 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Plan next inspection: Section B'), findsOneWidget);
+  });
+
+  testWidgets('the owner sees offshoots; a section opens the map in them',
+      (tester) async {
+    final offshoots = OffshootController(
+      repository: _Offshoots(<String, TreeOffshootCount>{
+        'tree-a': TreeOffshootCount(
+          count: 3,
+          countedAt: DateTime(2026, 10, 15, 9),
+        ),
+      }),
+      farmId: 'farm',
+    );
+    addTearDown(offshoots.dispose);
+    await offshoots.load();
+    await pumpDashboard(tester, offshoots: offshoots);
+    final card = find.byKey(const Key('dashboard-offshoots'));
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
+    expect(find.text('ONLY YOU SEE THIS'), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const Key('dashboard-offshoots-total')))
+          .data,
+      '3',
+    );
+    expect(find.text('Counted on 1 of 2 trees'), findsOneWidget);
+    expect(find.text('3.0 per counted tree · last count 2 days ago'),
+        findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('dashboard-offshoots-section-B')),
+        matching: find.text('Not counted'),
+      ),
+      findsOneWidget,
+    );
+    final tile = find.byKey(const Key('dashboard-offshoots-section-A'));
+    await tester.ensureVisible(tile);
+    await tester.pumpAndSettle();
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(find.text('at /map?focus=section:section-a&color=offshoots'),
+        findsOneWidget);
+  });
+
+  testWidgets('the engineer sees no offshoots', (tester) async {
+    await pumpDashboard(tester);
+    expect(find.byKey(const Key('dashboard-offshoots'), skipOffstage: false),
+        findsNothing);
   });
 
   testWidgets('severity, type and section open their lists', (tester) async {
@@ -314,16 +385,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('The last 7 days'), findsOneWidget);
     expect(find.text('7 more than the period before'), findsOneWidget);
-    expect(find.text('Falling behind: 9 more found than fixed'),
-        findsOneWidget);
+    expect(
+        find.text('Falling behind: 9 more found than fixed'), findsOneWidget);
     expect(
       find.text('75% of finished tasks were done on their day (3 of 4)'),
       findsOneWidget,
     );
     expect(find.text('1 of 2 reviewed tasks were sent back to redo'),
         findsOneWidget);
-    expect(find.text('3.5 days on average from report to fix'),
-        findsOneWidget);
+    expect(find.text('3.5 days on average from report to fix'), findsOneWidget);
     expect(find.byKey(const Key('dashboard-weeks-table')), findsNothing);
     await tester.tap(find.byKey(const Key('dashboard-weeks-toggle')));
     await tester.pumpAndSettle();

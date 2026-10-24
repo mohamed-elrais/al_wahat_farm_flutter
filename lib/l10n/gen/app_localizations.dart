@@ -4803,6 +4803,24 @@ abstract class AppLocalizations {
   /// **'Issues'**
   String get mapColorByIssues;
 
+  /// No description provided for @mapColorByOffshoots.
+  ///
+  /// In en, this message translates to:
+  /// **'Offshoots'**
+  String get mapColorByOffshoots;
+
+  /// No description provided for @mapLegendNoOffshoots.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get mapLegendNoOffshoots;
+
+  /// No description provided for @mapLegendNotCounted.
+  ///
+  /// In en, this message translates to:
+  /// **'Not counted'**
+  String get mapLegendNotCounted;
+
   /// No description provided for @mapLegendNoIssue.
   ///
   /// In en, this message translates to:
@@ -6380,6 +6398,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{checked} of {total} trees checked in the last {days} days'**
   String dashboardCheckedRecently(int checked, int total, int days);
+
+  /// No description provided for @dashboardOffshootsEyebrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Only you see this'**
+  String get dashboardOffshootsEyebrow;
+
+  /// No description provided for @dashboardOffshootsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Offshoots'**
+  String get dashboardOffshootsTitle;
+
+  /// No description provided for @dashboardOffshootsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No offshoots counted yet. Count them in a tree\'s Edit or during an inspection walk.'**
+  String get dashboardOffshootsNone;
+
+  /// No description provided for @dashboardOffshootsUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{offshoot in all} other{offshoots in all}}'**
+  String dashboardOffshootsUnit(int count);
+
+  /// No description provided for @dashboardOffshootsCounted.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted on {counted} of {trees} trees'**
+  String dashboardOffshootsCounted(int counted, int trees);
+
+  /// No description provided for @dashboardOffshootsAverage.
+  ///
+  /// In en, this message translates to:
+  /// **'{average} per counted tree · last count {when}'**
+  String dashboardOffshootsAverage(String average, String when);
+
+  /// No description provided for @dashboardOffshootsTileCounted.
+  ///
+  /// In en, this message translates to:
+  /// **'{counted} of {trees} counted'**
+  String dashboardOffshootsTileCounted(int counted, int trees);
+
+  /// No description provided for @dashboardOffshootsTileNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Not counted'**
+  String get dashboardOffshootsTileNone;
 
   /// No description provided for @dashboardNothingChecked.
   ///

@@ -8,11 +8,13 @@ import 'package:al_wahat_farm_flutter/features/dashboard/domain/dashboard_attent
 import 'package:al_wahat_farm_flutter/features/dashboard/presentation/dashboard_controller.dart';
 import 'package:al_wahat_farm_flutter/features/dashboard/presentation/dashboard_focus_card.dart';
 import 'package:al_wahat_farm_flutter/features/dashboard/presentation/dashboard_health_card.dart';
+import 'package:al_wahat_farm_flutter/features/dashboard/presentation/dashboard_offshoots_card.dart';
 import 'package:al_wahat_farm_flutter/features/dashboard/presentation/dashboard_today_cards.dart';
 import 'package:al_wahat_farm_flutter/features/dashboard/presentation/dashboard_trends_cards.dart';
 import 'package:al_wahat_farm_flutter/features/farm/domain/farm_hierarchy.dart';
 import 'package:al_wahat_farm_flutter/features/farm/presentation/farm_hierarchy_gate.dart';
 import 'package:al_wahat_farm_flutter/features/notifications/presentation/push_setup_card.dart';
+import 'package:al_wahat_farm_flutter/features/trees/presentation/offshoot_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -71,6 +73,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen>
     FarmHierarchy? hierarchy,
   ) {
     final dashboard = controller.dashboard;
+    // The owner's alone (OFFSHOOTS_DASHBOARD_PLAN.md).
+    final offshoots = OffshootScope.maybeOf(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         final tablet = constraints.maxWidth >= AppBreakpoints.tablet;
@@ -97,6 +101,14 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen>
           final focus = FocusCard(dashboard: dashboard, controller: controller);
           final trends = TrendsCard(period: dashboard.period);
           final coming = ComingCard(runs: dashboard.coming);
+          final offshootsCard = offshoots == null || hierarchy == null
+              ? null
+              : OffshootsCard(
+                  controller: offshoots,
+                  hierarchy: hierarchy,
+                  sectionId: dashboard.sectionId,
+                  now: dashboard.generatedAt,
+                );
           // Two columns: decisions and people on the left, the trees and
           // the trend on the right. One column: the plan's reading order.
           content = tablet
@@ -106,14 +118,31 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen>
                     Expanded(
                         child: _column(<Widget>[attention, today, coming])),
                     const SizedBox(width: 18),
-                    Expanded(child: _column(<Widget>[health, focus, trends])),
+                    Expanded(
+                      child: _column(<Widget>[
+                        health,
+                        if (offshootsCard != null) offshootsCard,
+                        focus,
+                        trends,
+                      ]),
+                    ),
                   ],
                 )
-              : _column(
-                  <Widget>[attention, today, health, focus, trends, coming]);
+              : _column(<Widget>[
+                  attention,
+                  today,
+                  health,
+                  if (offshootsCard != null) offshootsCard,
+                  focus,
+                  trends,
+                  coming,
+                ]);
         }
         return RefreshIndicator(
-          onRefresh: controller.load,
+          onRefresh: () => Future.wait(<Future<void>>[
+            controller.load(),
+            if (offshoots != null) offshoots.load(),
+          ]),
           child: ListView(
             key: const Key('owner-dashboard'),
             physics: const AlwaysScrollableScrollPhysics(),

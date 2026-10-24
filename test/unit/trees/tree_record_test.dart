@@ -42,6 +42,10 @@ class _Recorder implements TreeRecordRepository {
 
   @override
   Future<TreeOffshootCount?> latestOffshoots(String treeId) async => null;
+
+  @override
+  Future<Map<String, TreeOffshootCount>> farmOffshoots(String farmId) async =>
+      const <String, TreeOffshootCount>{};
 }
 
 class _NoExecutor implements MutationExecutor {

@@ -11,6 +11,9 @@ import 'package:al_wahat_farm_flutter/features/map/domain/farm_map_data.dart';
 import 'package:al_wahat_farm_flutter/features/map/domain/projected_map.dart';
 import 'package:al_wahat_farm_flutter/features/map/presentation/farm_map_screen.dart';
 import 'package:al_wahat_farm_flutter/features/map/presentation/farm_map_painter.dart';
+import 'package:al_wahat_farm_flutter/features/trees/data/tree_record_repository.dart';
+import 'package:al_wahat_farm_flutter/features/trees/presentation/offshoot_controller.dart';
+import 'package:al_wahat_farm_flutter/app/theme/app_visuals.dart';
 import 'package:al_wahat_farm_flutter/l10n/gen/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -146,6 +149,8 @@ Future<void> _pumpMap(
   ProjectedFarmMap map, {
   IssueWorkspaceController? issues,
   bool showIssues = false,
+  MapColorBy? linkColorBy,
+  OffshootController? offshoots,
   Locale? locale,
 }) async {
   final app = MaterialApp(
@@ -157,14 +162,30 @@ Future<void> _pumpMap(
     home: Scaffold(
       body: FarmMapScreen(
         mapFuture: Future<ProjectedFarmMap>.value(map),
-        showIssues: showIssues,
+        linkColorBy: showIssues ? MapColorBy.issues : linkColorBy,
       ),
     ),
   );
-  await tester.pumpWidget(issues == null
+  final withIssues = issues == null
       ? app
-      : IssueWorkspaceScope(controller: issues, child: app));
+      : IssueWorkspaceScope(controller: issues, child: app);
+  await tester.pumpWidget(offshoots == null
+      ? withIssues
+      : OffshootScope(controller: offshoots, child: withIssues));
   await tester.pumpAndSettle();
+}
+
+class _Offshoots implements TreeRecordRepository {
+  _Offshoots(this.counts);
+
+  final Map<String, TreeOffshootCount> counts;
+
+  @override
+  Future<Map<String, TreeOffshootCount>> farmOffshoots(String farmId) async =>
+      counts;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }
 
 Future<void> _colorBy(WidgetTester tester, MapColorBy mode) async {
@@ -414,6 +435,62 @@ void main() {
     await tester.tap(find.byKey(const Key('fullscreen-map-filters')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('map-filters-sheet')), findsOneWidget);
+  });
+
+  testWidgets('the owner colours the map by offshoots; no one else can',
+      (tester) async {
+    _phone(tester);
+    final map = await tester.runAsync(loadComposedFarmMap);
+    final trees = map!.data.trees;
+    final at = DateTime.utc(2026, 10, 22);
+    final offshoots = OffshootController(
+      repository: _Offshoots(<String, TreeOffshootCount>{
+        trees[0].id: TreeOffshootCount(count: 0, countedAt: at),
+        trees[1].id: TreeOffshootCount(count: 3, countedAt: at),
+      }),
+      farmId: 'farm',
+    );
+    addTearDown(offshoots.dispose);
+    await offshoots.load();
+
+    // Not the owner: not offered, and a link falls back to zones.
+    await _pumpMap(tester, map, linkColorBy: MapColorBy.offshoots);
+    expect(_mapPainter(tester).colorBy, MapColorBy.zone);
+    expect(_mapPainter(tester).offshoots, isNull);
+    await tester.tap(find.byKey(const Key('map-color-by')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('map-color-by-offshoots')), findsNothing);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    // The owner, from the dashboard's link.
+    await tester.pumpWidget(const SizedBox());
+    await _pumpMap(tester, map,
+        linkColorBy: MapColorBy.offshoots, offshoots: offshoots);
+    final painter = _mapPainter(tester);
+    expect(painter.colorBy, MapColorBy.offshoots);
+    expect(painter.offshoots, <String, int>{trees[0].id: 0, trees[1].id: 3});
+    expect(
+      FarmMapPainter.treeColorFor(trees[1], MapColorBy.offshoots, map,
+          offshoots: painter.offshoots),
+      MapPalettes.offshoots(3),
+    );
+    expect(
+      FarmMapPainter.treeColorFor(trees[2], MapColorBy.offshoots, map,
+          offshoots: painter.offshoots),
+      MapPalettes.notChecked,
+    );
+    expect(find.text('Not counted'), findsOneWidget);
+    expect(find.text('2–3'), findsOneWidget);
+
+    // A count made on the phone recolours at once.
+    offshoots.show(trees[2].id, 5, DateTime.utc(2026, 10, 24));
+    await tester.pump();
+    expect(_mapPainter(tester).offshoots![trees[2].id], 5);
+
+    await tester.tap(find.byKey(const Key('map-color-by')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('map-color-by-offshoots')), findsOneWidget);
   });
 
   testWidgets('tapping a section label chooses it; a tree keeps the section',

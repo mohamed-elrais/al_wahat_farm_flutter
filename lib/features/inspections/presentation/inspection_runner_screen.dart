@@ -32,6 +32,7 @@ import 'package:al_wahat_farm_flutter/features/tasks/data/task_evidence_service.
 import 'package:al_wahat_farm_flutter/features/tasks/domain/task_evidence.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/presentation/task_workspace_controller.dart';
 import 'package:al_wahat_farm_flutter/features/trees/data/tree_record_repository.dart';
+import 'package:al_wahat_farm_flutter/features/trees/presentation/offshoot_controller.dart';
 import 'package:al_wahat_farm_flutter/features/trees/presentation/tree_detail_sheet.dart';
 import 'package:al_wahat_farm_flutter/features/farm/domain/farm_hierarchy.dart';
 import 'package:al_wahat_farm_flutter/shared/models/farm_role.dart';
@@ -1253,6 +1254,7 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
   ) async {
     final records = TreeRecordScope.maybeOf(context);
     final hierarchy = FarmHierarchyScope.maybeControllerOf(context);
+    final offshootCounts = OffshootScope.maybeOf(context);
     final now = DateTime.now();
     for (final item in stationItems) {
       final treeId = item.routeItem.treeId;
@@ -1279,6 +1281,7 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
             count: offshoots,
             countedAt: now,
           );
+          offshootCounts?.show(treeId, offshoots, now);
         } catch (_) {}
       }
     }

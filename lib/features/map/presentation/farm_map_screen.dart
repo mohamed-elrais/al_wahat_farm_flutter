@@ -33,6 +33,7 @@ import 'package:al_wahat_farm_flutter/features/trees/presentation/tree_detail_sh
 import 'package:flutter/foundation.dart';
 import 'package:al_wahat_farm_flutter/features/trees/data/tree_photo_repository.dart';
 import 'package:al_wahat_farm_flutter/features/trees/data/tree_record_repository.dart';
+import 'package:al_wahat_farm_flutter/features/trees/presentation/offshoot_controller.dart';
 import 'package:al_wahat_farm_flutter/shared/models/farm_role.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -42,7 +43,7 @@ class FarmMapScreen extends StatefulWidget {
   const FarmMapScreen({
     this.mapFuture,
     this.focus,
-    this.showIssues = false,
+    this.linkColorBy,
     this.plantingPitRepository,
     this.location = const DeviceLocationService(),
     this.treePhotos,
@@ -61,9 +62,9 @@ class FarmMapScreen extends StatefulWidget {
   /// a graceful no-op.
   final String? focus;
 
-  /// Opens coloured by issues (`/map?issues=1`, from the dashboard), without
-  /// changing the colour remembered on the device.
-  final bool showIssues;
+  /// Opens in this colour (`/map?issues=1` or `/map?color=offshoots`, from
+  /// the dashboard), without changing the colour remembered on the device.
+  final MapColorBy? linkColorBy;
 
   @override
   State<FarmMapScreen> createState() => _FarmMapScreenState();
@@ -90,8 +91,8 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
   MapColorBy _colorBy = MapColorBy.zone;
   bool _colorByLoaded = false;
 
-  /// Set by the dashboard link: colour by issues this visit, not the
-  /// remembered choice.
+  /// Set by a dashboard link: its colour this visit, not the remembered
+  /// choice.
   bool _colorByFromLink = false;
   static const _colorByKey = 'awf_map_color_by';
   late final TreePhotoRepository? _treePhotos =
@@ -123,7 +124,7 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
   void initState() {
     super.initState();
     _pendingFocus = widget.focus;
-    if (widget.showIssues) _colorByIssuesFromLink();
+    if (widget.linkColorBy case final mode?) _useLinkColor(mode);
     _map = widget.mapFuture ??
         const MapAssetRepository().load().then(ProjectedFarmMap.new);
   }
@@ -135,11 +136,14 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
     if (widget.focus != oldWidget.focus && widget.focus != null) {
       _pendingFocus = widget.focus;
     }
-    if (widget.showIssues && !oldWidget.showIssues) _colorByIssuesFromLink();
+    if (widget.linkColorBy case final mode?
+        when mode != oldWidget.linkColorBy) {
+      _useLinkColor(mode);
+    }
   }
 
-  void _colorByIssuesFromLink() {
-    _colorBy = MapColorBy.issues;
+  void _useLinkColor(MapColorBy mode) {
+    _colorBy = mode;
     _colorByFromLink = true;
   }
 
@@ -272,7 +276,8 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
                   showValves: _valves,
                   showFlushValves: _flushValves,
                   showWaterSupply: _waterSupply,
-                  colorBy: _colorBy,
+                  colorBy: _shownColorBy,
+                  offshoots: _offshootNumbers,
                   onTapTree: (tree) => _selectTree(tree),
                   onTapPlantingPit: (pit) => _selectPlantingPit(pit),
                   onTapValve: (valve) => _selectValve(map, valve),
@@ -310,7 +315,7 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
                         valves: _valves,
                         flushValves: _flushValves,
                         waterSupply: _waterSupply,
-                        colorBy: _colorBy,
+                        colorBy: _shownColorBy,
                         onColorBy: _setColorBy,
                         onFullScreen: () => _openFullScreen(map),
                         onTrees: (value) => setState(() => _trees = value),
@@ -499,6 +504,7 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
     final photos = _treePhotos;
     final records = TreeRecordScope.maybeOf(context);
     final hierarchyController = FarmHierarchyScope.maybeControllerOf(context);
+    final offshootCounts = OffshootScope.maybeOf(context);
     final isOwner = operational?.selectedMembership.role == FarmRole.owner;
     showModalBottomSheet<void>(
       context: presentationContext ?? context,
@@ -542,6 +548,7 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
                     count: count,
                     countedAt: now,
                   );
+                  offshootCounts?.show(tree.id, count, now);
                 }
               },
         onOpenIssue: (issueId) {
@@ -570,6 +577,19 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
   /// The one chosen section, or null for the whole farm or several.
   String? get _section => _filter.section;
 
+  /// The colour shown: offshoots are the owner's alone, so anyone else
+  /// (no [OffshootScope]) sees zones instead.
+  MapColorBy get _shownColorBy =>
+      _colorBy == MapColorBy.offshoots && OffshootScope.maybeOf(context) == null
+          ? MapColorBy.zone
+          : _colorBy;
+
+  /// Offshoot counts for the painter, when the map is coloured by them.
+  Map<String, int>? get _offshootNumbers =>
+      _shownColorBy == MapColorBy.offshoots
+          ? OffshootScope.maybeOf(context)?.numbers
+          : null;
+
   /// Open and in-review issues; the loaded list also holds history.
   List<TreeIssueSummary> _activeIssues(List<TreeIssueSummary> all) {
     if (!identical(all, _lastAllIssues)) {
@@ -584,7 +604,7 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
   /// changes: new sets make the web map redraw all its tiles.
   _MapMatches _matches(ProjectedFarmMap map, List<TreeIssueSummary> all) {
     final active = _activeIssues(all);
-    final byIssues = _colorBy == MapColorBy.issues;
+    final byIssues = _shownColorBy == MapColorBy.issues;
     final key = (map, active, _filter, byIssues);
     if (key == _lastMatchesKey) return _lastMatches!;
     final issues = _filter.matchingIssues(active);
@@ -1592,6 +1612,7 @@ class _MapPanel extends StatefulWidget {
     required this.showFlushValves,
     required this.showWaterSupply,
     this.colorBy = MapColorBy.zone,
+    this.offshoots,
     required this.onTapTree,
     required this.onTapPlantingPit,
     required this.onTapValve,
@@ -1630,6 +1651,9 @@ class _MapPanel extends StatefulWidget {
   final bool showFlushValves;
   final bool showWaterSupply;
   final MapColorBy colorBy;
+
+  /// Offshoot counts by tree id, when coloured by them (owner only).
+  final Map<String, int>? offshoots;
   final ValueChanged<FarmTree> onTapTree;
   final ValueChanged<ProjectedPlantingPit> onTapPlantingPit;
   final ValueChanged<NetworkValve> onTapValve;
@@ -1912,6 +1936,7 @@ class _MapPanelState extends State<_MapPanel> {
                                         showFlushValves: widget.showFlushValves,
                                         showWaterSupply: widget.showWaterSupply,
                                         colorBy: widget.colorBy,
+                                        offshoots: widget.offshoots,
                                         now: DateUtils.dateOnly(DateTime.now()),
                                         selectedValveId: widget.selectedValveId,
                                         highlightZoneUuids:
@@ -2228,7 +2253,8 @@ class _FullScreenMapState extends State<_FullScreenMap> {
                 showValves: host._valves,
                 showFlushValves: host._flushValves,
                 showWaterSupply: host._waterSupply,
-                colorBy: host._colorBy,
+                colorBy: host._shownColorBy,
+                offshoots: host._offshootNumbers,
                 autoFit: false,
                 onTapTree: (tree) {
                   host._selectTree(tree, presentationContext: context);
@@ -2310,7 +2336,7 @@ class _FullScreenControls extends StatelessWidget {
             _ColorByMenu(
               buttonKey: const Key('fullscreen-map-color-by'),
               map: map,
-              value: host._colorBy,
+              value: host._shownColorBy,
               onChanged: (mode) {
                 host._setColorBy(mode);
                 onChanged();
@@ -2875,16 +2901,21 @@ class _ColorByMenu extends StatelessWidget {
             for (final severity in IssueSeverity.values.reversed)
               severity.visual.color,
           ],
+        MapColorBy.offshoots => MapPalettes.offshootSteps.reversed.toList(),
       };
 
   @override
-  Widget build(BuildContext context) => PopupMenuButton<MapColorBy>(
-        key: buttonKey ?? const Key('map-color-by'),
-        tooltip: context.l10n.mapColorBy,
-        icon: const Icon(Icons.palette_outlined),
-        onSelected: onChanged,
-        itemBuilder: (_) => <PopupMenuEntry<MapColorBy>>[
-          for (final mode in MapColorBy.values)
+  Widget build(BuildContext context) {
+    // Offshoots are offered to the owner only.
+    final owner = OffshootScope.maybeOf(context) != null;
+    return PopupMenuButton<MapColorBy>(
+      key: buttonKey ?? const Key('map-color-by'),
+      tooltip: context.l10n.mapColorBy,
+      icon: const Icon(Icons.palette_outlined),
+      onSelected: onChanged,
+      itemBuilder: (_) => <PopupMenuEntry<MapColorBy>>[
+        for (final mode in MapColorBy.values)
+          if (owner || mode != MapColorBy.offshoots)
             CheckedPopupMenuItem<MapColorBy>(
               key: Key('map-color-by-${mode.name}'),
               value: mode,
@@ -2906,8 +2937,9 @@ class _ColorByMenu extends StatelessWidget {
                 ],
               ),
             ),
-        ],
-      );
+      ],
+    );
+  }
 }
 
 String mapColorByLabel(AppLocalizations l10n, MapColorBy mode) =>
@@ -2918,6 +2950,7 @@ String mapColorByLabel(AppLocalizations l10n, MapColorBy mode) =>
       MapColorBy.health => l10n.mapColorByHealth,
       MapColorBy.grade => l10n.mapColorByGrade,
       MapColorBy.issues => l10n.mapColorByIssues,
+      MapColorBy.offshoots => l10n.mapColorByOffshoots,
     };
 
 /// The key for the current colour-by mode; tap to open or close it.
@@ -2965,6 +2998,13 @@ class _ColorLegendState extends State<_ColorLegend> {
             for (final severity in IssueSeverity.values.reversed)
               (severity.visual.color, severity.localizedLabel(l10n)),
             (MapPalettes.notChecked, l10n.mapLegendNoIssue),
+          ],
+        MapColorBy.offshoots => <(Color, String)>[
+            (MapPalettes.offshoots(0), l10n.mapLegendNoOffshoots),
+            (MapPalettes.offshoots(1), '1'),
+            (MapPalettes.offshoots(2), '2–3'),
+            (MapPalettes.offshoots(4), '4+'),
+            (MapPalettes.notChecked, l10n.mapLegendNotCounted),
           ],
       };
 

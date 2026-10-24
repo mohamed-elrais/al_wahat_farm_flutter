@@ -2712,6 +2712,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get mapColorByIssues => 'المشكلات';
 
   @override
+  String get mapColorByOffshoots => 'الفسائل';
+
+  @override
+  String get mapLegendNoOffshoots => 'بلا فسائل';
+
+  @override
+  String get mapLegendNotCounted => 'لم تُعدّ';
+
+  @override
   String get mapLegendNoIssue => 'بلا مشكلة نشطة';
 
   @override
@@ -3836,6 +3845,46 @@ class AppLocalizationsAr extends AppLocalizations {
   String dashboardCheckedRecently(int checked, int total, int days) {
     return 'فُحصت $checked من $total شجرة خلال آخر $days يومًا';
   }
+
+  @override
+  String get dashboardOffshootsEyebrow => 'يظهر لك وحدك';
+
+  @override
+  String get dashboardOffshootsTitle => 'الفسائل';
+
+  @override
+  String get dashboardOffshootsNone => 'لم تُعدّ أي فسائل بعد. عُدّها من زر تعديل الشجرة أو أثناء جولة الفحص.';
+
+  @override
+  String dashboardOffshootsUnit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'فسيلة',
+      few: 'فسائل',
+      two: 'فسيلتان',
+      one: 'فسيلة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dashboardOffshootsCounted(int counted, int trees) {
+    return 'عُدّت على $counted من $trees شجرة';
+  }
+
+  @override
+  String dashboardOffshootsAverage(String average, String when) {
+    return '$average لكل شجرة معدودة · آخر عدّ $when';
+  }
+
+  @override
+  String dashboardOffshootsTileCounted(int counted, int trees) {
+    return 'عُدّ $counted من $trees';
+  }
+
+  @override
+  String get dashboardOffshootsTileNone => 'لم تُعدّ';
 
   @override
   String get dashboardNothingChecked => 'لم تُفحص أي شجرة بعد، لذلك صحة الأشجار غير معروفة.';

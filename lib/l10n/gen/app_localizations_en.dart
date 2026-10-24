@@ -2691,6 +2691,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapColorByIssues => 'Issues';
 
   @override
+  String get mapColorByOffshoots => 'Offshoots';
+
+  @override
+  String get mapLegendNoOffshoots => 'None';
+
+  @override
+  String get mapLegendNotCounted => 'Not counted';
+
+  @override
   String get mapLegendNoIssue => 'No open issue';
 
   @override
@@ -3753,6 +3762,44 @@ class AppLocalizationsEn extends AppLocalizations {
   String dashboardCheckedRecently(int checked, int total, int days) {
     return '$checked of $total trees checked in the last $days days';
   }
+
+  @override
+  String get dashboardOffshootsEyebrow => 'Only you see this';
+
+  @override
+  String get dashboardOffshootsTitle => 'Offshoots';
+
+  @override
+  String get dashboardOffshootsNone => 'No offshoots counted yet. Count them in a tree\'s Edit or during an inspection walk.';
+
+  @override
+  String dashboardOffshootsUnit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'offshoots in all',
+      one: 'offshoot in all',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dashboardOffshootsCounted(int counted, int trees) {
+    return 'Counted on $counted of $trees trees';
+  }
+
+  @override
+  String dashboardOffshootsAverage(String average, String when) {
+    return '$average per counted tree · last count $when';
+  }
+
+  @override
+  String dashboardOffshootsTileCounted(int counted, int trees) {
+    return '$counted of $trees counted';
+  }
+
+  @override
+  String get dashboardOffshootsTileNone => 'Not counted';
 
   @override
   String get dashboardNothingChecked => 'No tree has been inspected yet, so tree health is unknown.';

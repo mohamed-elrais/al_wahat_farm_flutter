@@ -26,7 +26,11 @@ enum MapColorBy {
 
   /// Trees with an active issue in its severity colour, the rest grey
   /// (MAP_FILTERS_PLAN.md).
-  issues;
+  issues,
+
+  /// The owner's offshoot counts (OFFSHOOTS_DASHBOARD_PLAN.md); offered to
+  /// the owner only.
+  offshoots;
 
   String get storageValue => name;
 
@@ -58,6 +62,7 @@ class FarmMapPainter extends CustomPainter {
     this.issueSemanticsTextDirection = TextDirection.ltr,
     this.matchingTreeIds,
     this.hideUnmatched = false,
+    this.offshoots,
     this.zoom = 1,
     this.colorBy = MapColorBy.zone,
     this.now,
@@ -98,6 +103,9 @@ class FarmMapPainter extends CustomPainter {
   final Set<String>? matchingTreeIds;
   final bool hideUnmatched;
 
+  /// The owner's latest offshoot count by tree id, for [MapColorBy.offshoots].
+  final Map<String, int>? offshoots;
+
   /// Screen pixels per canvas unit, in steps (see [FarmMapSizes.step]).
   final double zoom;
 
@@ -115,6 +123,7 @@ class FarmMapPainter extends CustomPainter {
     MapColorBy colorBy,
     ProjectedFarmMap map, {
     DateTime? now,
+    Map<String, int>? offshoots,
   }) {
     switch (colorBy) {
       case MapColorBy.zone:
@@ -140,6 +149,8 @@ class FarmMapPainter extends CustomPainter {
       case MapColorBy.issues:
         // Trees with an issue take its severity colour from issueMarkers.
         return MapPalettes.notChecked;
+      case MapColorBy.offshoots:
+        return MapPalettes.offshoots(offshoots?[tree.id]);
     }
   }
 
@@ -623,7 +634,13 @@ class FarmMapPainter extends CustomPainter {
       final hasIssue = marker != null;
       final outsideZone = highlightZoneUuids != null &&
           !highlightZoneUuids!.contains(projected.tree.zoneId);
-      final treeColor = treeColorFor(projected.tree, colorBy, map, now: now);
+      final treeColor = treeColorFor(
+        projected.tree,
+        colorBy,
+        map,
+        now: now,
+        offshoots: offshoots,
+      );
       // A tree with an issue is one dot in its severity colour: no ring or
       // badge reaching over its neighbours (owner decision 2026-10-19).
       final radius = selected
@@ -880,6 +897,7 @@ class FarmMapPainter extends CustomPainter {
       oldDelegate.issueMarkers != issueMarkers ||
       oldDelegate.matchingTreeIds != matchingTreeIds ||
       oldDelegate.hideUnmatched != hideUnmatched ||
+      oldDelegate.offshoots != offshoots ||
       oldDelegate.colorBy != colorBy ||
       oldDelegate.now != now;
 

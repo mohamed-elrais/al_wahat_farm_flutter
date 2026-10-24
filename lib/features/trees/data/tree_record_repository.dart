@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:al_wahat_farm_flutter/core/errors/operation_failure.dart';
 import 'package:al_wahat_farm_flutter/features/farm/domain/farm_hierarchy.dart';
+import 'package:al_wahat_farm_flutter/features/trees/domain/offshoot_summary.dart';
 import 'package:al_wahat_farm_flutter/features/sync/data/outbox_store.dart';
 import 'package:al_wahat_farm_flutter/features/sync/domain/mutation_executor.dart';
 import 'package:al_wahat_farm_flutter/features/sync/domain/pending_mutation.dart';
@@ -11,19 +12,8 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
-/// The owner's last offshoot count for a tree.
-class TreeOffshootCount {
-  const TreeOffshootCount({required this.count, required this.countedAt});
-
-  factory TreeOffshootCount.fromJson(Map<String, Object?> json) =>
-      TreeOffshootCount(
-        count: (json['offshoot_count']! as num).toInt(),
-        countedAt: DateTime.parse(json['counted_at']! as String),
-      );
-
-  final int count;
-  final DateTime countedAt;
-}
+export 'package:al_wahat_farm_flutter/features/trees/domain/offshoot_summary.dart'
+    show TreeOffshootCount;
 
 /// A tree's grade and the owner's offshoot counts (TREES_AND_WALK_PLAN.md),
 /// and its health set by hand (TREE_EDIT_PLAN.md).
@@ -57,6 +47,9 @@ abstract interface class TreeRecordRepository {
 
   /// Owner only; null when never counted.
   Future<TreeOffshootCount?> latestOffshoots(String treeId);
+
+  /// Owner only: the latest count of every counted active tree, by tree id.
+  Future<Map<String, TreeOffshootCount>> farmOffshoots(String farmId);
 }
 
 class SupabaseTreeRecordRepository implements TreeRecordRepository {
@@ -120,6 +113,19 @@ class SupabaseTreeRecordRepository implements TreeRecordRepository {
             .order('counted_at', ascending: false)
             .limit(1);
         return rows.isEmpty ? null : TreeOffshootCount.fromJson(rows.first);
+      });
+
+  @override
+  Future<Map<String, TreeOffshootCount>> farmOffshoots(String farmId) =>
+      _guard(() async {
+        final rows = await _client.rpc<List<dynamic>>(
+          'get_tree_offshoots',
+          params: <String, Object?>{'p_farm_id': farmId},
+        );
+        return <String, TreeOffshootCount>{
+          for (final row in rows.cast<Map<String, dynamic>>())
+            row['tree_id']! as String: TreeOffshootCount.fromJson(row),
+        };
       });
 }
 
@@ -244,6 +250,10 @@ class OfflineTreeRecordRepository implements TreeRecordRepository {
   @override
   Future<TreeOffshootCount?> latestOffshoots(String treeId) =>
       _inner.latestOffshoots(treeId);
+
+  @override
+  Future<Map<String, TreeOffshootCount>> farmOffshoots(String farmId) =>
+      _inner.farmOffshoots(farmId);
 }
 
 /// Sends queued grades, offshoot counts and health changes.

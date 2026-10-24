@@ -31,6 +31,8 @@ import 'package:al_wahat_farm_flutter/features/sync/domain/sync_engine.dart';
 import 'package:al_wahat_farm_flutter/features/sync/presentation/sync_foreground_trigger.dart';
 import 'package:al_wahat_farm_flutter/features/sync/presentation/sync_scope.dart';
 import 'package:al_wahat_farm_flutter/features/trees/data/tree_record_repository.dart';
+import 'package:al_wahat_farm_flutter/features/trees/presentation/offshoot_controller.dart';
+import 'package:al_wahat_farm_flutter/shared/models/farm_role.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/data/caching_task_repository.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/data/offline_task_repository.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/data/task_evidence_service.dart';
@@ -262,20 +264,23 @@ class _AuthenticatedGateState extends State<AuthenticatedGate> {
                   child: TreeRecordScope(
                     repository: _treeRecordRepository ??
                         SupabaseTreeRecordRepository(Supabase.instance.client),
-                    child: TaskWorkspaceProvider(
-                      farmId: context.selectedMembership.farm.id,
-                      syncEngine: _syncEngine,
-                      repository: _taskRepository ??
-                          SupabaseTaskRepository(Supabase.instance.client),
-                      child: NotificationsProvider(
-                        child: _withDashboard(
-                          context,
-                          _syncEngine == null
-                              ? widget.child
-                              : SyncScope(
-                                  engine: _syncEngine!,
-                                  child: widget.child,
-                                ),
+                    child: _withOffshoots(
+                      context,
+                      TaskWorkspaceProvider(
+                        farmId: context.selectedMembership.farm.id,
+                        syncEngine: _syncEngine,
+                        repository: _taskRepository ??
+                            SupabaseTaskRepository(Supabase.instance.client),
+                        child: NotificationsProvider(
+                          child: _withDashboard(
+                            context,
+                            _syncEngine == null
+                                ? widget.child
+                                : SyncScope(
+                                    engine: _syncEngine!,
+                                    child: widget.child,
+                                  ),
+                          ),
                         ),
                       ),
                     ),
@@ -293,6 +298,14 @@ class _AuthenticatedGateState extends State<AuthenticatedGate> {
           ),
       },
     );
+  }
+
+  /// Offshoot counts are the owner's alone (the database refuses everyone
+  /// else); screens hide them when there is no [OffshootScope].
+  Widget _withOffshoots(OperationalContext context, Widget child) {
+    final membership = context.selectedMembership;
+    if (membership.role != FarmRole.owner) return child;
+    return OffshootProvider(farmId: membership.farm.id, child: child);
   }
 
   /// Only the owner and the engineer have a dashboard (the database

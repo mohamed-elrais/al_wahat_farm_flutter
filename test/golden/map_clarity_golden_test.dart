@@ -169,6 +169,7 @@ void main() {
     MapColorBy.isolationValve,
     MapColorBy.section,
     MapColorBy.health,
+    MapColorBy.offshoots,
   ]) {
     testWidgets('map colour by ${mode.name}', (tester) async {
       tester.view.physicalSize = const Size(390, 420);
@@ -203,6 +204,13 @@ void main() {
                     zoom: FarmMapSizes.step(zoom),
                     colorBy: mode,
                     now: DateTime.utc(2026, 10, 19),
+                    // Every third tree counted: 0 to 5 offshoots.
+                    offshoots: mode == MapColorBy.offshoots
+                        ? <String, int>{
+                            for (final (index, tree) in map.trees.indexed)
+                              if (index % 3 == 0) tree.tree.id: index % 6,
+                          }
+                        : null,
                   ),
                 ),
               ),
