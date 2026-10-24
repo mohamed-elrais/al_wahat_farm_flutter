@@ -13,8 +13,11 @@
 // ?mode=tiled    the app's TiledMapLayer (image tiles at the camera scale).
 // ?mode=bench    how long tiles take to draw.
 // &zoom=3        open closer in.
+// &anim=zoom     pinch in and out by itself, 6 s after opening.
 // Nothing is sent anywhere.
+import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:al_wahat_farm_flutter/features/farm/data/farm_hierarchy_repository.dart';
@@ -135,18 +138,52 @@ Future<void> main() async {
       ..translate(-200.0 * (zoom - 1), -300.0 * (zoom - 1))
       ..scale(zoom),
   );
-  final zoomed = FarmMapPainter(
-    map: map,
-    selectedSection: null,
-    selectedTreeId: null,
-    plantingPits: pits,
-    selectedPlantingPitId: null,
-    showTrees: true,
-    showPlantingPits: true,
-    showIrrigation: true,
-    showUtilities: true,
-    zoom: FarmMapSizes.step(zoom),
-  );
+  // Markers step with the zoom, like the app's map (_markerZoom).
+  final look = ValueNotifier<double>(FarmMapSizes.step(zoom));
+  transformation.addListener(() =>
+      look.value = FarmMapSizes.step(transformation.value.getMaxScaleOnAxis()));
+  FarmMapPainter painterAt(double look) => FarmMapPainter(
+        map: map,
+        selectedSection: null,
+        selectedTreeId: null,
+        plantingPits: pits,
+        selectedPlantingPitId: null,
+        showTrees: true,
+        showPlantingPits: true,
+        showIrrigation: true,
+        showUtilities: true,
+        zoom: look,
+      );
+  // ?anim=zoom: 6 s after opening, pinch in and out (x1 -> x3 -> x1, twice)
+  // around the middle of the screen for 6 s, like a hand would.
+  final anim = Uri.base.queryParameters['anim'];
+  if (anim == 'zoom' || anim == 'out') {
+    Timer(const Duration(seconds: 6), () {
+      final view =
+          WidgetsBinding.instance.platformDispatcher.views.first.physicalSize /
+              WidgetsBinding
+                  .instance.platformDispatcher.views.first.devicePixelRatio;
+      final center = Offset(view.width / 2, view.height / 2);
+      final start = transformation.value.clone();
+      final focus = MatrixUtils.transformPoint(Matrix4.inverted(start), center);
+      final watch = Stopwatch()..start();
+      Timer.periodic(const Duration(milliseconds: 16), (timer) {
+        final t = watch.elapsedMilliseconds / 3000;
+        if (t >= 2) {
+          timer.cancel();
+          return;
+        }
+        // 'out': x1 -> x0.4 -> x1, showing ground no tile covers yet.
+        final wave = (1 - math.cos(2 * math.pi * t)) / 2;
+        final scale =
+            anim == 'out' ? zoom * (1 - 0.6 * wave) : zoom * (1 + 2 * wave);
+        transformation.value = Matrix4.identity()
+          ..translate(
+              center.dx - focus.dx * scale, center.dy - focus.dy * scale)
+          ..scale(scale);
+      });
+    });
+  }
   runApp(MaterialApp(
     debugShowCheckedModeBanner: false,
     home: Scaffold(
@@ -158,25 +195,28 @@ Future<void> main() async {
           transformationController: transformation,
           boundaryMargin: const EdgeInsets.all(220),
           child: RepaintBoundary(
-            child: switch (mode) {
-              'image' => RawImage(
-                  image: image,
-                  width: MapProjection.canvasSize.width,
-                  height: MapProjection.canvasSize.height,
-                  fit: BoxFit.fill,
-                ),
-              // The app's map layer.
-              'tiled' => TiledMapLayer(
-                  enabled: true,
-                  painter: zoomed,
-                  transformation: transformation,
-                  viewport: constraints.biggest,
-                ),
-              _ => CustomPaint(
-                  size: MapProjection.canvasSize,
-                  painter: zoomed,
-                ),
-            },
+            child: ValueListenableBuilder<double>(
+              valueListenable: look,
+              builder: (context, look, _) => switch (mode) {
+                'image' => RawImage(
+                    image: image,
+                    width: MapProjection.canvasSize.width,
+                    height: MapProjection.canvasSize.height,
+                    fit: BoxFit.fill,
+                  ),
+                // The app's map layer.
+                'tiled' => TiledMapLayer(
+                    enabled: true,
+                    painter: painterAt(look),
+                    transformation: transformation,
+                    viewport: constraints.biggest,
+                  ),
+                _ => CustomPaint(
+                    size: MapProjection.canvasSize,
+                    painter: painterAt(look),
+                  ),
+              },
+            ),
           ),
         ),
       ),
