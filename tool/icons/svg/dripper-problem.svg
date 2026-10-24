@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="title desc">
+<title id="title">Dripper problem</title><desc id="desc">A drip irrigation emitter attached to a short pipe with an outlet and a drop beneath it, crossed by a diagonal slash in a teal circular badge.</desc>
+<circle cx="32" cy="32" r="32" fill="#247D77"/>
+<g fill="#fff">
+<rect x="10" y="24" width="44" height="7" rx="3.5"/>
+<rect x="22" y="17" width="20" height="18" rx="4"/>
+<rect x="26" y="13" width="12" height="5" rx="2"/>
+<rect x="29" y="33" width="6" height="6" rx="1"/>
+<path d="M32 41c-1.5 2.5-4.5 5-4.5 7a4.5 4.5 0 0 0 9 0c0-2-3-4.5-4.5-7Z"/>
+</g>
+<path d="M14 51 50 13" fill="none" stroke="#247D77" stroke-width="8" stroke-linecap="round"/>
+<path d="M14 51 50 13" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
+</svg>

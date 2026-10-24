@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="title desc">
+<title id="title">Palm weevil</title><desc id="desc">Centered palm weevil with long curved snout, small elbowed antennae, elongated thorax, ridged oval wing covers and six jointed legs.</desc>
+<circle cx="32" cy="32" r="32" fill="#723C2C"/>
+<g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
+<path d="M32 19c0-5 1-9 3-12" stroke-width="2.8"/>
+<path d="M31 14 Q27 14 25 12 L23 8 M33 14 Q37 14 39 12 L41 8" stroke-width="1.9"/>
+<path d="m27 29-6-4-2-5m7 15-7-1-3-5m10 15-6 4-1 5m18-24 6-4 2-5m-7 15 7-1 3-5m-10 15 6 4 1 5" stroke-width="2.4"/>
+</g>
+<g fill="#fff">
+<ellipse cx="32" cy="21" rx="3.5" ry="4.5"/>
+<path d="M28 23h8c2 3 3 6 3 10H25c0-4 1-7 3-10Z"/>
+<path d="M25 31c-2 5-2 14 0 20 1 4 4 6 7 6s6-2 7-6c2-6 2-15 0-20Z"/>
+</g>
+<g fill="none" stroke="#723C2C" stroke-linecap="round">
+<path d="M32 33v21" stroke-width="1.5"/>
+<path d="M28 35c-1 5-1 10 0 15m8-15c1 5 1 10 0 15" stroke-width="1.1"/>
+</g>
+</svg>

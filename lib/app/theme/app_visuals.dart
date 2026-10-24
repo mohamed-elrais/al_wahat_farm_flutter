@@ -17,8 +17,9 @@ import 'package:flutter/material.dart';
 ///
 /// Rules (tested in test/unit/theme/app_visuals_test.dart):
 /// - icon and colour are unique within each set;
-/// - the same idea looks the same in every set (pest task = insecticide);
-///   tree issues are palm pictures (AwfIcons) in their family's colour;
+/// - the same idea looks the same in every set (pest task = insecticide,
+///   and the pest issue too); a slash means missing or broken (no water,
+///   a broken dripper), never "against" (ICONS_UPDATE_PLAN.md);
 /// - every colour is at least 3:1 against white and the card, so the white
 ///   glyph inside a badge stays visible. Labels stay ink, never these colours.
 @immutable
@@ -167,7 +168,7 @@ abstract final class _Family {
   static const weed = OptionVisual(Icons.grass, OptionColors.weed);
   static const pest = OptionVisual(Icons.pest_control, OptionColors.pest);
   static const disease = OptionVisual(Icons.coronavirus, OptionColors.disease);
-  static const dripper = OptionVisual(Icons.plumbing, OptionColors.dripper);
+  static const dripper = OptionVisual(AwfIcons.dripper, OptionColors.dripper);
   static const general = OptionVisual(Icons.assignment, OptionColors.general);
 
   static const draft = OptionVisual(Icons.edit_note, OptionColors.draft);
@@ -190,7 +191,7 @@ extension TaskTypeVisual on TaskType {
         TaskType.diseaseControl => _Family.disease,
         TaskType.dripperMaintenance => _Family.dripper,
         TaskType.treeInspection =>
-          const OptionVisual(Icons.park, OptionColors.tree),
+          const OptionVisual(AwfIcons.treeInspection, OptionColors.tree),
         TaskType.engineerReview =>
           const OptionVisual(Icons.engineering, OptionColors.engineer),
         TaskType.general => _Family.general,
@@ -207,8 +208,10 @@ extension OperationPlanTypeVisual on OperationPlanType {
       };
 }
 
-/// Tree issues are palm pictures in the grades' style (PALM_ICONS_PLAN.md),
-/// in the colour of their family (water, dripper, weed, pest...).
+/// Tree issues in the colour of their family (water, dripper, weed, pest...):
+/// the owner's icons (ICONS_UPDATE_PLAN.md) for water, drippers and the
+/// weevil, the weed and pest tasks' own pictures, and palms in the grades'
+/// style for the rest (PALM_ICONS_PLAN.md).
 extension TreeIssueTypeVisual on TreeIssueType {
   OptionVisual get visual => switch (this) {
         TreeIssueType.insufficientIrrigation =>
@@ -217,10 +220,8 @@ extension TreeIssueTypeVisual on TreeIssueType {
           const OptionVisual(AwfIcons.issueFlood, OptionColors.excessWater),
         TreeIssueType.dripperProblem =>
           const OptionVisual(AwfIcons.issueDripper, OptionColors.dripper),
-        TreeIssueType.harmfulWeed =>
-          const OptionVisual(AwfIcons.issueWeed, OptionColors.weed),
-        TreeIssueType.pestOrDisease =>
-          const OptionVisual(AwfIcons.issuePest, OptionColors.pest),
+        TreeIssueType.harmfulWeed => _Family.weed,
+        TreeIssueType.pestOrDisease => _Family.pest,
         // Retired; only closed history shows it.
         TreeIssueType.treeDamage => const OptionVisual(
             Icons.park,

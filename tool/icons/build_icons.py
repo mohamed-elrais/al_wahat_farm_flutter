@@ -1,9 +1,11 @@
 """Builds the app's own icon font, assets/fonts/AwfIcons.ttf: palm pictures
-for the five tree grades and the tree issue types (PALM_ICONS_PLAN.md).
+for the five tree grades and some tree issue types (PALM_ICONS_PLAN.md),
+and the owner's drawn icons from tool/icons/svg (ICONS_UPDATE_PLAN.md).
 
-Every icon is drawn here from simple shapes (tapered fronds, leaflets, a
-trunk, ground), merged into one outline, and written as a glyph in the
-Private Use Area. lib/app/theme/awf_icons.dart lists the code points.
+The palms are drawn here from simple shapes (tapered fronds, leaflets, a
+trunk, ground); the SVGs are read as they are. Each icon is merged into one
+outline and written as a glyph in the Private Use Area.
+lib/app/theme/awf_icons.dart lists the code points.
 
   python3 -m venv /tmp/iconvenv
   /tmp/iconvenv/bin/pip install fonttools skia-pathops
@@ -13,11 +15,16 @@ With a path it also writes an HTML preview of every icon as a white
 picture on its coloured circle, at the sizes the app uses.
 """
 import math
+import re
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pathops
 from fontTools.fontBuilder import FontBuilder
+from fontTools.misc.transform import Transform
+from fontTools.pens.cu2quPen import Cu2QuPen
+from fontTools.svgLib.path import parse_path
 from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.pens.svgPathPen import SVGPathPen
@@ -271,105 +278,134 @@ def palm_at(drawing, scale, cx, ground, mound=True):
     return place((shapes, cuts), scale, cx - 48 * scale, ground - 88 * scale)
 
 
-def g_dry():
-    shapes, cuts = palm_at(g_average, 0.8, 48, 74, mound=False)
-    shapes.append([(8, 74), (88, 74), (84, 88), (12, 88)])
-    for x, lean in ((24, 4), (47, -3), (70, 5)):
-        cuts.append([(x, 73), (x + 3.6, 73), (x + lean + 1.8, 80),
-                     (x - 1 + lean, 89), (x - 3 + lean, 89),
-                     (x + lean - 0.6, 80)])
-    return shapes, cuts
+# --- the owner's drawn icons (ICONS_UPDATE_PLAN.md) -----------------------
+# 64 x 64 badge SVGs from the owner's icons guide, in tool/icons/svg. Only
+# the white picture becomes the glyph: the app draws the coloured circle
+# itself. Shapes in the badge colour (the gap around a slash, a weevil's
+# ridges) are cut out, so the circle shows through them as in the SVG.
+
+SVG_DIR = Path(__file__).resolve().parent / 'svg'
+SVG_NS = '{http://www.w3.org/2000/svg}'
+# The app draws this font at 0.68 of a badge: one 64-unit SVG badge spans
+# SIZE / 0.68 grid units around the grid's centre.
+SVG_SCALE = SIZE / 0.68 / 64
 
 
-def wave(y, amplitude=2.6, x0=8, x1=88, width=5.0):
-    pts = [(x0 + (x1 - x0) * i / 40,
-            y + amplitude * math.sin(2 * math.pi * i / 40 * 3))
-           for i in range(41)]
-    return ribbon(pts, [width] * len(pts))
+def svg_transform(text):
+    t = Transform()
+    for name, args in re.findall(r'(\w+)\(([^)]*)\)', text or ''):
+        v = [float(n) for n in re.split(r'[\s,]+', args.strip())]
+        if name == 'translate':
+            t = t.translate(v[0], v[1] if len(v) > 1 else 0)
+        elif name == 'scale':
+            t = t.scale(v[0], v[1] if len(v) > 1 else v[0])
+        elif name == 'rotate':
+            cx, cy = (v[1], v[2]) if len(v) == 3 else (0, 0)
+            t = t.translate(cx, cy).rotate(math.radians(v[0])).translate(-cx, -cy)
+        else:
+            raise ValueError(f'unsupported transform {name}')
+    return t
 
 
-def g_flood():
-    shapes, cuts = palm_at(g_good, 0.8, 48, 72, mound=False)
-    cuts.append([(0, 72), (96, 72), (96, 96), (0, 96)])
-    return shapes, cuts, [wave(77), wave(88, width=4.8)]
-
-
-def g_dripper():
-    shapes, cuts = palm_at(g_good, 0.66, 48, 62)
-    pipe = ribbon([(6, 70), (90, 70)], [7, 7])
-    emitter = [(41, 70), (55, 70), (52.5, 79), (43.5, 79)]
-    drops = [drop(48, 89, 3.8), drop(34, 86, 2.8), drop(62, 86, 2.8)]
-    return shapes + [pipe, emitter] + drops, cuts
-
-
-def drop(cx, cy, r):
-    pts = []
-    for i in range(33):
-        a = math.pi * (i / 32)  # lower half circle
-        pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
-    return pts[::-1] + [(cx, cy - r * 2.3)]
-
-
-def blade(base, angle, length, width=3.0, bend=3.0):
-    return leaf(base, polar(base, angle, length), width, bend)
-
-
-def g_weed():
-    shapes, cuts = palm_at(g_good, 0.78, 48, 86)
-    for cx, flip in ((15, 1), (81, -1)):
-        for angle, length in ((90 + 28 * flip, 17), (90, 22),
-                              (90 - 30 * flip, 15), (90 + 60 * flip, 12)):
-            shapes.append(blade((cx, 88), angle, length, 4.4,
-                                bend=-3 * flip))
-        shapes.append(ribbon([(cx - 9, 88), (cx + 9, 88)], [3.4, 3.4]))
-    return shapes, cuts
-
-
-def g_pest():
-    shapes, cuts = palm_at(g_good, 0.8, 40, 88)
-    # Spots on the fronds, and a bug by the trunk.
-    for x, y, r in ((16, 40, 3.0), (60, 34, 3.0), (30, 26, 2.6),
-                    (8, 50, 2.4)):
-        cuts.append(circle(x, y, r))
-    return shapes, cuts + [circle(74, 66, 17)], beetle(74, 68, 0.62)
-
-
-def beetle(cx, cy, s, snout=False):
-    """A beetle seen from above, head up, [s] times full size."""
-    def at(x, y):
-        return (cx + x * s, cy + y * s)
-
-    def scaled(points):
-        return [at(x, y) for x, y in points]
-
-    shapes = [scaled(ellipse(0, 10, 14, 19))]  # wing cases
-    shapes.append(scaled(ellipse(0, -13, 9, 8)))  # thorax
-    cuts = [scaled([(-0.9, -4), (0.9, -4), (0.9, 29), (-0.9, 29)])]
-    if snout:
-        shapes.append(scaled(taper(quad((0, -19), (2, -30), (-1, -40)), 5.0,
-                                   3.0)))
-        for side in (1, -1):
-            shapes.append(scaled(taper(
-                [(side * 0.5, -31), (side * 7, -32), (side * 9.5, -38)],
-                2.4, 2.2, 1)))
-        cuts += [scaled(circle(-3.8, -13.5, 2.0)), scaled(circle(3.8, -13.5, 2.0))]
+def svg_shape(element):
+    """The element's geometry as a pathops path in its own units."""
+    path = pathops.Path()
+    pen = path.getPen()
+    tag = element.tag.replace(SVG_NS, '')
+    num = lambda key, default=0.0: float(element.get(key, default))
+    if tag == 'path':
+        parse_path(element.get('d'), pen)
+    elif tag in ('circle', 'ellipse'):
+        rx = num('r') if tag == 'circle' else num('rx')
+        ry = num('r') if tag == 'circle' else num('ry')
+        poly = ellipse(num('cx'), num('cy'), rx, ry, n=64)
+        pen.moveTo(poly[0])
+        for point in poly[1:]:
+            pen.lineTo(point)
+        pen.closePath()
+    elif tag == 'rect':
+        x, y, w, h = num('x'), num('y'), num('width'), num('height')
+        r = min(num('rx'), w / 2, h / 2)
+        poly = []
+        for cx, cy, start in ((x + w - r, y + r, -90), (x + w - r, y + h - r, 0),
+                              (x + r, y + h - r, 90), (x + r, y + r, 180)):
+            for step in range(9):
+                angle = math.radians(start + step * 10)
+                poly.append((cx + r * math.cos(angle), cy + r * math.sin(angle)))
+        pen.moveTo(poly[0])
+        for point in poly[1:]:
+            pen.lineTo(point)
+        pen.closePath()
     else:
-        shapes.append(scaled(ellipse(0, -23, 6, 4.6)))
-        for side in (1, -1):
-            shapes.append(scaled(taper(
-                [(side * 3, -26), (side * 8, -33), (side * 11, -35)],
-                2.0, 1.6, 1)))
-    for side in (1, -1):
-        for y, out, down in ((-8, 9, -6), (6, 10, 0), (18, 9, 8)):
-            shapes.append(scaled(taper(
-                [(side * 9, y), (side * (9 + out), y + down * 0.5),
-                 (side * (11 + out), y + down)], 3.4, 2.6, 1)))
-    return shapes, cuts
+        raise ValueError(f'unsupported element {tag}')
+    return path
 
 
-def g_weevil():
-    shapes, cuts = beetle(48, 50, 1.16, snout=True)
-    return shapes, cuts
+def svg_icon(name, widths=None):
+    """The drawing of tool/icons/svg/[name].svg. [widths] maps stroke
+    widths to thicker ones, for lines too thin at chip size."""
+    root = ET.parse(SVG_DIR / f'{name}.svg').getroot()
+    result = pathops.Path()
+
+    def is_white(colour):
+        return colour is not None and colour.lower() in ('#fff', '#ffffff', 'white')
+
+    def visit(element, style, transform):
+        tag = element.tag.replace(SVG_NS, '')
+        if tag in ('title', 'desc'):
+            return
+        style = dict(style)
+        for key in ('fill', 'stroke', 'stroke-width', 'stroke-linecap',
+                    'stroke-linejoin'):
+            if element.get(key) is not None:
+                style[key] = element.get(key)
+        transform = transform.transform(svg_transform(element.get('transform')))
+        if tag in ('svg', 'g'):
+            for child in element:
+                visit(child, style, transform)
+            return
+        # The badge's own circle is the app's, not the glyph's.
+        if tag == 'circle' and float(element.get('r', 0)) >= 31:
+            return
+        nonlocal result
+        shape = svg_shape(element)
+        parts = []
+        if style.get('fill', '#000') != 'none':
+            parts.append((shape, style.get('fill')))
+        if style.get('stroke') not in (None, 'none'):
+            width = float(style.get('stroke-width', 1))
+            width = (widths or {}).get(width, width)
+            stroked = pathops.Path()
+            shape.draw(stroked.getPen())
+            stroked.stroke(
+                width,
+                pathops.LineCap.ROUND_CAP
+                if style.get('stroke-linecap') == 'round'
+                else pathops.LineCap.BUTT_CAP,
+                pathops.LineJoin.ROUND_JOIN
+                if style.get('stroke-linejoin') == 'round'
+                else pathops.LineJoin.MITER_JOIN,
+                4,
+            )
+            # Round caps come back as conics, which glyphs can't hold.
+            stroked.convertConicsToQuads()
+            parts.append((stroked, style.get('stroke')))
+        for part, colour in parts:
+            placed = pathops.Path()
+            part.draw(TransformPen(placed.getPen(), transform))
+            result = pathops.op(
+                result,
+                placed,
+                pathops.PathOp.UNION if is_white(colour)
+                else pathops.PathOp.DIFFERENCE,
+            )
+
+    visit(root, {}, Transform())
+    # SVG units (badge centre 32, 32) to the grid (centre 48, 48).
+    grid = pathops.Path()
+    to_grid = Transform().translate(48, 48).scale(SVG_SCALE).translate(-32, -32)
+    result.draw(TransformPen(grid.getPen(), to_grid))
+    return grid
 
 
 def arrow_down(cx, top, length, width=4.4, head=11):
@@ -421,15 +457,19 @@ GLYPHS = [
     ('grade_average', 0xE003, g_average, '#B8963A'),
     ('grade_good', 0xE004, g_good, '#6FA83A'),
     ('grade_excellent', 0xE005, g_excellent, '#1B5E20'),
-    ('issue_dry', 0xE010, g_dry, '#3E6E9E'),
-    ('issue_flood', 0xE011, g_flood, '#3A7FA8'),
-    ('issue_dripper', 0xE012, g_dripper, '#3D7A70'),
-    ('issue_weed', 0xE013, g_weed, '#5E7A2E'),
-    ('issue_pest', 0xE014, g_pest, '#A33A2E'),
-    ('issue_weevil', 0xE015, g_weevil, '#7A1F1F'),
+    # The owner's icons guide (ICONS_UPDATE_PLAN.md).
+    ('issue_dry', 0xE010, lambda: svg_icon('water-drop-slash'), '#2F6E99'),
+    ('issue_flood', 0xE011, lambda: svg_icon('too-much-water'), '#1A7FA6'),
+    ('issue_dripper', 0xE012, lambda: svg_icon('dripper-problem'), '#1F7A74'),
+    # Antennae and legs a little thicker, to stay visible at chip size.
+    ('issue_weevil', 0xE015,
+     lambda: svg_icon('palm-weevil', widths={1.9: 2.4, 2.4: 2.8}), '#5A2318'),
     ('issue_dwarf', 0xE016, g_dwarf, '#7A5235'),
     ('issue_yellow', 0xE017, g_yellow, '#8E7A22'),
     ('issue_other', 0xE018, g_other, '#6B6B66'),
+    ('tree_inspection', 0xE020, lambda: svg_icon('tree-inspection'),
+     '#285C36'),
+    ('dripper', 0xE021, lambda: svg_icon('dripper-maintenance'), '#1F7A74'),
 ]
 
 # --- outlines -------------------------------------------------------------
@@ -448,6 +488,9 @@ def to_path(polygons):
 
 def outline(drawing):
     result = drawing()
+    if isinstance(result, pathops.Path):  # an SVG icon, already one outline
+        result.simplify()
+        return result
     shapes, cuts = result[0], result[1]
     extra = result[2] if len(result) > 2 else None
     filled = pathops.Path()
@@ -486,7 +529,9 @@ def build(preview=None):
         path = outline(drawing)
         pen = TTGlyphPen(None)
         # Grid y runs down; font y runs up with the baseline at the bottom.
-        path.draw(TransformPen(pen, (scale, 0, 0, -scale, 0, UPEM)))
+        # TrueType holds quadratic curves only; the SVGs have cubics.
+        path.draw(TransformPen(Cu2QuPen(pen, max_err=1.0),
+                               (scale, 0, 0, -scale, 0, UPEM)))
         glyphs[name] = pen.glyph()
         metrics[name] = (UPEM, 0)
         svg = SVGPathPen(None)
@@ -510,8 +555,8 @@ def write_preview(path, svgs):
     for name, (d, colour, code) in svgs.items():
         icons = ''.join(
             f'<div class="b" style="width:{s}px;height:{s}px;background:{colour}">'
-            f'<svg viewBox="0 0 96 96" width="{s * 0.62:.0f}" '
-            f'height="{s * 0.62:.0f}"><path fill="#fff" d="{d}"/></svg></div>'
+            f'<svg viewBox="0 0 96 96" overflow="visible" width="{s * 0.68:.0f}" '
+            f'height="{s * 0.68:.0f}"><path fill="#fff" d="{d}"/></svg></div>'
             for s in (180, 64, 36))
         cells.append(f'<div class="c"><div class="r">{icons}</div>'
                      f'<div class="n">{name}<br>U+{code:04X}</div></div>')
