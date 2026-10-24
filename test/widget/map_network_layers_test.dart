@@ -95,7 +95,7 @@ void main() {
     final canvas = Canvas(recorder);
     FarmMapPainter(
       map: map,
-      selectedSection: null,
+      sections: const <String>{},
       selectedTreeId: null,
       plantingPits: const <ProjectedPlantingPit>[],
       selectedPlantingPitId: null,

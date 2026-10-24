@@ -4767,30 +4767,6 @@ abstract class AppLocalizations {
   /// **'Suspected incorrect issue'**
   String get unableReasonIncorrectIssue;
 
-  /// No description provided for @mapActiveIssueFilter.
-  ///
-  /// In en, this message translates to:
-  /// **'Active issues ({count})'**
-  String mapActiveIssueFilter(int count);
-
-  /// No description provided for @mapShowIssueMatchesOnly.
-  ///
-  /// In en, this message translates to:
-  /// **'Show matching trees only'**
-  String get mapShowIssueMatchesOnly;
-
-  /// No description provided for @mapActiveIssueMatched.
-  ///
-  /// In en, this message translates to:
-  /// **'Active issues: {matched} of {total} trees'**
-  String mapActiveIssueMatched(int matched, int total);
-
-  /// No description provided for @mapIssueFilterMatches.
-  ///
-  /// In en, this message translates to:
-  /// **'{trees, plural, =0{No trees match} =1{1 tree matches} other{{trees} trees match}} · {issues, plural, =1{1 issue} other{{issues} issues}}'**
-  String mapIssueFilterMatches(int trees, int issues);
-
   /// No description provided for @mapIssueFilterShow.
   ///
   /// In en, this message translates to:
@@ -4803,29 +4779,77 @@ abstract class AppLocalizations {
   /// **'Choose none to include all.'**
   String get mapIssueFilterNoneIsAll;
 
-  /// No description provided for @mapIssueFilters.
-  ///
-  /// In en, this message translates to:
-  /// **'Filters ({count})'**
-  String mapIssueFilters(int count);
-
   /// No description provided for @mapIssueTreeSemantics.
   ///
   /// In en, this message translates to:
   /// **'Tree {tree}, {count, plural, =1{1 active issue} other{{count} active issues}}, highest severity {severity}'**
   String mapIssueTreeSemantics(String tree, int count, String severity);
 
-  /// No description provided for @mapIssueFiltersTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Map issue filters'**
-  String get mapIssueFiltersTitle;
-
   /// No description provided for @mapIssueStatusFilter.
   ///
   /// In en, this message translates to:
   /// **'Issue status'**
   String get mapIssueStatusFilter;
+
+  /// No description provided for @mapColorByIssues.
+  ///
+  /// In en, this message translates to:
+  /// **'Issues'**
+  String get mapColorByIssues;
+
+  /// No description provided for @mapLegendNoIssue.
+  ///
+  /// In en, this message translates to:
+  /// **'No open issue'**
+  String get mapLegendNoIssue;
+
+  /// No description provided for @mapFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter'**
+  String get mapFilters;
+
+  /// No description provided for @mapFiltersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter the map'**
+  String get mapFiltersTitle;
+
+  /// No description provided for @mapFilterWithIssues.
+  ///
+  /// In en, this message translates to:
+  /// **'Has an open issue'**
+  String get mapFilterWithIssues;
+
+  /// No description provided for @mapFilterHideOthers.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide trees that don\'t match'**
+  String get mapFilterHideOthers;
+
+  /// No description provided for @mapFilterTreesMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No trees match} =1{1 tree matches} other{{count} trees match}}'**
+  String mapFilterTreesMatch(int count);
+
+  /// No description provided for @mapFilterGroupCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{group} ({count})'**
+  String mapFilterGroupCount(String group, int count);
+
+  /// No description provided for @mapSectionsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} sections'**
+  String mapSectionsCount(int count);
+
+  /// No description provided for @mapSectionActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions'**
+  String get mapSectionActions;
 
   /// No description provided for @mapIssueLayerSemantics.
   ///

@@ -2656,37 +2656,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get unableReasonIncorrectIssue => 'Suspected incorrect issue';
 
   @override
-  String mapActiveIssueFilter(int count) {
-    return 'Active issues ($count)';
-  }
-
-  @override
-  String get mapShowIssueMatchesOnly => 'Show matching trees only';
-
-  @override
-  String mapActiveIssueMatched(int matched, int total) {
-    return 'Active issues: $matched of $total trees';
-  }
-
-  @override
-  String mapIssueFilterMatches(int trees, int issues) {
-    String _temp0 = intl.Intl.pluralLogic(
-      trees,
-      locale: localeName,
-      other: '$trees trees match',
-      one: '1 tree matches',
-      zero: 'No trees match',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      issues,
-      locale: localeName,
-      other: '$issues issues',
-      one: '1 issue',
-    );
-    return '$_temp0 · $_temp1';
-  }
-
-  @override
   String mapIssueFilterShow(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2702,11 +2671,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapIssueFilterNoneIsAll => 'Choose none to include all.';
 
   @override
-  String mapIssueFilters(int count) {
-    return 'Filters ($count)';
-  }
-
-  @override
   String mapIssueTreeSemantics(String tree, int count, String severity) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2718,10 +2682,50 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get mapIssueFiltersTitle => 'Map issue filters';
+  String get mapIssueStatusFilter => 'Issue status';
 
   @override
-  String get mapIssueStatusFilter => 'Issue status';
+  String get mapColorByIssues => 'Issues';
+
+  @override
+  String get mapLegendNoIssue => 'No open issue';
+
+  @override
+  String get mapFilters => 'Filter';
+
+  @override
+  String get mapFiltersTitle => 'Filter the map';
+
+  @override
+  String get mapFilterWithIssues => 'Has an open issue';
+
+  @override
+  String get mapFilterHideOthers => 'Hide trees that don\'t match';
+
+  @override
+  String mapFilterTreesMatch(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count trees match',
+      one: '1 tree matches',
+      zero: 'No trees match',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mapFilterGroupCount(String group, int count) {
+    return '$group ($count)';
+  }
+
+  @override
+  String mapSectionsCount(int count) {
+    return '$count sections';
+  }
+
+  @override
+  String get mapSectionActions => 'Actions';
 
   @override
   String mapIssueLayerSemantics(int trees, int issues) {

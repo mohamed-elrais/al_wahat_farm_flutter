@@ -59,7 +59,7 @@ Future<void> main() async {
   ];
   final painter = FarmMapPainter(
     map: map,
-    selectedSection: null,
+    sections: const <String>{},
     selectedTreeId: null,
     plantingPits: pits,
     selectedPlantingPitId: null,
@@ -83,7 +83,7 @@ Future<void> main() async {
       final scale = zoom * ratio;
       final tilePainter = FarmMapPainter(
         map: map,
-        selectedSection: null,
+        sections: const <String>{},
         selectedTreeId: null,
         plantingPits: pits,
         selectedPlantingPitId: null,
@@ -144,7 +144,7 @@ Future<void> main() async {
       look.value = FarmMapSizes.step(transformation.value.getMaxScaleOnAxis()));
   FarmMapPainter painterAt(double look) => FarmMapPainter(
         map: map,
-        selectedSection: null,
+        sections: const <String>{},
         selectedTreeId: null,
         plantingPits: pits,
         selectedPlantingPitId: null,

@@ -25,7 +25,7 @@ void main() {
   FarmMapPainter painter({double zoom = 1, String? selectedTreeId}) =>
       FarmMapPainter(
         map: map,
-        selectedSection: null,
+        sections: const <String>{},
         selectedTreeId: selectedTreeId,
         plantingPits: const <ProjectedPlantingPit>[],
         selectedPlantingPitId: null,

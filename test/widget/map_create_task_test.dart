@@ -177,14 +177,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // One Actions button on the filter line holds the section's actions.
+    await tester.tap(find.byKey(const Key('map-section-actions')));
+    await tester.pumpAndSettle();
     expect(
-      find.byKey(const Key('map-section-create-task')),
-      findsOneWidget,
-    );
-    expect(
-      tester.getTopLeft(find.byKey(const Key('map-section-create-task'))).dy,
-      tester.getTopLeft(find.byKey(const Key('map-section-add-pit'))).dy,
-    );
+        find.byKey(const Key('map-section-create-inspection')), findsOneWidget);
+    expect(find.byKey(const Key('map-section-add-pit')), findsOneWidget);
     await tester.tap(find.byKey(const Key('map-section-create-task')));
     await tester.pumpAndSettle();
 
@@ -218,6 +216,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byKey(const Key('map-section-actions')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('map-section-add-pit')));
     await tester.pumpAndSettle();
     expect(
@@ -278,7 +278,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('map-section-add-pit')), findsNothing);
+    expect(find.byKey(const Key('map-section-actions')), findsNothing);
   });
 
   testWidgets('worker can inspect a pit marker without lifecycle controls',

@@ -68,7 +68,7 @@ void main() {
 
     expect(find.byType(TreeDetailSheet), findsOneWidget);
     expect(_painter(tester).selectedTreeId, tree.id);
-    expect(_painter(tester).selectedSection, tree.section);
+    expect(_painter(tester).sections, <String>{tree.section});
   });
 
   testWidgets('section focus deep link applies the section filter',
@@ -78,7 +78,7 @@ void main() {
 
     await _pump(tester, map, 'section:$section');
 
-    expect(_painter(tester).selectedSection, section);
+    expect(_painter(tester).sections, <String>{section});
     expect(find.byKey(const Key('zone-sheet')), findsNothing);
   });
 
@@ -89,6 +89,6 @@ void main() {
 
     expect(find.byKey(const Key('zone-sheet')), findsNothing);
     expect(_painter(tester).selectedValveId, isNull);
-    expect(_painter(tester).selectedSection, isNull);
+    expect(_painter(tester).sections, isEmpty);
   });
 }

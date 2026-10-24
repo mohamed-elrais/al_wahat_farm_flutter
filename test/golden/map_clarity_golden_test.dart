@@ -113,7 +113,7 @@ void main() {
                   size: const Size(820, 880),
                   painter: FarmMapPainter(
                     map: map,
-                    selectedSection: zoom < 1 ? null : 'B',
+                    sections: zoom < 1 ? const <String>{} : const <String>{'B'},
                     selectedTreeId: null,
                     plantingPits: pits(),
                     selectedPlantingPitId: null,
@@ -122,6 +122,7 @@ void main() {
                     showIrrigation: true,
                     showUtilities: true,
                     issueMarkers: issues(),
+                    colorBy: MapColorBy.issues,
                     zoom: FarmMapSizes.step(zoom),
                   ),
                 ),
@@ -153,9 +154,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.fullscreen));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('fullscreen-map-section')));
+    await tester.tap(find.byKey(const Key('map-section-chip')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('fullscreen-section-B')));
+    await tester.tap(find.byKey(const Key('map-section-B')));
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(MaterialApp),
@@ -191,7 +192,7 @@ void main() {
                   size: const Size(820, 880),
                   painter: FarmMapPainter(
                     map: map,
-                    selectedSection: null,
+                    sections: const <String>{},
                     selectedTreeId: null,
                     plantingPits: const <ProjectedPlantingPit>[],
                     selectedPlantingPitId: null,

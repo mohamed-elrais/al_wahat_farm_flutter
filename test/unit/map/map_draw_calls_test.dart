@@ -71,7 +71,7 @@ void main() {
     final canvas = _CountingCanvas();
     FarmMapPainter(
       map: map,
-      selectedSection: null,
+      sections: const <String>{},
       selectedTreeId: selectedTreeId,
       plantingPits: pits,
       selectedPlantingPitId: null,
@@ -80,6 +80,7 @@ void main() {
       showIrrigation: true,
       showUtilities: true,
       issueMarkers: issues,
+      colorBy: issues == null ? MapColorBy.zone : MapColorBy.issues,
       zoom: zoom,
     ).paint(canvas, MapProjection.canvasSize);
     return canvas;
@@ -101,8 +102,10 @@ void main() {
   test('close in, only the tree numbers are one per tree', () {
     // Trees 45 px apart on screen: numbers show.
     final zoom = 45 / FarmMapSizes.treeGapFor(map);
-    expect(FarmMapSizes(zoom: zoom, treeGap: FarmMapSizes.treeGapFor(map))
-        .showTreeNumbers, isTrue);
+    expect(
+        FarmMapSizes(zoom: zoom, treeGap: FarmMapSizes.treeGapFor(map))
+            .showTreeNumbers,
+        isTrue);
     final canvas = paint(zoom: zoom);
     // ignore: avoid_print
     print('numbers zoom $zoom: ${canvas.total} ${canvas.calls}');

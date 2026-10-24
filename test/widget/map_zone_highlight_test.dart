@@ -171,17 +171,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Section chips are localized ("القسم A" instead of raw "Section A").
-    expect(find.textContaining('القسم A'), findsOneWidget);
-    expect(find.textContaining('Section A'), findsNothing);
-    final sectionA = find.byKey(const Key('section-A'));
+    // The section list is localized ("القسم A" instead of raw "Section A").
+    await tester.tap(find.byKey(const Key('map-section-chip')));
+    await tester.pumpAndSettle();
+    final sectionA = find.byKey(const Key('map-section-A'));
     expect(
-      find.descendant(
-        of: sectionA,
-        matching: find.byIcon(Icons.grid_view_outlined),
-      ),
+      find.descendant(of: sectionA, matching: find.text('القسم A')),
       findsOneWidget,
     );
+    expect(find.textContaining('Section A'), findsNothing);
     expect(
       find.descendant(of: sectionA, matching: find.byIcon(Icons.park_outlined)),
       findsOneWidget,
@@ -197,6 +195,8 @@ void main() {
         findsOneWidget);
     expect(find.descendant(of: sectionA, matching: find.text('0')),
         findsOneWidget);
+    Navigator.of(tester.element(sectionA)).pop();
+    await tester.pumpAndSettle();
 
     final canvasFinder = find.byWidgetPredicate(
       (widget) => widget is CustomPaint && widget.painter is FarmMapPainter,

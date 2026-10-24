@@ -76,7 +76,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(_painter(tester).selectedValveId, isNull);
-    expect(_painter(tester).selectedSection, isNull);
+    expect(_painter(tester).sections, isEmpty);
     expect(_painter(tester).selectedTreeId, isNull);
     expect(find.byKey(const Key('zone-sheet')), findsNothing);
   });
@@ -139,7 +139,8 @@ void main() {
     expect(controller.value, cameraAfterFullScreenZoom);
   });
 
-  // MAP_CLARITY_PLAN.md M5: full screen gets the section, reset and layers.
+  // MAP_CLARITY_PLAN.md M5, MAP_FILTERS_PLAN.md: full screen has the same
+  // section chip, filter line and layers as the normal map.
   Future<ProjectedFarmMap> openFullScreen(
     WidgetTester tester, {
     Locale? locale,
@@ -159,9 +160,9 @@ void main() {
       (tester) async {
     final map = await openFullScreen(tester);
     // Zoom to section B (from the chip's list) so a tap lands on a tree.
-    await tester.tap(find.byKey(const Key('fullscreen-map-section')));
+    await tester.tap(find.byKey(const Key('map-section-chip')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('fullscreen-section-B')));
+    await tester.tap(find.byKey(const Key('map-section-B')));
     await tester.pumpAndSettle();
     final canvas = tester.renderObject<RenderBox>(
       find
@@ -185,9 +186,9 @@ void main() {
       Navigator.of(tester.element(find.byType(BottomSheet))).pop();
       await tester.pumpAndSettle();
     }
-    expect(_painter(tester).selectedSection, 'B');
+    expect(_painter(tester).sections, <String>{'B'});
     expect(_painter(tester).selectedTreeId, tree.tree.id);
-    final chip = find.byKey(const Key('fullscreen-map-section'));
+    final chip = find.byKey(const Key('map-section-chip'));
     expect(
       find.descendant(of: chip, matching: find.text('Section B')),
       findsOneWidget,
@@ -195,7 +196,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Show the whole farm'));
     await tester.pumpAndSettle();
-    expect(_painter(tester).selectedSection, isNull);
+    expect(_painter(tester).sections, isEmpty);
     expect(_painter(tester).selectedTreeId, isNull);
     expect(
       find.descendant(of: chip, matching: find.text('All 12 sections')),
@@ -207,17 +208,16 @@ void main() {
   testWidgets('full screen: switch section from the list, then clear it',
       (tester) async {
     await openFullScreen(tester);
-    await tester.tap(find.byKey(const Key('fullscreen-map-section')));
+    await tester.tap(find.byKey(const Key('map-section-chip')));
     await tester.pumpAndSettle();
-    expect(
-        find.byKey(const Key('fullscreen-map-section-list')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('fullscreen-section-C')));
+    expect(find.byKey(const Key('map-section-list')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('map-section-C')));
     await tester.pumpAndSettle();
-    expect(_painter(tester).selectedSection, 'C');
+    expect(_painter(tester).sections, <String>{'C'});
 
     await tester.tap(find.byTooltip('Show the whole farm'));
     await tester.pumpAndSettle();
-    expect(_painter(tester).selectedSection, isNull);
+    expect(_painter(tester).sections, isEmpty);
   });
 
   testWidgets('full screen: layers change and stay after leaving',
@@ -241,10 +241,10 @@ void main() {
   testWidgets('full screen controls read in Arabic', (tester) async {
     await openFullScreen(tester, locale: const Locale('ar'));
     expect(find.text('جميع الأقسام الـ 12'), findsWidgets);
-    await tester.tap(find.byKey(const Key('fullscreen-map-section')));
+    await tester.tap(find.byKey(const Key('map-section-chip')));
     await tester.pumpAndSettle();
     expect(find.text('اختر قسمًا'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('fullscreen-section-B')));
+    await tester.tap(find.byKey(const Key('map-section-B')));
     await tester.pumpAndSettle();
     expect(find.byTooltip('عرض المزرعة كلها'), findsOneWidget);
   });

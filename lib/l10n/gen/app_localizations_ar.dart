@@ -2675,41 +2675,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get unableReasonIncorrectIssue => 'يُشتبه أن المشكلة غير صحيحة';
 
   @override
-  String mapActiveIssueFilter(int count) {
-    return 'المشكلات النشطة ($count)';
-  }
-
-  @override
-  String get mapShowIssueMatchesOnly => 'إظهار الأشجار المطابقة فقط';
-
-  @override
-  String mapActiveIssueMatched(int matched, int total) {
-    return 'المشكلات النشطة: $matched من $total شجرة';
-  }
-
-  @override
-  String mapIssueFilterMatches(int trees, int issues) {
-    String _temp0 = intl.Intl.pluralLogic(
-      trees,
-      locale: localeName,
-      other: '$trees شجرة مطابقة',
-      few: '$trees أشجار مطابقة',
-      two: 'شجرتان مطابقتان',
-      one: 'شجرة واحدة مطابقة',
-      zero: 'لا توجد أشجار مطابقة',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      issues,
-      locale: localeName,
-      other: '$issues مشكلة',
-      few: '$issues مشكلات',
-      two: 'مشكلتان',
-      one: 'مشكلة واحدة',
-    );
-    return '$_temp0 · $_temp1';
-  }
-
-  @override
   String mapIssueFilterShow(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2727,11 +2692,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get mapIssueFilterNoneIsAll => 'اترك الكل بلا اختيار لإظهار الجميع.';
 
   @override
-  String mapIssueFilters(int count) {
-    return 'عوامل التصفية ($count)';
-  }
-
-  @override
   String mapIssueTreeSemantics(String tree, int count, String severity) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2743,10 +2703,59 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get mapIssueFiltersTitle => 'تصفية مشكلات الخريطة';
+  String get mapIssueStatusFilter => 'حالة المشكلة';
 
   @override
-  String get mapIssueStatusFilter => 'حالة المشكلة';
+  String get mapColorByIssues => 'المشكلات';
+
+  @override
+  String get mapLegendNoIssue => 'بلا مشكلة نشطة';
+
+  @override
+  String get mapFilters => 'تصفية';
+
+  @override
+  String get mapFiltersTitle => 'تصفية الخريطة';
+
+  @override
+  String get mapFilterWithIssues => 'بها مشكلة نشطة';
+
+  @override
+  String get mapFilterHideOthers => 'إخفاء الأشجار غير المطابقة';
+
+  @override
+  String mapFilterTreesMatch(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count شجرة مطابقة',
+      few: '$count أشجار مطابقة',
+      two: 'شجرتان مطابقتان',
+      one: 'شجرة واحدة مطابقة',
+      zero: 'لا توجد أشجار مطابقة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mapFilterGroupCount(String group, int count) {
+    return '$group ($count)';
+  }
+
+  @override
+  String mapSectionsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count قسمًا',
+      few: '$count أقسام',
+      two: 'قسمان',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mapSectionActions => 'إجراءات';
 
   @override
   String mapIssueLayerSemantics(int trees, int issues) {

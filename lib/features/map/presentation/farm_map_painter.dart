@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' show PointMode;
 
 import 'package:al_wahat_farm_flutter/app/theme/app_tokens.dart';
@@ -11,6 +10,7 @@ import 'package:al_wahat_farm_flutter/features/map/domain/map_projection.dart';
 import 'package:al_wahat_farm_flutter/features/map/domain/projected_map.dart';
 import 'package:al_wahat_farm_flutter/features/planting_pits/domain/planting_pit.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/label_cache.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
@@ -22,7 +22,11 @@ enum MapColorBy {
   health,
 
   /// How well trees are growing (TREES_AND_WALK_PLAN.md).
-  grade;
+  grade,
+
+  /// Trees with an active issue in its severity colour, the rest grey
+  /// (MAP_FILTERS_PLAN.md).
+  issues;
 
   String get storageValue => name;
 
@@ -34,7 +38,7 @@ enum MapColorBy {
 class FarmMapPainter extends CustomPainter {
   const FarmMapPainter({
     required this.map,
-    required this.selectedSection,
+    this.sections = const <String>{},
     required this.selectedTreeId,
     required this.plantingPits,
     required this.selectedPlantingPitId,
@@ -52,14 +56,18 @@ class FarmMapPainter extends CustomPainter {
     this.issueMarkers,
     this.issueSemanticLabels,
     this.issueSemanticsTextDirection = TextDirection.ltr,
-    this.showIssueMatchesOnly = false,
+    this.matchingTreeIds,
+    this.hideUnmatched = false,
     this.zoom = 1,
     this.colorBy = MapColorBy.zone,
     this.now,
   });
 
   final ProjectedFarmMap map;
-  final String? selectedSection;
+
+  /// The chosen sections; the others recede and their trees and pits go.
+  /// Empty: the whole farm.
+  final Set<String> sections;
   final String? selectedTreeId;
   final List<ProjectedPlantingPit> plantingPits;
   final String? selectedPlantingPitId;
@@ -84,7 +92,11 @@ class FarmMapPainter extends CustomPainter {
   final Map<String, FarmMapIssueMarker>? issueMarkers;
   final Map<String, String>? issueSemanticLabels;
   final TextDirection issueSemanticsTextDirection;
-  final bool showIssueMatchesOnly;
+
+  /// The trees the map's filter keeps (null: all). The others are faded,
+  /// or left out with [hideUnmatched].
+  final Set<String>? matchingTreeIds;
+  final bool hideUnmatched;
 
   /// Screen pixels per canvas unit, in steps (see [FarmMapSizes.step]).
   final double zoom;
@@ -125,6 +137,9 @@ class FarmMapPainter extends CustomPainter {
         return status.visual.color;
       case MapColorBy.grade:
         return tree.grade?.visual.color ?? MapPalettes.notChecked;
+      case MapColorBy.issues:
+        // Trees with an issue take its severity colour from issueMarkers.
+        return MapPalettes.notChecked;
     }
   }
 
@@ -234,8 +249,7 @@ class FarmMapPainter extends CustomPainter {
 
   void _drawSections(Canvas canvas) {
     for (final section in map.sections) {
-      final dim =
-          selectedSection != null && selectedSection != section.section.id;
+      final dim = _dimmed(section.section.id);
       final fill = section.section.planted
           ? const Color(0x99DDE2BB)
           : const Color(0xA3F5EBD0);
@@ -314,18 +328,16 @@ class FarmMapPainter extends CustomPainter {
           branch.line.zoneUuid != null &&
           highlightZoneUuids!.contains(branch.line.zoneUuid);
       final dim = zoneMode ? !inZone : _dimmed(branch.line.section);
-      final color = (branch.line.color ?? AppColors.waterSubmain)
-          .withOpacity(dim
+      final color =
+          (branch.line.color ?? AppColors.waterSubmain).withOpacity(dim
               ? 0.12
               : inZone
                   ? 1
                   : 0.8);
       final width = inZone ? sizes.stroke(2.4, 3.2) : sizes.stroke(1.1, 1.6);
-      (branches[(color, width)] ??= Path())
-          .addPolygon(branch.points, false);
+      (branches[(color, width)] ??= Path()).addPolygon(branch.points, false);
     }
-    for (final MapEntry(key: (color, width), value: path)
-        in branches.entries) {
+    for (final MapEntry(key: (color, width), value: path) in branches.entries) {
       canvas.drawPath(
         path,
         Paint()
@@ -486,7 +498,33 @@ class FarmMapPainter extends CustomPainter {
   /// Section-scoped dimming for network features (features with no section,
   /// like mainline hardware, stay visible when a section is selected).
   bool _dimmed(String? section) =>
-      selectedSection != null && section != null && section != selectedSection;
+      sections.isNotEmpty && section != null && !sections.contains(section);
+
+  /// The section whose label card is at [point] (map units) with the camera
+  /// at [scale], when labels show; tapping one chooses that section. Small
+  /// cards answer to at least a 40 px touch.
+  static String? sectionLabelAt(
+    ProjectedFarmMap map,
+    Offset point,
+    double scale,
+  ) {
+    final sizes = FarmMapSizes(
+      zoom: FarmMapSizes.step(scale),
+      treeGap: FarmMapSizes.treeGapFor(map),
+    );
+    if (!sizes.showSectionLabels) return null;
+    final k = sizes.labelScale;
+    final touch = 40 / scale;
+    for (final section in map.sections) {
+      final rect = Rect.fromCenter(
+        center: section.label,
+        width: math.max(44 * k, touch),
+        height: math.max(34 * k, touch),
+      );
+      if (rect.contains(point)) return section.section.id;
+    }
+    return null;
+  }
 
   void _drawUtilities(Canvas canvas) {
     final sizes = _sizes;
@@ -529,9 +567,7 @@ class FarmMapPainter extends CustomPainter {
     if (!sizes.showSectionLabels) return;
     final k = sizes.labelScale;
     for (final section in map.sections) {
-      final dim =
-          selectedSection != null && selectedSection != section.section.id;
-      if (dim) continue;
+      if (_dimmed(section.section.id)) continue;
       final rect = Rect.fromCenter(
         center: section.label,
         width: 44 * k,
@@ -577,15 +613,14 @@ class FarmMapPainter extends CustomPainter {
     final labelsOnTop = <void Function()>[];
     for (final projected in map.trees) {
       if (!_wanted(cull, projected.point)) continue;
-      if (selectedSection != null &&
-          projected.tree.section != selectedSection) {
-        continue;
-      }
+      if (_dimmed(projected.tree.section)) continue;
       final selected = projected.tree.id == selectedTreeId;
-      final issueMode = issueMarkers != null;
-      final marker = issueMarkers?[projected.tree.id];
+      final unmatched = !(matchingTreeIds?.contains(projected.tree.id) ?? true);
+      if (unmatched && hideUnmatched && !selected) continue;
+      final markers =
+          colorBy == MapColorBy.issues && !unmatched ? issueMarkers : null;
+      final marker = markers?[projected.tree.id];
       final hasIssue = marker != null;
-      if (issueMode && showIssueMatchesOnly && !hasIssue && !selected) continue;
       final outsideZone = highlightZoneUuids != null &&
           !highlightZoneUuids!.contains(projected.tree.zoneId);
       final treeColor = treeColorFor(projected.tree, colorBy, map, now: now);
@@ -598,7 +633,7 @@ class FarmMapPainter extends CustomPainter {
               : sizes.treeRadius;
       final fill = hasIssue
           ? marker.color
-          : outsideZone || issueMode
+          : outsideZone || unmatched
               ? treeColor.withOpacity(0.15)
               : treeColor;
       if (selected) {
@@ -621,7 +656,7 @@ class FarmMapPainter extends CustomPainter {
               Colors.white,
             ));
       }
-      if (sizes.showTreeNumbers && !(outsideZone || (issueMode && !hasIssue))) {
+      if (sizes.showTreeNumbers && !(outsideZone || unmatched)) {
         final label = treeLabelNumber(projected.tree.code);
         if (label != null) {
           labelsOnTop.add(() => _treeNumber(canvas, label, projected, radius));
@@ -693,9 +728,7 @@ class FarmMapPainter extends CustomPainter {
     final planned = _Dots();
     for (final projected in plantingPits) {
       if (!_wanted(cull, projected.point)) continue;
-      if (selectedSection != null && projected.sectionCode != selectedSection) {
-        continue;
-      }
+      if (_dimmed(projected.sectionCode)) continue;
       final selected = projected.pit.id == selectedPlantingPitId;
       final color = switch (projected.pit.status) {
         PlantingPitStatus.planned => const Color(0xFF7E745E),
@@ -829,7 +862,7 @@ class FarmMapPainter extends CustomPainter {
   /// (TiledMapLayer) stay valid across zoom steps otherwise.
   bool drawsDifferentlyFrom(FarmMapPainter oldDelegate) =>
       oldDelegate.map != map ||
-      oldDelegate.selectedSection != selectedSection ||
+      !setEquals(oldDelegate.sections, sections) ||
       oldDelegate.selectedTreeId != selectedTreeId ||
       oldDelegate.plantingPits != plantingPits ||
       oldDelegate.selectedPlantingPitId != selectedPlantingPitId ||
@@ -845,7 +878,8 @@ class FarmMapPainter extends CustomPainter {
       oldDelegate.highlightSubmains != highlightSubmains ||
       oldDelegate.highlightLine != highlightLine ||
       oldDelegate.issueMarkers != issueMarkers ||
-      oldDelegate.showIssueMatchesOnly != showIssueMatchesOnly ||
+      oldDelegate.matchingTreeIds != matchingTreeIds ||
+      oldDelegate.hideUnmatched != hideUnmatched ||
       oldDelegate.colorBy != colorBy ||
       oldDelegate.now != now;
 

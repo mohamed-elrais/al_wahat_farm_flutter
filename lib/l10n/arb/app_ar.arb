@@ -1123,23 +1123,21 @@
   "unableReasonEquipment": "المعدات غير متاحة",
   "unableReasonInaccessible": "لا يمكن الوصول إلى الشجرة",
   "unableReasonIncorrectIssue": "يُشتبه أن المشكلة غير صحيحة",
-  "mapActiveIssueFilter": "المشكلات النشطة ({count})",
-  "@mapActiveIssueFilter": {
-    "placeholders": {"count": {"type": "int"}}
-  },
-  "mapShowIssueMatchesOnly": "إظهار الأشجار المطابقة فقط",
-  "mapActiveIssueMatched": "المشكلات النشطة: {matched} من {total} شجرة",
-  "mapIssueFilterMatches": "{trees, plural, =0{لا توجد أشجار مطابقة} =1{شجرة واحدة مطابقة} =2{شجرتان مطابقتان} few{{trees} أشجار مطابقة} other{{trees} شجرة مطابقة}} · {issues, plural, =1{مشكلة واحدة} =2{مشكلتان} few{{issues} مشكلات} other{{issues} مشكلة}}",
   "mapIssueFilterShow": "{count, plural, =0{لا أشجار للعرض} =1{عرض شجرة واحدة} =2{عرض شجرتين} few{عرض {count} أشجار} other{عرض {count} شجرة}}",
   "mapIssueFilterNoneIsAll": "اترك الكل بلا اختيار لإظهار الجميع.",
-  "mapIssueFilters": "عوامل التصفية ({count})",
   "mapIssueTreeSemantics": "الشجرة {tree}، {count, plural, =1{مشكلة نشطة واحدة} other{{count} مشكلات نشطة}}، أعلى خطورة {severity}",
   "@mapIssueTreeSemantics": {"placeholders": {"tree": {"type": "String"}, "count": {"type": "int"}, "severity": {"type": "String"}}},
-  "@mapIssueFilters": {
-    "placeholders": {"count": {"type": "int"}}
-  },
-  "mapIssueFiltersTitle": "تصفية مشكلات الخريطة",
   "mapIssueStatusFilter": "حالة المشكلة",
+  "mapColorByIssues": "المشكلات",
+  "mapLegendNoIssue": "بلا مشكلة نشطة",
+  "mapFilters": "تصفية",
+  "mapFiltersTitle": "تصفية الخريطة",
+  "mapFilterWithIssues": "بها مشكلة نشطة",
+  "mapFilterHideOthers": "إخفاء الأشجار غير المطابقة",
+  "mapFilterTreesMatch": "{count, plural, =0{لا توجد أشجار مطابقة} =1{شجرة واحدة مطابقة} =2{شجرتان مطابقتان} few{{count} أشجار مطابقة} other{{count} شجرة مطابقة}}",
+  "mapFilterGroupCount": "{group} ({count})",
+  "mapSectionsCount": "{count, plural, =2{قسمان} few{{count} أقسام} other{{count} قسمًا}}",
+  "mapSectionActions": "إجراءات",
   "mapIssueLayerSemantics": "طبقة المشكلات: {trees} شجرة مطابقة بها {issues} مشكلة نشطة",
   "@mapIssueLayerSemantics": {
     "placeholders": {

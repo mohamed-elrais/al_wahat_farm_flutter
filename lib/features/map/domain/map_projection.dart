@@ -76,6 +76,7 @@ class ProjectedTreeIndex {
     Offset point, {
     required double tolerance,
     String? section,
+    Set<String> sections = const <String>{},
   }) {
     final radius = (tolerance / cellSize).ceil();
     final origin = _cell(point);
@@ -85,6 +86,10 @@ class ProjectedTreeIndex {
       for (var y = origin.$2 - radius; y <= origin.$2 + radius; y++) {
         for (final candidate in _cells[(x, y)] ?? const <ProjectedTree>[]) {
           if (section != null && candidate.tree.section != section) continue;
+          if (sections.isNotEmpty &&
+              !sections.contains(candidate.tree.section)) {
+            continue;
+          }
           final delta = candidate.point - point;
           final distance = delta.distanceSquared;
           if (distance < bestDistance ||

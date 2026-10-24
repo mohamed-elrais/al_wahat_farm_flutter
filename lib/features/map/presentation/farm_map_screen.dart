@@ -16,6 +16,7 @@ import 'package:al_wahat_farm_flutter/features/farm/domain/farm_hierarchy.dart';
 import 'package:al_wahat_farm_flutter/features/farm/presentation/farm_hierarchy_gate.dart';
 import 'package:al_wahat_farm_flutter/features/map/data/map_asset_repository.dart';
 import 'package:al_wahat_farm_flutter/features/map/domain/farm_map_data.dart';
+import 'package:al_wahat_farm_flutter/features/map/domain/map_filter.dart';
 import 'package:al_wahat_farm_flutter/features/map/domain/map_projection.dart';
 import 'package:al_wahat_farm_flutter/features/map/domain/projected_map.dart';
 import 'package:al_wahat_farm_flutter/features/map/domain/tree_reconciliation.dart';
@@ -60,8 +61,8 @@ class FarmMapScreen extends StatefulWidget {
   /// a graceful no-op.
   final String? focus;
 
-  /// Opens with the active-issue layer on (`/map?issues=1`, from the
-  /// dashboard).
+  /// Opens coloured by issues (`/map?issues=1`, from the dashboard), without
+  /// changing the colour remembered on the device.
   final bool showIssues;
 
   @override
@@ -71,7 +72,9 @@ class FarmMapScreen extends StatefulWidget {
 class _FarmMapScreenState extends State<FarmMapScreen> {
   late final Future<ProjectedFarmMap> _map;
   final _transformation = TransformationController();
-  String? _section;
+
+  /// Which trees show (MAP_FILTERS_PLAN.md); sections choose where.
+  MapFilter _filter = MapFilter.none;
   FarmTree? _selectedTree;
   PlantingPit? _selectedPlantingPit;
   NetworkValve? _selectedValve;
@@ -82,21 +85,22 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
   bool _valves = true;
   bool _flushValves = false;
   bool _waterSupply = false;
-  bool _issueFilter = false;
-  bool _showIssueMatchesOnly = false;
 
   /// What trees are coloured by; remembered on the device.
   MapColorBy _colorBy = MapColorBy.zone;
   bool _colorByLoaded = false;
+
+  /// Set by the dashboard link: colour by issues this visit, not the
+  /// remembered choice.
+  bool _colorByFromLink = false;
   static const _colorByKey = 'awf_map_color_by';
   late final TreePhotoRepository? _treePhotos =
       widget.treePhotos ?? SupabaseTreePhotoRepository.shared();
 
-  /// Issue filters; an empty set means all (TREES_AND_WALK_PLAN.md).
-  Set<TreeIssueType> _issueTypes = const <TreeIssueType>{};
-  Set<String> _issueSections = const <String>{};
-  IssueSeverity? _issueSeverity;
-  TreeIssueStatus? _issueStatus;
+  List<TreeIssueSummary>? _lastAllIssues;
+  List<TreeIssueSummary> _lastActiveIssues = const <TreeIssueSummary>[];
+  Object? _lastMatchesKey;
+  _MapMatches? _lastMatches;
   ProjectedFarmMap? _lastAssetMap;
   FarmHierarchy? _lastLiveHierarchy;
   ProjectedFarmMap? _lastReconciledMap;
@@ -119,7 +123,7 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
   void initState() {
     super.initState();
     _pendingFocus = widget.focus;
-    _issueFilter = widget.showIssues;
+    if (widget.showIssues) _colorByIssuesFromLink();
     _map = widget.mapFuture ??
         const MapAssetRepository().load().then(ProjectedFarmMap.new);
   }
@@ -131,7 +135,12 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
     if (widget.focus != oldWidget.focus && widget.focus != null) {
       _pendingFocus = widget.focus;
     }
-    if (widget.showIssues && !oldWidget.showIssues) _issueFilter = true;
+    if (widget.showIssues && !oldWidget.showIssues) _colorByIssuesFromLink();
+  }
+
+  void _colorByIssuesFromLink() {
+    _colorBy = MapColorBy.issues;
+    _colorByFromLink = true;
   }
 
   @override
@@ -148,7 +157,9 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
     if (!_colorByLoaded && services != null) {
       _colorByLoaded = true;
       unawaited(services.cacheStore.read(_colorByKey).then((value) {
-        if (mounted) setState(() => _colorBy = MapColorBy.fromStorage(value));
+        if (mounted && !_colorByFromLink) {
+          setState(() => _colorBy = MapColorBy.fromStorage(value));
+        }
       }));
     }
     final notifier = TickerMode.getNotifier(context);
@@ -167,7 +178,7 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
       _selectedTree = null;
       _selectedPlantingPit = null;
       _selectedValve = null;
-      _section = null;
+      _filter = _filter.copyWith(sections: const <String>{});
       _pendingFocus = null;
       _needsRefit = true; // default camera on the next visit
     });
@@ -196,23 +207,12 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
                 FarmHierarchyScope.maybeOf(context)?.hierarchy;
             final map = _effectiveMap(assetMap, liveHierarchy);
             final plantingPits = _projectPlantingPits(map, liveHierarchy);
-            final issueController = IssueWorkspaceScope.maybeOf(context);
-            final allIssues =
-                issueController?.allIssues ?? const <TreeIssueSummary>[];
-            final activeIssueTreeIds =
-                allIssues.map((issue) => issue.treeId).toSet();
-            final matchingIssues = _matchingIssues(allIssues);
-            final issueMarkers =
-                _issueFilter ? _issueMarkers(matchingIssues) : null;
-            final pitCountsBySection = <String, int>{};
-            for (final projected in plantingPits) {
-              if (projected.pit.status == PlantingPitStatus.cancelled) continue;
-              pitCountsBySection.update(
-                projected.sectionCode,
-                (count) => count + 1,
-                ifAbsent: () => 1,
-              );
-            }
+            final matches = _matches(
+              map,
+              IssueWorkspaceScope.maybeOf(context)?.allIssues ??
+                  const <TreeIssueSummary>[],
+            );
+            final pitCounts = _pitCounts(plantingPits);
             final manager = OperationalContextScope.maybeOf(context)
                     ?.selectedMembership
                     .role
@@ -246,7 +246,7 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
                   map: map,
                   transformation: _transformation,
                   location: _location,
-                  section: _section,
+                  sections: _filter.sections,
                   selectedTree: _selectedTree,
                   plantingPits: plantingPits,
                   selectedPlantingPit: _selectedPlantingPit,
@@ -254,16 +254,17 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
                   highlightZones: highlights.zones,
                   highlightSubmains: highlights.submains,
                   highlightLine: highlights.line,
-                  issueMarkers: issueMarkers,
+                  issueMarkers: matches.markers,
                   issueSemanticLabels:
-                      _issueSemanticLabels(context, map, issueMarkers),
-                  issueSemanticsLabel: issueMarkers == null
+                      _issueSemanticLabels(context, map, matches.markers),
+                  issueSemanticsLabel: matches.markers == null
                       ? null
                       : context.l10n.mapIssueLayerSemantics(
-                          issueMarkers.length,
-                          matchingIssues.length,
+                          matches.markers!.length,
+                          matches.issues.length,
                         ),
-                  showIssueMatchesOnly: _showIssueMatchesOnly,
+                  matchingTreeIds: matches.trees,
+                  hideUnmatched: _filter.hideOthers,
                   showTrees: _trees,
                   showPlantingPits: _plantingPits,
                   showIrrigation: _irrigation,
@@ -275,6 +276,8 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
                   onTapTree: (tree) => _selectTree(tree),
                   onTapPlantingPit: (pit) => _selectPlantingPit(pit),
                   onTapValve: (valve) => _selectValve(map, valve),
+                  onTapSection: (section) =>
+                      _showSection(map, section, constraints.biggest),
                   onTapMiss: () {
                     if (_selectedValve != null) {
                       setState(() => _selectedValve = null);
@@ -293,9 +296,13 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
                       _MapHeader(
                         map: map,
                         section: _section,
-                        plantingPitCount: _section == null
-                            ? 0
-                            : pitCountsBySection[_section] ?? 0,
+                        plantingPitCount:
+                            _section == null ? 0 : pitCounts[_section] ?? 0,
+                        filterCount: _filter.count,
+                        onFilters: () => _showFilters(
+                          map: map,
+                          viewport: constraints.biggest,
+                        ),
                         trees: _trees,
                         plantingPits: _plantingPits,
                         irrigation: _irrigation,
@@ -320,77 +327,13 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
                             setState(() => _waterSupply = value),
                       ),
                       const SizedBox(height: 8),
-                      _SectionFilter(
-                        sections: map.data.sections,
-                        plantingPitCounts: pitCountsBySection,
-                        selected: _section,
-                        onSelected: (section) {
-                          setState(() {
-                            _section = section;
-                            _selectedTree = null;
-                            _selectedPlantingPit = null;
-                          });
-                          _fit(map, section, constraints.biggest);
-                        },
+                      _FilterBar(
+                        host: this,
+                        map: map,
+                        pitCounts: pitCounts,
+                        viewport: constraints.biggest,
+                        onChanged: () {},
                       ),
-                      if (activeIssueTreeIds.isNotEmpty) ...<Widget>[
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: <Widget>[
-                            FilterChip(
-                              key: const Key('map-active-issue-layer'),
-                              selected: _issueFilter,
-                              avatar: const Icon(
-                                Icons.report_problem_outlined,
-                                size: 18,
-                              ),
-                              label: Text(_issueChipLabel(allIssues)),
-                              onSelected: (value) => setState(() {
-                                _issueFilter = value;
-                                if (!value) _showIssueMatchesOnly = false;
-                              }),
-                            ),
-                            if (_issueFilter)
-                              OutlinedButton.icon(
-                                key: const Key('map-issue-filters'),
-                                onPressed: () => _showIssueFilters(
-                                  map: map,
-                                  viewport: constraints.biggest,
-                                ),
-                                icon: const Icon(Icons.tune, size: 18),
-                                label: Text(context.l10n.mapIssueFilters(
-                                  _activeIssueFilterCount,
-                                )),
-                              ),
-                          ],
-                        ),
-                      ],
-                      if (manager && _liveSectionFor(_section) != null) ...[
-                        const SizedBox(height: 8),
-                        _SectionActions(
-                          createTaskLabel:
-                              context.l10n.mapCreateTaskForSection(_section!),
-                          createInspectionLabel:
-                              context.l10n.inspectionCreateForSection(
-                            _section!,
-                          ),
-                          addPitLabel:
-                              context.l10n.plantingPitAddForSection(_section!),
-                          onCreateTask: () => context.go(
-                            '/tasks/create?sectionId='
-                            '${_liveSectionFor(_section)!.id}',
-                          ),
-                          onAddPit: () => _showCreatePlantingPit(
-                            _liveSectionFor(_section)!,
-                          ),
-                          onCreateInspection: () => context.go(
-                            '/tasks/create-inspection?sectionId='
-                            '${_liveSectionFor(_section)!.id}',
-                          ),
-                        ),
-                      ],
                       if (showDataWarning) ...<Widget>[
                         const SizedBox(height: 8),
                         _DiscrepancyBanner(result: _composition!),
@@ -533,7 +476,6 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
     setState(() {
       _selectedTree = tree;
       _selectedPlantingPit = null;
-      _section = tree.section;
     });
     final hierarchy = FarmHierarchyScope.maybeOf(context)?.hierarchy;
     final operational = OperationalContextScope.maybeOf(context);
@@ -625,20 +567,46 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
     );
   }
 
-  /// The sections the issue filter covers: the chosen ones, else the
-  /// map's selected section; empty means the whole farm.
-  Set<String> get _filterSections => _issueSections.isNotEmpty
-      ? _issueSections
-      : <String>{if (_section != null) _section!};
+  /// The one chosen section, or null for the whole farm or several.
+  String? get _section => _filter.section;
 
-  List<TreeIssueSummary> _matchingIssues(List<TreeIssueSummary> issues) =>
-      matchingMapIssues(
-        issues,
-        types: _issueTypes,
-        severity: _issueSeverity,
-        status: _issueStatus,
-        sections: _filterSections,
-      );
+  /// Open and in-review issues; the loaded list also holds history.
+  List<TreeIssueSummary> _activeIssues(List<TreeIssueSummary> all) {
+    if (!identical(all, _lastAllIssues)) {
+      _lastAllIssues = all;
+      _lastActiveIssues =
+          all.where((issue) => issue.isActive).toList(growable: false);
+    }
+    return _lastActiveIssues;
+  }
+
+  /// What the filter keeps, worked out again only when something it reads
+  /// changes: new sets make the web map redraw all its tiles.
+  _MapMatches _matches(ProjectedFarmMap map, List<TreeIssueSummary> all) {
+    final active = _activeIssues(all);
+    final byIssues = _colorBy == MapColorBy.issues;
+    final key = (map, active, _filter, byIssues);
+    if (key == _lastMatchesKey) return _lastMatches!;
+    final issues = _filter.matchingIssues(active);
+    final matches = (
+      trees: _filter.matchingTrees(map.data.trees, active),
+      markers: byIssues ? _issueMarkers(issues) : null,
+      issues: issues,
+    );
+    _lastMatchesKey = key;
+    _lastMatches = matches;
+    return matches;
+  }
+
+  Map<String, int> _pitCounts(List<ProjectedPlantingPit> pits) {
+    final counts = <String, int>{};
+    for (final projected in pits) {
+      if (projected.pit.status == PlantingPitStatus.cancelled) continue;
+      counts.update(projected.sectionCode, (count) => count + 1,
+          ifAbsent: () => 1);
+    }
+    return counts;
+  }
 
   Map<String, FarmMapIssueMarker> _issueMarkers(
     List<TreeIssueSummary> issues,
@@ -660,79 +628,51 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
   IssueSeverity _moreSevere(IssueSeverity left, IssueSeverity right) =>
       left.index >= right.index ? left : right;
 
-  int get _activeIssueFilterCount => <bool>[
-        _issueTypes.isNotEmpty,
-        _issueSeverity != null,
-        _issueStatus != null,
-        _filterSections.isNotEmpty,
-      ].where((on) => on).length;
+  void _setFilter(MapFilter filter) => setState(() => _filter = filter);
 
-  /// The chip's text: every active-issue tree, or how many of them match
-  /// when a filter is on.
-  String _issueChipLabel(List<TreeIssueSummary> all) {
-    final l10n = context.l10n;
-    final total = all.map((issue) => issue.treeId).toSet().length;
-    if (!_issueFilter || _activeIssueFilterCount == 0) {
-      return l10n.mapActiveIssueFilter(total);
-    }
-    final matched =
-        _matchingIssues(all).map((issue) => issue.treeId).toSet().length;
-    return l10n.mapActiveIssueMatched(matched, total);
-  }
-
-  Future<void> _showIssueFilters({
+  Future<void> _showFilters({
     BuildContext? presentationContext,
     required ProjectedFarmMap map,
     required Size viewport,
   }) async {
-    final issues = IssueWorkspaceScope.maybeOf(context)?.allIssues ??
-        const <TreeIssueSummary>[];
-    final result = await showModalBottomSheet<_MapIssueFilterSelection>(
+    final issues = _activeIssues(
+      IssueWorkspaceScope.maybeOf(context)?.allIssues ??
+          const <TreeIssueSummary>[],
+    );
+    final result = await showModalBottomSheet<MapFilter>(
       context: presentationContext ?? context,
       useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _MapIssueFiltersSheet(
-        selection: _MapIssueFilterSelection(
-          types: _issueTypes,
-          severity: _issueSeverity,
-          status: _issueStatus,
-          sections: _filterSections,
-          matchesOnly: _showIssueMatchesOnly,
-        ),
+      builder: (_) => _MapFilterSheet(
+        filter: _filter,
         sections: map.data.sections
             .map((section) => section.id)
             .toList(growable: false),
+        trees: map.data.trees,
         issues: issues,
       ),
     );
     if (result == null || !mounted) return;
     setState(() {
-      _issueFilter = true;
-      _issueTypes = result.types;
-      _issueSeverity = result.severity;
-      _issueStatus = result.status;
-      _issueSections = result.sections;
-      // One section is also the map's section, as before; several or none
-      // show the whole farm.
-      _section = result.sections.length == 1 ? result.sections.single : null;
+      _filter = result;
       _selectedTree = null;
       _selectedPlantingPit = null;
-      _showIssueMatchesOnly = result.matchesOnly;
     });
-    _fitIssues(map, _matchingIssues(issues), viewport);
+    _fitFilter(map, result, issues, viewport);
   }
 
-  /// Fits the trees that match the filter, else the chosen sections.
-  void _fitIssues(
+  /// Fits the trees the filter keeps, else its sections, else the farm.
+  void _fitFilter(
     ProjectedFarmMap map,
-    List<TreeIssueSummary> matching,
+    MapFilter filter,
+    List<TreeIssueSummary> issues,
     Size viewport,
   ) {
-    final treeIds = matching.map((issue) => issue.treeId).toSet();
+    final treeIds = filter.matchingTrees(map.data.trees, issues);
     final points = <Offset>[
       for (final projected in map.trees)
-        if (treeIds.contains(projected.tree.id)) projected.point,
+        if (treeIds?.contains(projected.tree.id) ?? false) projected.point,
     ];
     if (points.isNotEmpty) {
       var rect = Rect.fromPoints(points.first, points.first);
@@ -744,11 +684,9 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
       _fitRect(rect.inflate(pad), viewport);
       return;
     }
-    final sections = _filterSections;
-    if (sections.length == 1) {
-      _fit(map, sections.single, viewport);
-    } else if (sections.isEmpty) {
-      _fit(map, null, viewport);
+    final sections = filter.sections;
+    if (sections.length <= 1) {
+      _fit(map, filter.section, viewport);
     } else {
       _fitRect(
         map.sections
@@ -760,6 +698,84 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
     }
   }
 
+  /// The list of sections, with tree and pit counts; picking one shows it.
+  Future<void> _chooseSection(
+    BuildContext context,
+    ProjectedFarmMap map,
+    Map<String, int> pitCounts,
+    Size viewport,
+  ) async {
+    final l10n = context.l10n;
+    // Wrapped so "All" (null) can be told apart from closing the sheet.
+    final picked = await showModalBottomSheet<(String?,)>(
+      context: context,
+      useRootNavigator: true,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.8,
+          ),
+          child: ListView(
+            key: const Key('map-section-list'),
+            shrinkWrap: true,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Text(
+                  l10n.mapChooseSection,
+                  style: Theme.of(sheetContext).textTheme.titleMedium,
+                ),
+              ),
+              for (final section in <FarmSectionGeometry?>[
+                null,
+                ...map.data.sections,
+              ])
+                ListTile(
+                  key: Key('map-section-${section?.id ?? 'all'}'),
+                  leading: const Icon(Icons.grid_view_outlined),
+                  title: Text(
+                    section == null
+                        ? l10n.mapAllSections
+                        : l10n.mapSectionName(section.id),
+                  ),
+                  subtitle: section == null
+                      ? null
+                      : _SectionCounts(
+                          treeCount: section.treeCount,
+                          pitCount: pitCounts[section.id] ?? 0,
+                        ),
+                  trailing: (section == null
+                          ? _filter.sections.isEmpty
+                          : _section == section.id)
+                      ? const Icon(Icons.check, color: AppColors.green)
+                      : null,
+                  onTap: () => Navigator.of(sheetContext).pop((section?.id,)),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    _showSection(map, picked.$1, viewport);
+  }
+
+  /// Managers' actions for the chosen section, from the filter line.
+  void _sectionAction(_SectionAction action, FarmSection section) {
+    switch (action) {
+      case _SectionAction.createTask:
+        _leaveFullScreenIfOpen();
+        context.go('/tasks/create?sectionId=${section.id}');
+      case _SectionAction.createInspection:
+        _leaveFullScreenIfOpen();
+        context.go('/tasks/create-inspection?sectionId=${section.id}');
+      case _SectionAction.addPit:
+        _showCreatePlantingPit(section);
+    }
+  }
+
   void _selectPlantingPit(
     ProjectedPlantingPit projected, {
     BuildContext? presentationContext,
@@ -767,7 +783,6 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
     setState(() {
       _selectedPlantingPit = projected.pit;
       _selectedTree = null;
-      _section = projected.sectionCode;
     });
     final canManage = OperationalContextScope.maybeOf(context)
             ?.selectedMembership
@@ -968,7 +983,7 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
 
   void _fitSection(ProjectedFarmMap map, String section, Size viewport) {
     if (!map.data.sections.any((item) => item.id == section)) return;
-    setState(() => _section = section);
+    setState(() => _filter = _filter.copyWith(sections: <String>{section}));
     _fit(map, section, viewport);
   }
 
@@ -1009,7 +1024,10 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
   }
 
   void _setColorBy(MapColorBy mode) {
-    setState(() => _colorBy = mode);
+    setState(() {
+      _colorBy = mode;
+      _colorByFromLink = false;
+    });
     unawaited(
       AppServicesScope.maybeOf(context)
               ?.cacheStore
@@ -1042,7 +1060,9 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
   /// valve selection.
   void _showSection(ProjectedFarmMap map, String? section, Size viewport) {
     setState(() {
-      _section = section;
+      _filter = _filter.copyWith(
+        sections: section == null ? const <String>{} : <String>{section},
+      );
       _selectedTree = null;
       _selectedPlantingPit = null;
       _selectedValve = null;
@@ -1259,82 +1279,94 @@ class _DiscrepancyBanner extends StatelessWidget {
   }
 }
 
-/// The issues the map's filters keep. An empty [types] or [sections] set
-/// means all.
-List<TreeIssueSummary> matchingMapIssues(
-  List<TreeIssueSummary> issues, {
-  required Set<TreeIssueType> types,
-  required IssueSeverity? severity,
-  required TreeIssueStatus? status,
-  required Set<String> sections,
-}) =>
-    issues
-        .where((issue) =>
-            (types.isEmpty || types.contains(issue.type)) &&
-            (severity == null || issue.severity == severity) &&
-            (status == null || issue.status == status) &&
-            (sections.isEmpty || sections.contains(issue.sectionCode)))
-        .toList(growable: false);
+/// What the map's filter keeps: the matching trees (null: all), the issue
+/// markers when coloured by issues, and the issues that count.
+typedef _MapMatches = ({
+  Set<String>? trees,
+  Map<String, FarmMapIssueMarker>? markers,
+  List<TreeIssueSummary> issues,
+});
 
-class _MapIssueFilterSelection {
-  const _MapIssueFilterSelection({
-    required this.types,
-    required this.severity,
-    required this.status,
+enum _SectionAction { createTask, createInspection, addPit }
+
+/// Health statuses a tree can have on the map: inactive trees aren't drawn
+/// and damage is no longer reported.
+final _mapHealthChoices = <TreeHealthStatus>[
+  for (final status in TreeHealthStatus.values)
+    if (status != TreeHealthStatus.inactive &&
+        status != TreeHealthStatus.damaged)
+      status,
+];
+
+/// The map's one filter sheet, the same in normal and full screen
+/// (MAP_FILTERS_PLAN.md): sections, health, grade and issues, with a live
+/// count of the trees it keeps.
+class _MapFilterSheet extends StatefulWidget {
+  const _MapFilterSheet({
+    required this.filter,
     required this.sections,
-    required this.matchesOnly,
-  });
-
-  final Set<TreeIssueType> types;
-  final IssueSeverity? severity;
-  final TreeIssueStatus? status;
-  final Set<String> sections;
-  final bool matchesOnly;
-}
-
-class _MapIssueFiltersSheet extends StatefulWidget {
-  const _MapIssueFiltersSheet({
-    required this.selection,
-    required this.sections,
+    required this.trees,
     required this.issues,
   });
 
-  final _MapIssueFilterSelection selection;
+  final MapFilter filter;
   final List<String> sections;
+  final List<FarmTree> trees;
 
-  /// Every active issue, for the live count.
+  /// Active issues, for the live count.
   final List<TreeIssueSummary> issues;
 
   @override
-  State<_MapIssueFiltersSheet> createState() => _MapIssueFiltersSheetState();
+  State<_MapFilterSheet> createState() => _MapFilterSheetState();
 }
 
-class _MapIssueFiltersSheetState extends State<_MapIssueFiltersSheet> {
-  late Set<TreeIssueType> _types = Set.of(widget.selection.types);
-  late IssueSeverity? _severity = widget.selection.severity;
-  late TreeIssueStatus? _status = widget.selection.status;
-  late Set<String> _sections = Set.of(widget.selection.sections);
-  late bool _matchesOnly = widget.selection.matchesOnly;
+class _MapFilterSheetState extends State<_MapFilterSheet> {
+  late MapFilter _filter = widget.filter;
 
-  void _toggle<T>(Set<T> set, T value, bool on) =>
-      setState(() => on ? set.add(value) : set.remove(value));
+  Set<T> _toggled<T>(Set<T> set, T value) => set.contains(value)
+      ? (Set<T>.of(set)..remove(value))
+      : <T>{...set, value};
+
+  void _change(MapFilter filter) => setState(() => _filter = filter);
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final matching = matchingMapIssues(
-      widget.issues,
-      types: _types,
-      severity: _severity,
-      status: _status,
-      sections: _sections,
-    );
-    final trees = matching.map((issue) => issue.treeId).toSet().length;
+    final filter = _filter;
+    final trees = filter.matchingTrees(widget.trees, widget.issues)?.length ??
+        widget.trees.where((tree) => filter.inSections(tree.section)).length;
     Widget heading(String text) => Padding(
-          padding: const EdgeInsets.only(bottom: 6),
+          padding: const EdgeInsets.only(top: 12, bottom: 6),
           child: Text(text, style: theme.textTheme.titleSmall),
         );
+    Widget chips(Key key, List<Widget> children) => Wrap(
+          key: key,
+          spacing: 6,
+          runSpacing: 6,
+          children: children,
+        );
+    Widget chip({
+      required Key key,
+      required bool selected,
+      required Widget label,
+      required VoidCallback onTap,
+      Widget? avatar,
+    }) =>
+        FilterChip(
+          key: key,
+          selected: selected,
+          showCheckmark: avatar == null,
+          avatar: avatar,
+          label: label,
+          onSelected: (_) => onTap(),
+        );
+    // A retired type still shows while chosen, so it can be removed.
+    final types = <TreeIssueType>[
+      ...TreeIssueType.reportable,
+      for (final type in filter.issueTypes)
+        if (!TreeIssueType.reportable.contains(type)) type,
+    ];
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(
@@ -1348,122 +1380,134 @@ class _MapIssueFiltersSheetState extends State<_MapIssueFiltersSheet> {
             maxHeight: MediaQuery.sizeOf(context).height * 0.85,
           ),
           child: WahatCard(
-            key: const Key('map-issue-filters-sheet'),
+            key: const Key('map-filters-sheet'),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                Text(
-                  l10n.mapIssueFiltersTitle,
-                  style: theme.textTheme.titleLarge,
-                ),
+                Text(l10n.mapFiltersTitle, style: theme.textTheme.titleLarge),
                 const SizedBox(height: 2),
                 Text(
                   l10n.mapIssueFilterNoneIsAll,
                   style: theme.textTheme.bodySmall
                       ?.copyWith(color: AppColors.muted),
                 ),
-                const SizedBox(height: 10),
                 Flexible(
                   child: SingleChildScrollView(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
-                        heading(l10n.issueTypeLabel),
-                        Wrap(
-                          key: const Key('map-issue-type-filter'),
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: <Widget>[
-                            for (final type in TreeIssueType.reportable)
-                              FilterChip(
-                                key: Key('map-issue-type-${type.name}'),
-                                selected: _types.contains(type),
-                                showCheckmark: false,
-                                avatar: Icon(
-                                  type.visual.icon,
-                                  size: 18,
-                                  color: type.visual.color,
-                                ),
-                                label: Text(type.localizedLabel(l10n)),
-                                onSelected: (on) => _toggle(_types, type, on),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
                         heading(l10n.treeDetailSection),
-                        Wrap(
-                          key: const Key('map-issue-section-filter'),
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: <Widget>[
-                            for (final section in widget.sections)
-                              FilterChip(
-                                key: Key('map-issue-section-$section'),
-                                selected: _sections.contains(section),
-                                label: Text(l10n.mapSectionName(section)),
-                                onSelected: (on) =>
-                                    _toggle(_sections, section, on),
+                        chips(const Key('map-filter-sections'), <Widget>[
+                          for (final section in widget.sections)
+                            chip(
+                              key: Key('map-filter-section-$section'),
+                              selected: filter.sections.contains(section),
+                              label: Text(section),
+                              onTap: () => _change(filter.copyWith(
+                                sections: _toggled(filter.sections, section),
+                              )),
+                            ),
+                        ]),
+                        heading(l10n.mapColorByHealth),
+                        chips(const Key('map-filter-health'), <Widget>[
+                          for (final status in _mapHealthChoices)
+                            chip(
+                              key: Key('map-filter-health-${status.name}'),
+                              selected: filter.health.contains(status),
+                              avatar: OptionBadge(status.visual, size: 22),
+                              label: Text(status.localizedLabel(l10n)),
+                              onTap: () => _change(filter.copyWith(
+                                health: _toggled(filter.health, status),
+                              )),
+                            ),
+                        ]),
+                        heading(l10n.mapColorByGrade),
+                        chips(const Key('map-filter-grades'), <Widget>[
+                          for (final grade in <TreeGrade?>[
+                            ...TreeGrade.values.reversed,
+                            null,
+                          ])
+                            chip(
+                              key: Key(
+                                'map-filter-grade-${grade?.name ?? 'none'}',
                               ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        DropdownButtonFormField<IssueSeverity?>(
-                          key: const Key('map-issue-severity-filter'),
-                          value: _severity,
-                          isExpanded: true,
-                          decoration: InputDecoration(
-                              labelText: l10n.issueSeverityLabel),
-                          items: <DropdownMenuItem<IssueSeverity?>>[
-                            DropdownMenuItem(
-                                value: null, child: Text(l10n.commonAll)),
-                            for (final severity in IssueSeverity.values)
-                              DropdownMenuItem(
-                                value: severity,
-                                child: BarsLabel(
-                                  severity.visual,
-                                  severity.localizedLabel(l10n),
-                                  fontSize: 14,
-                                ),
+                              selected: filter.grades.contains(grade),
+                              avatar: grade == null
+                                  ? const _Dot(MapPalettes.notChecked)
+                                  : OptionBadge(grade.visual, size: 22),
+                              label: Text(
+                                grade?.localizedLabel(l10n) ??
+                                    l10n.treeGradeNone,
                               ),
-                          ],
-                          onChanged: (value) =>
-                              setState(() => _severity = value),
-                        ),
-                        const SizedBox(height: 10),
-                        DropdownButtonFormField<TreeIssueStatus?>(
-                          key: const Key('map-issue-status-filter'),
-                          value: _status,
-                          isExpanded: true,
-                          decoration: InputDecoration(
-                              labelText: l10n.mapIssueStatusFilter),
-                          items: <DropdownMenuItem<TreeIssueStatus?>>[
-                            DropdownMenuItem(
-                                value: null, child: Text(l10n.commonAll)),
-                            for (final status in <TreeIssueStatus>[
-                              TreeIssueStatus.open,
-                              TreeIssueStatus.inReview,
-                            ])
-                              DropdownMenuItem(
-                                value: status,
-                                child: OptionLabel(
-                                  status.visual,
-                                  status.localizedLabel(l10n),
-                                  size: 24,
-                                  maxLines: 1,
-                                ),
+                              onTap: () => _change(filter.copyWith(
+                                grades: _toggled(filter.grades, grade),
+                              )),
+                            ),
+                        ]),
+                        heading(l10n.mapColorByIssues),
+                        chips(const Key('map-filter-issues'), <Widget>[
+                          chip(
+                            key: const Key('map-filter-with-issues'),
+                            selected: filter.withIssues,
+                            label: Text(l10n.mapFilterWithIssues),
+                            onTap: () => _change(filter.copyWith(
+                              withIssues: !filter.withIssues,
+                            )),
+                          ),
+                          for (final type in types)
+                            chip(
+                              key: Key('map-filter-type-${type.name}'),
+                              selected: filter.issueTypes.contains(type),
+                              avatar: Icon(
+                                type.visual.icon,
+                                size: 18,
+                                color: type.visual.color,
                               ),
-                          ],
-                          onChanged: (value) => setState(() => _status = value),
-                        ),
+                              label: Text(type.localizedLabel(l10n)),
+                              onTap: () => _change(filter.copyWith(
+                                issueTypes: _toggled(filter.issueTypes, type),
+                              )),
+                            ),
+                        ]),
+                        heading(l10n.issueSeverityLabel),
+                        chips(const Key('map-filter-severities'), <Widget>[
+                          for (final severity in IssueSeverity.values)
+                            chip(
+                              key: Key('map-filter-severity-${severity.name}'),
+                              selected: filter.severities.contains(severity),
+                              avatar: SeverityBars(severity.visual, height: 15),
+                              label: Text(severity.localizedLabel(l10n)),
+                              onTap: () => _change(filter.copyWith(
+                                severities:
+                                    _toggled(filter.severities, severity),
+                              )),
+                            ),
+                        ]),
+                        heading(l10n.mapIssueStatusFilter),
+                        chips(const Key('map-filter-statuses'), <Widget>[
+                          for (final status in <TreeIssueStatus>[
+                            TreeIssueStatus.open,
+                            TreeIssueStatus.inReview,
+                          ])
+                            chip(
+                              key: Key('map-filter-status-${status.name}'),
+                              selected: filter.statuses.contains(status),
+                              avatar: OptionBadge(status.visual, size: 22),
+                              label: Text(status.localizedLabel(l10n)),
+                              onTap: () => _change(filter.copyWith(
+                                statuses: _toggled(filter.statuses, status),
+                              )),
+                            ),
+                        ]),
                         const SizedBox(height: 4),
                         SwitchListTile.adaptive(
-                          key: const Key('map-issue-matches-only'),
+                          key: const Key('map-filter-hide-others'),
                           contentPadding: EdgeInsets.zero,
-                          value: _matchesOnly,
-                          title: Text(l10n.mapShowIssueMatchesOnly),
+                          value: filter.hideOthers,
+                          title: Text(l10n.mapFilterHideOthers),
                           onChanged: (value) =>
-                              setState(() => _matchesOnly = value),
+                              _change(filter.copyWith(hideOthers: value)),
                         ),
                       ],
                     ),
@@ -1471,8 +1515,8 @@ class _MapIssueFiltersSheetState extends State<_MapIssueFiltersSheet> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  l10n.mapIssueFilterMatches(trees, matching.length),
-                  key: const Key('map-issue-filter-count'),
+                  l10n.mapFilterTreesMatch(trees),
+                  key: const Key('map-filter-count'),
                   style: theme.textTheme.titleSmall?.copyWith(
                     color: trees == 0 ? AppColors.issue : AppColors.green,
                     fontWeight: FontWeight.w700,
@@ -1482,29 +1526,15 @@ class _MapIssueFiltersSheetState extends State<_MapIssueFiltersSheet> {
                 Row(
                   children: <Widget>[
                     TextButton(
-                      key: const Key('map-issue-filters-clear'),
-                      onPressed: () => setState(() {
-                        _types = <TreeIssueType>{};
-                        _severity = null;
-                        _status = null;
-                        _sections = <String>{};
-                        _matchesOnly = false;
-                      }),
+                      key: const Key('map-filter-sheet-clear'),
+                      onPressed: () => _change(MapFilter.none),
                       child: Text(l10n.commonClear),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: FilledButton(
-                        key: const Key('map-issue-filters-apply'),
-                        onPressed: () => Navigator.of(context).pop(
-                          _MapIssueFilterSelection(
-                            types: Set.unmodifiable(_types),
-                            severity: _severity,
-                            status: _status,
-                            sections: Set.unmodifiable(_sections),
-                            matchesOnly: _matchesOnly,
-                          ),
-                        ),
+                        key: const Key('map-filters-apply'),
+                        onPressed: () => Navigator.of(context).pop(filter),
                         child: Text(
                           l10n.mapIssueFilterShow(trees),
                           maxLines: 1,
@@ -1523,11 +1553,25 @@ class _MapIssueFiltersSheetState extends State<_MapIssueFiltersSheet> {
   }
 }
 
+/// A small colour dot, for choices with no picture.
+class _Dot extends StatelessWidget {
+  const _Dot(this.color);
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 14,
+        height: 14,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      );
+}
+
 class _MapPanel extends StatefulWidget {
   const _MapPanel({
     required this.map,
     required this.transformation,
-    required this.section,
+    required this.sections,
     required this.selectedTree,
     required this.plantingPits,
     required this.selectedPlantingPit,
@@ -1538,7 +1582,8 @@ class _MapPanel extends StatefulWidget {
     required this.issueMarkers,
     required this.issueSemanticLabels,
     required this.issueSemanticsLabel,
-    required this.showIssueMatchesOnly,
+    required this.matchingTreeIds,
+    required this.hideUnmatched,
     required this.showTrees,
     required this.showPlantingPits,
     required this.showIrrigation,
@@ -1551,6 +1596,7 @@ class _MapPanel extends StatefulWidget {
     required this.onTapPlantingPit,
     required this.onTapValve,
     required this.onTapMiss,
+    this.onTapSection,
     this.location,
     this.autoFit = true,
   });
@@ -1563,7 +1609,7 @@ class _MapPanel extends StatefulWidget {
   /// The full-screen panel shares the embedded panel's transformation
   /// controller and must not clobber its camera with an initial fit.
   final bool autoFit;
-  final String? section;
+  final Set<String> sections;
   final FarmTree? selectedTree;
   final List<ProjectedPlantingPit> plantingPits;
   final PlantingPit? selectedPlantingPit;
@@ -1574,7 +1620,8 @@ class _MapPanel extends StatefulWidget {
   final Map<String, FarmMapIssueMarker>? issueMarkers;
   final Map<String, String>? issueSemanticLabels;
   final String? issueSemanticsLabel;
-  final bool showIssueMatchesOnly;
+  final Set<String>? matchingTreeIds;
+  final bool hideUnmatched;
   final bool showTrees;
   final bool showPlantingPits;
   final bool showIrrigation;
@@ -1587,6 +1634,9 @@ class _MapPanel extends StatefulWidget {
   final ValueChanged<ProjectedPlantingPit> onTapPlantingPit;
   final ValueChanged<NetworkValve> onTapValve;
   final VoidCallback onTapMiss;
+
+  /// A tapped section label card.
+  final ValueChanged<String>? onTapSection;
 
   @override
   State<_MapPanel> createState() => _MapPanelState();
@@ -1714,7 +1764,8 @@ class _MapPanelState extends State<_MapPanel> {
     ProjectedPlantingPit? best;
     var bestDistance = tolerance;
     for (final projected in widget.plantingPits) {
-      if (widget.section != null && projected.sectionCode != widget.section) {
+      if (widget.sections.isNotEmpty &&
+          !widget.sections.contains(projected.sectionCode)) {
         continue;
       }
       final distance = (projected.point - point).distance;
@@ -1770,6 +1821,19 @@ class _MapPanelState extends State<_MapPanel> {
                         );
                         final scale =
                             widget.transformation.value.getMaxScaleOnAxis();
+                        // Section labels are drawn on top of everything.
+                        final label = FarmMapPainter.sectionLabelAt(
+                          widget.map,
+                          point,
+                          scale,
+                        );
+                        if (label != null &&
+                            widget.onTapSection != null &&
+                            (widget.sections.isEmpty ||
+                                widget.sections.contains(label))) {
+                          widget.onTapSection!(label);
+                          return;
+                        }
                         // Valves sit above trees, so they win the tap.
                         if (widget.showValves) {
                           final valve = _nearestValve(point, 30 / scale);
@@ -1789,13 +1853,13 @@ class _MapPanelState extends State<_MapPanel> {
                           final nearest = widget.map.treeIndex.nearest(
                             point,
                             tolerance: 44 / scale,
-                            section: widget.section,
+                            sections: widget.sections,
                           );
                           if (nearest != null) {
-                            if (widget.showIssueMatchesOnly &&
-                                !(widget.issueMarkers
-                                        ?.containsKey(nearest.tree.id) ??
-                                    false)) {
+                            if (widget.hideUnmatched &&
+                                !(widget.matchingTreeIds
+                                        ?.contains(nearest.tree.id) ??
+                                    true)) {
                               widget.onTapMiss();
                               return;
                             }
@@ -1834,7 +1898,7 @@ class _MapPanelState extends State<_MapPanel> {
                                       painter: FarmMapPainter(
                                         zoom: zoom,
                                         map: widget.map,
-                                        selectedSection: widget.section,
+                                        sections: widget.sections,
                                         selectedTreeId: widget.selectedTree?.id,
                                         plantingPits: widget.plantingPits,
                                         selectedPlantingPitId:
@@ -1860,8 +1924,8 @@ class _MapPanelState extends State<_MapPanel> {
                                             widget.issueSemanticLabels,
                                         issueSemanticsTextDirection:
                                             Directionality.of(context),
-                                        showIssueMatchesOnly:
-                                            widget.showIssueMatchesOnly,
+                                        matchingTreeIds: widget.matchingTreeIds,
+                                        hideUnmatched: widget.hideUnmatched,
                                       ),
                                     ),
                                   ),
@@ -1905,8 +1969,7 @@ class _MapPanelState extends State<_MapPanel> {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        if (widget.colorBy != MapColorBy.zone &&
-                            widget.issueMarkers == null)
+                        if (widget.colorBy != MapColorBy.zone)
                           _ColorLegend(
                               map: widget.map, colorBy: widget.colorBy),
                         if (widget.location case final location?) ...<Widget>[
@@ -2124,11 +2187,11 @@ class _FullScreenMapState extends State<_FullScreenMap> {
     // of relying on inherited data from this route.
     final hierarchy = FarmHierarchyScope.maybeOf(host.context)?.hierarchy;
     final plantingPits = host._projectPlantingPits(widget.map, hierarchy);
-    final allIssues = IssueWorkspaceScope.maybeOf(host.context)?.allIssues ??
-        const <TreeIssueSummary>[];
-    final matchingIssues = host._matchingIssues(allIssues);
-    final issueMarkers =
-        host._issueFilter ? host._issueMarkers(matchingIssues) : null;
+    final matches = host._matches(
+      widget.map,
+      IssueWorkspaceScope.maybeOf(host.context)?.allIssues ??
+          const <TreeIssueSummary>[],
+    );
     return Scaffold(
       backgroundColor: AppColors.sand,
       body: SafeArea(
@@ -2139,7 +2202,7 @@ class _FullScreenMapState extends State<_FullScreenMap> {
                 map: widget.map,
                 transformation: host._transformation,
                 location: host._location,
-                section: host._section,
+                sections: host._filter.sections,
                 selectedTree: host._selectedTree,
                 plantingPits: plantingPits,
                 selectedPlantingPit: host._selectedPlantingPit,
@@ -2147,16 +2210,17 @@ class _FullScreenMapState extends State<_FullScreenMap> {
                 highlightZones: highlights.zones,
                 highlightSubmains: highlights.submains,
                 highlightLine: highlights.line,
-                issueMarkers: issueMarkers,
+                issueMarkers: matches.markers,
                 issueSemanticLabels: host._issueSemanticLabels(
-                    context, widget.map, issueMarkers),
-                issueSemanticsLabel: issueMarkers == null
+                    context, widget.map, matches.markers),
+                issueSemanticsLabel: matches.markers == null
                     ? null
                     : context.l10n.mapIssueLayerSemantics(
-                        issueMarkers.length,
-                        matchingIssues.length,
+                        matches.markers!.length,
+                        matches.issues.length,
                       ),
-                showIssueMatchesOnly: host._showIssueMatchesOnly,
+                matchingTreeIds: matches.trees,
+                hideUnmatched: host._filter.hideOthers,
                 showTrees: host._trees,
                 showPlantingPits: host._plantingPits,
                 showIrrigation: host._irrigation,
@@ -2185,6 +2249,11 @@ class _FullScreenMapState extends State<_FullScreenMap> {
                   );
                   setState(() {});
                 },
+                onTapSection: (section) {
+                  host._showSection(
+                      widget.map, section, MediaQuery.sizeOf(context));
+                  setState(() {});
+                },
                 onTapMiss: () {
                   host._clearSelection();
                   setState(() {});
@@ -2198,7 +2267,7 @@ class _FullScreenMapState extends State<_FullScreenMap> {
               child: _FullScreenControls(
                 host: host,
                 map: widget.map,
-                allIssues: allIssues,
+                pitCounts: host._pitCounts(plantingPits),
                 onChanged: () => setState(() {}),
               ),
             ),
@@ -2209,75 +2278,26 @@ class _FullScreenMapState extends State<_FullScreenMap> {
   }
 }
 
-/// The full-screen map's control bar: the section with ✕ and a list to
-/// switch, reset, layers, issues, and exit. Everything changes the host's
-/// state, so leaving full screen keeps it.
+/// The full-screen map's controls: colour, layers and filter buttons, and
+/// exit; under them the same filter line as the normal map. Everything
+/// changes the host's state, so leaving full screen keeps it.
 class _FullScreenControls extends StatelessWidget {
   const _FullScreenControls({
     required this.host,
     required this.map,
-    required this.allIssues,
+    required this.pitCounts,
     required this.onChanged,
   });
 
   final _FarmMapScreenState host;
   final ProjectedFarmMap map;
-  final List<TreeIssueSummary> allIssues;
-  bool get hasIssues => allIssues.isNotEmpty;
+  final Map<String, int> pitCounts;
   final VoidCallback onChanged;
-
-  Size _viewport(BuildContext context) => MediaQuery.sizeOf(context);
-
-  Future<void> _chooseSection(BuildContext context) async {
-    final l10n = context.l10n;
-    final viewport = _viewport(context);
-    // Wrapped so "All" (null) can be told apart from closing the sheet.
-    final picked = await showModalBottomSheet<(String?,)>(
-      context: context,
-      useRootNavigator: true,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: ListView(
-          key: const Key('fullscreen-map-section-list'),
-          shrinkWrap: true,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(
-                l10n.mapChooseSection,
-                style: Theme.of(sheetContext).textTheme.titleMedium,
-              ),
-            ),
-            for (final section in <FarmSectionGeometry?>[
-              null,
-              ...map.data.sections,
-            ])
-              ListTile(
-                key: Key('fullscreen-section-${section?.id ?? 'all'}'),
-                leading: const Icon(Icons.grid_view_outlined),
-                title: Text(
-                  section == null
-                      ? l10n.mapAllSections
-                      : l10n.mapSectionName(section.id),
-                ),
-                trailing: host._section == section?.id
-                    ? const Icon(Icons.check, color: AppColors.green)
-                    : null,
-                onTap: () => Navigator.of(sheetContext).pop((section?.id,)),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (picked == null) return;
-    host._showSection(map, picked.$1, viewport);
-    onChanged();
-  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final section = host._section;
+    final viewport = MediaQuery.sizeOf(context);
     final bar = Material(
       color: AppColors.card.withOpacity(0.94),
       borderRadius: BorderRadius.circular(24),
@@ -2310,62 +2330,20 @@ class _FullScreenControls extends StatelessWidget {
                 onChanged();
               },
             ),
-            if (hasIssues) ...<Widget>[
-              IconButton(
-                key: const Key('fullscreen-map-issue-layer'),
-                tooltip: host._issueChipLabel(allIssues),
-                isSelected: host._issueFilter,
-                onPressed: () {
-                  // ignore: invalid_use_of_protected_member
-                  host.setState(() {
-                    host._issueFilter = !host._issueFilter;
-                    if (!host._issueFilter) host._showIssueMatchesOnly = false;
-                  });
-                  onChanged();
-                },
-                icon: const Icon(Icons.report_problem_outlined),
-              ),
-              if (host._issueFilter)
-                IconButton(
-                  key: const Key('fullscreen-map-issue-filters'),
-                  tooltip: l10n.mapIssueFilters(host._activeIssueFilterCount),
-                  onPressed: () async {
-                    await host._showIssueFilters(
-                      presentationContext: context,
-                      map: map,
-                      viewport: _viewport(context),
-                    );
-                    onChanged();
-                  },
-                  icon: const Icon(Icons.tune),
-                ),
-            ],
-          ],
-        ),
-      ),
-    );
-    // Buttons on the first line, the section on the second, so both fit
-    // a phone without scrolling.
-    final sectionChip = Material(
-      color: Colors.transparent,
-      child: InputChip(
-        key: const Key('fullscreen-map-section'),
-        backgroundColor: AppColors.card,
-        elevation: 2,
-        avatar: const Icon(Icons.grid_view_outlined, size: 18),
-        label: Text(
-          section == null ? l10n.mapAllSections : l10n.mapSectionName(section),
-        ),
-        onPressed: () => _chooseSection(context),
-        onDeleted: section == null
-            ? null
-            : () {
-                host._showSection(map, null, _viewport(context));
+            _FilterButton(
+              buttonKey: const Key('fullscreen-map-filters'),
+              count: host._filter.count,
+              onPressed: () async {
+                await host._showFilters(
+                  presentationContext: context,
+                  map: map,
+                  viewport: viewport,
+                );
                 onChanged();
               },
-        deleteIcon: const Icon(Icons.close, size: 18),
-        deleteIconColor: AppColors.ink,
-        deleteButtonTooltipMessage: l10n.mapShowWholeFarm,
+            ),
+          ],
+        ),
       ),
     );
     return Column(
@@ -2390,8 +2368,267 @@ class _FullScreenControls extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 6),
-        sectionChip,
+        _FilterBar(
+          host: host,
+          map: map,
+          pitCounts: pitCounts,
+          viewport: viewport,
+          onChanged: onChanged,
+          floating: true,
+        ),
       ],
+    );
+  }
+}
+
+/// The filter button, with how many kinds of filter are on.
+class _FilterButton extends StatelessWidget {
+  const _FilterButton({
+    required this.count,
+    required this.onPressed,
+    this.buttonKey,
+  });
+
+  final int count;
+  final VoidCallback onPressed;
+  final Key? buttonKey;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        key: buttonKey ?? const Key('map-filters'),
+        tooltip: context.l10n.mapFilters,
+        onPressed: onPressed,
+        icon: Badge(
+          isLabelVisible: count > 0,
+          label: Text('$count'),
+          child: Icon(count > 0 ? Icons.filter_alt : Icons.filter_alt_outlined),
+        ),
+      );
+}
+
+/// The line under the map's buttons (MAP_FILTERS_PLAN.md): the section
+/// chip, managers' actions for one section, one chip per filter with ✕,
+/// and Clear. With nothing filtered it is just the section chip.
+class _FilterBar extends StatelessWidget {
+  const _FilterBar({
+    required this.host,
+    required this.map,
+    required this.pitCounts,
+    required this.viewport,
+    required this.onChanged,
+    this.floating = false,
+  });
+
+  final _FarmMapScreenState host;
+  final ProjectedFarmMap map;
+  final Map<String, int> pitCounts;
+  final Size viewport;
+  final VoidCallback onChanged;
+
+  /// Over the map in full screen: chips get a shadow.
+  final bool floating;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final filter = host._filter;
+    final section = filter.section;
+    final manager = OperationalContextScope.maybeOf(context)
+            ?.selectedMembership
+            .role
+            .canManageTasks ??
+        false;
+    final liveSection = manager ? host._liveSectionFor(section) : null;
+    void change(MapFilter next) {
+      host._setFilter(next);
+      onChanged();
+    }
+
+    Future<void> openFilters() async {
+      await host._showFilters(
+        presentationContext: context,
+        map: map,
+        viewport: viewport,
+      );
+      onChanged();
+    }
+
+    Widget chip({
+      required Key key,
+      required String label,
+      required VoidCallback onPressed,
+      VoidCallback? onDeleted,
+      String? deleteTooltip,
+      Widget? avatar,
+    }) =>
+        InputChip(
+          key: key,
+          backgroundColor: AppColors.card,
+          elevation: floating ? 2 : 0,
+          avatar: avatar,
+          label: Text(label),
+          onPressed: onPressed,
+          onDeleted: onDeleted,
+          deleteIcon: const Icon(Icons.close, size: 18),
+          deleteIconColor: AppColors.ink,
+          deleteButtonTooltipMessage: deleteTooltip ?? l10n.commonClear,
+        );
+    // One chip per kind of filter: its value, or its name and a count.
+    Widget group<T>(
+      String id,
+      String name,
+      Set<T> values,
+      String Function(T) label,
+      MapFilter cleared, {
+      Widget? Function(T)? avatar,
+    }) =>
+        chip(
+          key: Key('map-filter-chip-$id'),
+          avatar: values.length == 1 ? avatar?.call(values.single) : null,
+          label: values.length == 1
+              ? label(values.single)
+              : l10n.mapFilterGroupCount(name, values.length),
+          onPressed: openFilters,
+          onDeleted: () => change(cleared),
+        );
+    final children = <Widget>[
+      chip(
+        key: const Key('map-section-chip'),
+        avatar: const Icon(Icons.grid_view_outlined, size: 18),
+        label: filter.sections.isEmpty
+            ? l10n.mapAllSections
+            : section != null
+                ? l10n.mapSectionName(section)
+                : l10n.mapSectionsCount(filter.sections.length),
+        onPressed: () async {
+          await host._chooseSection(context, map, pitCounts, viewport);
+          onChanged();
+        },
+        onDeleted: filter.sections.isEmpty
+            ? null
+            : () {
+                host._showSection(map, null, viewport);
+                onChanged();
+              },
+        deleteTooltip: l10n.mapShowWholeFarm,
+      ),
+      if (liveSection != null)
+        PopupMenuButton<_SectionAction>(
+          key: const Key('map-section-actions'),
+          tooltip: l10n.mapSectionActions,
+          onSelected: (action) => host._sectionAction(action, liveSection),
+          itemBuilder: (_) => <PopupMenuEntry<_SectionAction>>[
+            for (final (action, key, icon, label)
+                in <(_SectionAction, String, IconData, String)>[
+              (
+                _SectionAction.createTask,
+                'map-section-create-task',
+                Icons.assignment_add,
+                l10n.mapCreateTaskForSection(section!),
+              ),
+              (
+                _SectionAction.createInspection,
+                'map-section-create-inspection',
+                Icons.route_outlined,
+                l10n.inspectionCreateForSection(section),
+              ),
+              (
+                _SectionAction.addPit,
+                'map-section-add-pit',
+                Icons.add_location_alt,
+                l10n.plantingPitAddForSection(section),
+              ),
+            ])
+              PopupMenuItem<_SectionAction>(
+                key: Key(key),
+                value: action,
+                child: Row(
+                  children: <Widget>[
+                    Icon(icon, size: 20, color: AppColors.green),
+                    const SizedBox(width: 10),
+                    Flexible(child: Text(label)),
+                  ],
+                ),
+              ),
+          ],
+          child: Chip(
+            backgroundColor: AppColors.card,
+            elevation: floating ? 2 : 0,
+            avatar: const Icon(Icons.add_task, size: 18),
+            label: Text(l10n.mapSectionActions),
+          ),
+        ),
+      if (filter.health.isNotEmpty)
+        group(
+          'health',
+          l10n.mapColorByHealth,
+          filter.health,
+          (status) => status.localizedLabel(l10n),
+          filter.copyWith(health: const <TreeHealthStatus>{}),
+          avatar: (status) => OptionBadge(status.visual, size: 20),
+        ),
+      if (filter.grades.isNotEmpty)
+        group(
+          'grade',
+          l10n.mapColorByGrade,
+          filter.grades,
+          (grade) => grade?.localizedLabel(l10n) ?? l10n.treeGradeNone,
+          filter.copyWith(grades: const <TreeGrade?>{}),
+          avatar: (grade) =>
+              grade == null ? null : OptionBadge(grade.visual, size: 20),
+        ),
+      if (filter.withIssues)
+        chip(
+          key: const Key('map-filter-chip-with-issues'),
+          label: l10n.mapFilterWithIssues,
+          onPressed: openFilters,
+          onDeleted: () => change(filter.copyWith(withIssues: false)),
+        ),
+      if (filter.issueTypes.isNotEmpty)
+        group(
+          'type',
+          l10n.issueTypeLabel,
+          filter.issueTypes,
+          (type) => type.localizedLabel(l10n),
+          filter.copyWith(issueTypes: const <TreeIssueType>{}),
+          avatar: (type) =>
+              Icon(type.visual.icon, size: 18, color: type.visual.color),
+        ),
+      if (filter.severities.isNotEmpty)
+        group(
+          'severity',
+          l10n.issueSeverityLabel,
+          filter.severities,
+          (severity) => severity.localizedLabel(l10n),
+          filter.copyWith(severities: const <IssueSeverity>{}),
+          avatar: (severity) => SeverityBars(severity.visual, height: 14),
+        ),
+      if (filter.statuses.isNotEmpty)
+        group(
+          'status',
+          l10n.mapIssueStatusFilter,
+          filter.statuses,
+          (status) => status.localizedLabel(l10n),
+          filter.copyWith(statuses: const <TreeIssueStatus>{}),
+        ),
+      if (filter.filtersTrees)
+        TextButton(
+          key: const Key('map-filters-clear'),
+          onPressed: () => change(MapFilter(sections: filter.sections)),
+          child: Text(l10n.commonClear),
+        ),
+    ];
+    return SizedBox(
+      height: 44,
+      child: ListView.separated(
+        key: const Key('map-filter-bar'),
+        scrollDirection: Axis.horizontal,
+        // Room for the chips' shadows over the map.
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        itemCount: children.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 6),
+        itemBuilder: (_, index) => Center(child: children[index]),
+      ),
     );
   }
 }
@@ -2401,6 +2638,8 @@ class _MapHeader extends StatelessWidget {
     required this.map,
     required this.section,
     required this.plantingPitCount,
+    required this.filterCount,
+    required this.onFilters,
     required this.trees,
     required this.plantingPits,
     required this.irrigation,
@@ -2422,6 +2661,8 @@ class _MapHeader extends StatelessWidget {
   final ProjectedFarmMap map;
   final String? section;
   final int plantingPitCount;
+  final int filterCount;
+  final VoidCallback onFilters;
   final bool trees;
   final bool plantingPits;
   final bool irrigation;
@@ -2521,6 +2762,7 @@ class _MapHeader extends StatelessWidget {
             if (value == 'waterSupply') onWaterSupply(!waterSupply);
           },
         ),
+        _FilterButton(count: filterCount, onPressed: onFilters),
       ];
 }
 
@@ -2629,6 +2871,10 @@ class _ColorByMenu extends StatelessWidget {
             for (final grade in TreeGrade.values.reversed.take(4))
               grade.visual.color,
           ],
+        MapColorBy.issues => <Color>[
+            for (final severity in IssueSeverity.values.reversed)
+              severity.visual.color,
+          ],
       };
 
   @override
@@ -2671,6 +2917,7 @@ String mapColorByLabel(AppLocalizations l10n, MapColorBy mode) =>
       MapColorBy.section => l10n.mapColorBySection,
       MapColorBy.health => l10n.mapColorByHealth,
       MapColorBy.grade => l10n.mapColorByGrade,
+      MapColorBy.issues => l10n.mapColorByIssues,
     };
 
 /// The key for the current colour-by mode; tap to open or close it.
@@ -2705,17 +2952,19 @@ class _ColorLegendState extends State<_ColorLegend> {
                 (MapPalettes.section(section.id), section.id),
           ],
         MapColorBy.health => <(Color, String)>[
-            for (final status in TreeHealthStatus.values)
-              // Inactive trees aren't drawn; damage is no longer reported.
-              if (status != TreeHealthStatus.inactive &&
-                  status != TreeHealthStatus.damaged)
-                (status.visual.color, status.localizedLabel(l10n)),
+            for (final status in _mapHealthChoices)
+              (status.visual.color, status.localizedLabel(l10n)),
             (MapPalettes.notChecked, l10n.mapLegendNotChecked),
           ],
         MapColorBy.grade => <(Color, String)>[
             for (final grade in TreeGrade.values.reversed)
               (grade.visual.color, grade.localizedLabel(l10n)),
             (MapPalettes.notChecked, l10n.treeGradeNone),
+          ],
+        MapColorBy.issues => <(Color, String)>[
+            for (final severity in IssueSeverity.values.reversed)
+              (severity.visual.color, severity.localizedLabel(l10n)),
+            (MapPalettes.notChecked, l10n.mapLegendNoIssue),
           ],
       };
 
@@ -2801,182 +3050,10 @@ class _Control extends StatelessWidget {
       );
 }
 
-class _SectionActions extends StatelessWidget {
-  const _SectionActions({
-    required this.createTaskLabel,
-    required this.createInspectionLabel,
-    required this.addPitLabel,
-    required this.onCreateTask,
-    required this.onCreateInspection,
-    required this.onAddPit,
-  });
+/// A section's trees and pits, in the section list.
+class _SectionCounts extends StatelessWidget {
+  const _SectionCounts({required this.treeCount, required this.pitCount});
 
-  final String createTaskLabel;
-  final String createInspectionLabel;
-  final String addPitLabel;
-  final VoidCallback onCreateTask;
-  final VoidCallback onCreateInspection;
-  final VoidCallback onAddPit;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth < 520) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Tooltip(
-                        message: createTaskLabel,
-                        child: OutlinedButton(
-                          key: const Key('map-section-create-task'),
-                          onPressed: onCreateTask,
-                          child: _CompactActionLabel(
-                            icon: Icons.assignment_add,
-                            label: createTaskLabel,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Tooltip(
-                        message: addPitLabel,
-                        child: FilledButton(
-                          key: const Key('map-section-add-pit'),
-                          onPressed: onAddPit,
-                          child: _CompactActionLabel(
-                            icon: Icons.add_location_alt,
-                            label: addPitLabel,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  key: const Key('map-section-create-inspection'),
-                  onPressed: onCreateInspection,
-                  icon: const Icon(Icons.route_outlined),
-                  label: Text(createInspectionLabel),
-                ),
-              ],
-            );
-          }
-          return Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: <Widget>[
-                OutlinedButton.icon(
-                  key: const Key('map-section-create-task'),
-                  onPressed: onCreateTask,
-                  icon: const Icon(Icons.assignment_add, size: 18),
-                  label: Text(createTaskLabel),
-                ),
-                OutlinedButton.icon(
-                  key: const Key('map-section-create-inspection'),
-                  onPressed: onCreateInspection,
-                  icon: const Icon(Icons.route_outlined, size: 18),
-                  label: Text(createInspectionLabel),
-                ),
-                FilledButton.icon(
-                  key: const Key('map-section-add-pit'),
-                  onPressed: onAddPit,
-                  icon: const Icon(Icons.add_location_alt),
-                  label: Text(addPitLabel),
-                ),
-              ],
-            ),
-          );
-        },
-      );
-}
-
-class _CompactActionLabel extends StatelessWidget {
-  const _CompactActionLabel({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: <Widget>[
-          Icon(icon, size: 18),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
-      );
-}
-
-class _SectionFilter extends StatelessWidget {
-  const _SectionFilter({
-    required this.sections,
-    required this.plantingPitCounts,
-    required this.selected,
-    required this.onSelected,
-  });
-  final List<FarmSectionGeometry> sections;
-  final Map<String, int> plantingPitCounts;
-  final String? selected;
-  final ValueChanged<String?> onSelected;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        height: 42,
-        child: ListView.separated(
-          key: const Key('map-section-filter'),
-          scrollDirection: Axis.horizontal,
-          itemCount: sections.length + 1,
-          separatorBuilder: (_, __) => const SizedBox(width: 6),
-          itemBuilder: (_, index) {
-            final section = index == 0 ? null : sections[index - 1];
-            final active = selected == section?.id;
-            final pitCount =
-                section == null ? 0 : plantingPitCounts[section.id] ?? 0;
-            return ChoiceChip(
-              key: Key('section-${section?.id ?? 'all'}'),
-              selected: active,
-              onSelected: (_) => onSelected(section?.id),
-              label: section == null
-                  ? Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        const Icon(Icons.grid_view_outlined, size: 16),
-                        const SizedBox(width: 5),
-                        Text(context.l10n.mapAllSections),
-                      ],
-                    )
-                  : _SectionChipLabel(
-                      sectionName: context.l10n.mapSectionName(section.id),
-                      treeCount: section.treeCount,
-                      pitCount: pitCount,
-                    ),
-            );
-          },
-        ),
-      );
-}
-
-class _SectionChipLabel extends StatelessWidget {
-  const _SectionChipLabel({
-    required this.sectionName,
-    required this.treeCount,
-    required this.pitCount,
-  });
-
-  final String sectionName;
   final int treeCount;
   final int pitCount;
 
@@ -2984,13 +3061,6 @@ class _SectionChipLabel extends StatelessWidget {
   Widget build(BuildContext context) => Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          const Icon(Icons.grid_view_outlined, size: 16),
-          const SizedBox(width: 4),
-          Text(sectionName),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 7),
-            child: Text('/'),
-          ),
           const Icon(Icons.park_outlined, size: 16),
           const SizedBox(width: 4),
           Text(treeCount.toString()),
