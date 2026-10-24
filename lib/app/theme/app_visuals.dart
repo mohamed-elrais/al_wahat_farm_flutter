@@ -346,6 +346,8 @@ extension TreeIssueEventTypeVisual on TreeIssueEventType {
           const OptionVisual(Icons.visibility_off, OptionColors.draft),
         TreeIssueEventType.severityChanged =>
           const OptionVisual(Icons.tune, OptionColors.paused),
+        TreeIssueEventType.typeChanged =>
+          const OptionVisual(Icons.swap_horiz, OptionColors.paused),
         TreeIssueEventType.resolutionSubmitted => _Family.waiting,
         TreeIssueEventType.resolved => _Family.done,
         TreeIssueEventType.unableToFix =>

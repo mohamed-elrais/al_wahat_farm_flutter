@@ -44,28 +44,35 @@ class InspectionReviewIssue {
 
   String? get photoPath => observation.photoStoragePath;
 
-  /// New or still there: the engineer can dismiss or re-grade it.
+  /// New or still there: the engineer can dismiss it or correct its
+  /// severity or type.
   bool get decidable =>
       issueId != null &&
       outcome != InspectionStationObservationOutcome.notObserved;
 }
 
 /// The engineer's change to one issue; issues without one are confirmed.
+/// A null [severity] or [type] keeps what the inspector reported.
 class InspectionIssueDecision {
   const InspectionIssueDecision({
     required this.issueId,
     this.dismiss = false,
     this.severity,
+    this.type,
   });
 
   final String issueId;
   final bool dismiss;
   final IssueSeverity? severity;
+  final TreeIssueType? type;
+
+  bool get changesNothing => !dismiss && severity == null && type == null;
 
   Map<String, Object?> toJson() => <String, Object?>{
         'issue_id': issueId,
         if (dismiss) 'dismiss': true,
         if (!dismiss && severity != null) 'severity': severity!.name,
+        if (!dismiss && type != null) 'type': type!.wireValue,
       };
 }
 
@@ -135,8 +142,10 @@ class InspectionReview {
       for (final group in ApprovalGroup.values) group: <String>{},
     };
     for (final issue in found) {
-      if (decisions[issue.issueId]?.dismiss ?? false) continue;
-      trees[ApprovalGroup.of(issue.type)]!.add(issue.tree.treeId);
+      final decision = decisions[issue.issueId];
+      if (decision?.dismiss ?? false) continue;
+      trees[ApprovalGroup.of(decision?.type ?? issue.type)]!
+          .add(issue.tree.treeId);
     }
     return trees.map((group, set) => MapEntry(group, set.length));
   }

@@ -2366,6 +2366,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get issueEventSeverityChanged => 'تم تغيير درجة الخطورة';
 
   @override
+  String get issueEventTypeChanged => 'تم تغيير نوع المشكلة';
+
+  @override
   String get issueEventResolutionSubmitted => 'أُرسل الحل للمراجعة';
 
   @override
@@ -4190,6 +4193,14 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get inspectionReviewChangeSeverity => 'تغيير الخطورة';
+
+  @override
+  String get inspectionReviewChangeType => 'تغيير نوع المشكلة';
+
+  @override
+  String inspectionReviewWas(String type) {
+    return 'كانت: $type';
+  }
 
   @override
   String get inspectionReviewNextTitle => 'ما يحدث عند الاعتماد';

@@ -142,8 +142,8 @@ void main() {
   test('approval groups match the database rule', () {
     expect(ApprovalGroup.of(TreeIssueType.insufficientIrrigation),
         ApprovalGroup.water);
-    expect(ApprovalGroup.of(TreeIssueType.excessIrrigation),
-        ApprovalGroup.water);
+    expect(
+        ApprovalGroup.of(TreeIssueType.excessIrrigation), ApprovalGroup.water);
     expect(ApprovalGroup.of(TreeIssueType.dripperProblem), ApprovalGroup.water);
     expect(ApprovalGroup.of(TreeIssueType.harmfulWeed), ApprovalGroup.weeds);
     for (final type in <TreeIssueType>[
@@ -175,7 +175,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('1 new · 1 still there · 1 no longer seen'), findsNothing);
-    expect(find.text('2 new · 1 still there · 1 no longer seen'), findsOneWidget);
+    expect(
+        find.text('2 new · 1 still there · 1 no longer seen'), findsOneWidget);
     expect(find.text('4 of 4 trees · 4 stations'), findsOneWidget);
     expect(find.textContaining('(43 min)'), findsOneWidget);
     expect(find.text('Issues found (3)'), findsOneWidget);
@@ -193,12 +194,15 @@ void main() {
           'until fixed'),
       findsOneWidget,
     );
-    expect(find.text('1 trees → their health changes; no task'), findsOneWidget);
+    expect(
+        find.text('1 trees → their health changes; no task'), findsOneWidget);
 
     // The weed was wrong; the water issue is high, not medium.
-    await tester.tap(find.byKey(const Key('inspection-review-wrong-issue-weed')));
+    await tester
+        .tap(find.byKey(const Key('inspection-review-wrong-issue-weed')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('inspection-review-group-weeds')), findsNothing);
+    expect(
+        find.byKey(const Key('inspection-review-group-weeds')), findsNothing);
     await tester
         .tap(find.byKey(const Key('inspection-review-severity-issue-water')));
     await tester.pumpAndSettle();
@@ -223,6 +227,84 @@ void main() {
       findsOneWidget,
     );
     expect(find.byKey(const Key('inspection-review-approve')), findsNothing);
+  });
+
+  testWidgets('the engineer corrects an issue type, like its severity',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final approvals = _Approvals();
+    await tester.pumpWidget(_app(InspectionReviewPanel(
+      taskId: 'task',
+      inspections: _Inspections(_details()),
+      approvals: approvals,
+      canApprove: true,
+      today: DateTime(2026, 10, 19),
+      onApproved: () async {},
+    )));
+    await tester.pumpAndSettle();
+    expect(
+        find.byKey(const Key('inspection-review-group-weeds')), findsOneWidget);
+
+    // The "pest or disease" was really a harmful weed: the weed task grows
+    // and no tree's health changes.
+    await tester
+        .tap(find.byKey(const Key('inspection-review-issue-type-issue-pest')));
+    await tester.pumpAndSettle();
+    // The tree damage type is retired and not offered.
+    expect(
+      find.byKey(const Key('inspection-review-issue-type-option-treeDamage')),
+      findsNothing,
+    );
+    await tester.tap(find
+        .byKey(const Key('inspection-review-issue-type-option-harmfulWeed'))
+        .last);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('2 trees → one weed task for all workers, then every 14 days '
+          'until fixed'),
+      findsOneWidget,
+    );
+    expect(
+        find.byKey(const Key('inspection-review-group-health')), findsNothing);
+    expect(find.text('Was: Pest or disease'), findsOneWidget);
+
+    // Back to what the inspector reported undoes it.
+    await tester
+        .tap(find.byKey(const Key('inspection-review-issue-type-issue-pest')));
+    await tester.pumpAndSettle();
+    await tester.tap(find
+        .byKey(const Key('inspection-review-issue-type-option-pestOrDisease'))
+        .last);
+    await tester.pumpAndSettle();
+    expect(find.text('Was: Pest or disease'), findsNothing);
+    expect(find.byKey(const Key('inspection-review-group-health')),
+        findsOneWidget);
+
+    // Type and severity together on the water issue.
+    await tester
+        .tap(find.byKey(const Key('inspection-review-issue-type-issue-water')));
+    await tester.pumpAndSettle();
+    await tester.tap(find
+        .byKey(const Key('inspection-review-issue-type-option-dripperProblem'))
+        .last);
+    await tester.pumpAndSettle();
+    await tester
+        .tap(find.byKey(const Key('inspection-review-severity-issue-water')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+        find.byKey(const Key('inspection-review-severity-option-high')).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('inspection-review-approve')));
+    await tester.pumpAndSettle();
+    expect(approvals.calls.single['p_decisions'], <Map<String, Object?>>[
+      {
+        'issue_id': 'issue-water',
+        'severity': 'high',
+        'type': 'clogged_dripper'
+      },
+    ]);
   });
 
   testWidgets('a type chip and a map tree filter the list', (tester) async {

@@ -95,16 +95,26 @@ class _InspectionReviewPanelState extends State<InspectionReviewPanel> {
     return widget.hierarchy?.sectionById(review.session.sectionId)?.code ?? '';
   }
 
-  void _setDismissed(InspectionReviewIssue issue, bool dismiss) {
+  /// Records one change to [issue], keeping its other changes; choosing what
+  /// the inspector reported undoes that change.
+  void _decide(
+    InspectionReviewIssue issue, {
+    bool? dismiss,
+    IssueSeverity? severity,
+    TreeIssueType? type,
+  }) {
     final id = issue.issueId!;
+    final current = _decisions[id];
+    final nextSeverity = severity ?? current?.severity;
+    final nextType = type ?? current?.type;
+    final next = InspectionIssueDecision(
+      issueId: id,
+      dismiss: dismiss ?? current?.dismiss ?? false,
+      severity: nextSeverity == issue.severity ? null : nextSeverity,
+      type: nextType == issue.type ? null : nextType,
+    );
     setState(() {
-      final current = _decisions[id];
-      final next = InspectionIssueDecision(
-        issueId: id,
-        dismiss: dismiss,
-        severity: current?.severity,
-      );
-      if (!next.dismiss && next.severity == null) {
+      if (next.changesNothing) {
         _decisions.remove(id);
       } else {
         _decisions[id] = next;
@@ -112,19 +122,19 @@ class _InspectionReviewPanelState extends State<InspectionReviewPanel> {
     });
   }
 
-  void _setSeverity(InspectionReviewIssue issue, IssueSeverity severity) {
-    final id = issue.issueId!;
-    setState(() {
-      if (severity == issue.severity) {
-        _decisions.remove(id);
-      } else {
-        _decisions[id] = InspectionIssueDecision(
-          issueId: id,
-          severity: severity,
-        );
-      }
-    });
-  }
+  /// Types another kept issue on the same tree already has: one tree
+  /// can't have the same issue twice.
+  Set<TreeIssueType> _takenTypes(
+    InspectionReview review,
+    InspectionReviewIssue issue,
+  ) =>
+      <TreeIssueType>{
+        for (final other in review.found)
+          if (other.issueId != issue.issueId &&
+              other.tree.treeId == issue.tree.treeId &&
+              !(_decisions[other.issueId]?.dismiss ?? false))
+            _decisions[other.issueId]?.type ?? other.type,
+      };
 
   Future<void> _pickDate() async {
     final today = DateUtils.dateOnly(widget.today ?? DateTime.now());
@@ -421,8 +431,10 @@ class _InspectionReviewPanelState extends State<InspectionReviewPanel> {
                 decision: _decisions[issue.issueId],
                 editable: widget.canApprove && !_approved,
                 links: widget.links,
-                onDismiss: (dismiss) => _setDismissed(issue, dismiss),
-                onSeverity: (severity) => _setSeverity(issue, severity),
+                takenTypes: _takenTypes(review, issue),
+                onDismiss: (dismiss) => _decide(issue, dismiss: dismiss),
+                onSeverity: (severity) => _decide(issue, severity: severity),
+                onType: (type) => _decide(issue, type: type),
               ),
           ],
           if (notSeen.isNotEmpty) ...<Widget>[
@@ -570,14 +582,16 @@ class _GroupLine extends StatelessWidget {
 }
 
 /// One issue: photo, tree, type, severity, new or still there, the note,
-/// and the engineer's two controls (severity, wrong).
+/// and the engineer's controls: the type (tap it), severity, wrong.
 class _IssueRow extends StatelessWidget {
   const _IssueRow({
     required this.issue,
     required this.decision,
     required this.editable,
+    required this.takenTypes,
     required this.onDismiss,
     required this.onSeverity,
+    required this.onType,
     this.links,
     super.key,
   });
@@ -586,8 +600,12 @@ class _IssueRow extends StatelessWidget {
   final InspectionIssueDecision? decision;
   final bool editable;
   final PhotoLinkProvider? links;
+
+  /// Types another issue on this tree has; not offered.
+  final Set<TreeIssueType> takenTypes;
   final ValueChanged<bool> onDismiss;
   final ValueChanged<IssueSeverity> onSeverity;
+  final ValueChanged<TreeIssueType> onType;
 
   @override
   Widget build(BuildContext context) {
@@ -595,6 +613,17 @@ class _IssueRow extends StatelessWidget {
     final theme = Theme.of(context);
     final dismissed = decision?.dismiss ?? false;
     final severity = decision?.severity ?? issue.severity;
+    final type = decision?.type ?? issue.type;
+    final typeLabel = OptionLabel(
+      type.visual,
+      type.localizedLabel(l10n),
+      size: 22,
+    );
+    // Retired types stay offered while reported, so a change can be undone.
+    final types = <TreeIssueType>[
+      ...TreeIssueType.reportable,
+      if (!TreeIssueType.reportable.contains(issue.type)) issue.type,
+    ];
     final isNew = issue.outcome == InspectionStationObservationOutcome.detected;
     final content = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -622,11 +651,44 @@ class _IssueRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 2),
-              OptionLabel(
-                issue.type.visual,
-                issue.type.localizedLabel(l10n),
-                size: 22,
-              ),
+              if (editable)
+                PopupMenuButton<TreeIssueType>(
+                  key: Key('inspection-review-issue-type-${issue.issueId}'),
+                  tooltip: l10n.inspectionReviewChangeType,
+                  enabled: !dismissed,
+                  initialValue: type,
+                  onSelected: onType,
+                  itemBuilder: (_) => <PopupMenuEntry<TreeIssueType>>[
+                    for (final option in types)
+                      PopupMenuItem<TreeIssueType>(
+                        key: Key('inspection-review-issue-type-option-'
+                            '${option.name}'),
+                        value: option,
+                        enabled: !takenTypes.contains(option),
+                        child: OptionLabel(
+                          option.visual,
+                          option.localizedLabel(l10n),
+                          size: 22,
+                        ),
+                      ),
+                  ],
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Flexible(child: typeLabel),
+                      const Icon(Icons.arrow_drop_down, color: AppColors.muted),
+                    ],
+                  ),
+                )
+              else
+                typeLabel,
+              if (type != issue.type)
+                Text(
+                  l10n.inspectionReviewWas(issue.type.localizedLabel(l10n)),
+                  key: Key('inspection-review-issue-type-was-${issue.issueId}'),
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(color: AppColors.muted),
+                ),
               const SizedBox(height: 4),
               Wrap(
                 spacing: 8,

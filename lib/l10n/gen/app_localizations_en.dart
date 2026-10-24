@@ -2347,6 +2347,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get issueEventSeverityChanged => 'Severity changed';
 
   @override
+  String get issueEventTypeChanged => 'Issue type changed';
+
+  @override
   String get issueEventResolutionSubmitted => 'Resolution submitted for review';
 
   @override
@@ -4087,6 +4090,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get inspectionReviewChangeSeverity => 'Change severity';
+
+  @override
+  String get inspectionReviewChangeType => 'Change issue type';
+
+  @override
+  String inspectionReviewWas(String type) {
+    return 'Was: $type';
+  }
 
   @override
   String get inspectionReviewNextTitle => 'What approval does';

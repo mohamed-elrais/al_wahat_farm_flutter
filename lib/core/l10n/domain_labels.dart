@@ -148,6 +148,7 @@ extension TreeIssueEventTypeL10n on TreeIssueEventType {
         TreeIssueEventType.confirmed => l10n.issueEventConfirmed,
         TreeIssueEventType.notObserved => l10n.issueEventNotObserved,
         TreeIssueEventType.severityChanged => l10n.issueEventSeverityChanged,
+        TreeIssueEventType.typeChanged => l10n.issueEventTypeChanged,
         TreeIssueEventType.resolutionSubmitted =>
           l10n.issueEventResolutionSubmitted,
         TreeIssueEventType.resolved => l10n.issueEventResolved,

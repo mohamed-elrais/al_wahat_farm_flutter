@@ -7,6 +7,9 @@ enum TreeIssueEventType {
   confirmed,
   notObserved,
   severityChanged,
+
+  /// The engineer corrected the issue's type at inspection review.
+  typeChanged,
   resolutionSubmitted,
   resolved,
   unableToFix,
@@ -16,6 +19,7 @@ enum TreeIssueEventType {
   String get wireValue => switch (this) {
         notObserved => 'not_observed',
         severityChanged => 'severity_changed',
+        typeChanged => 'type_changed',
         resolutionSubmitted => 'resolution_submitted',
         unableToFix => 'unable_to_fix',
         reviewReturned => 'review_returned',
@@ -27,6 +31,7 @@ enum TreeIssueEventType {
         'confirmed' => confirmed,
         'not_observed' => notObserved,
         'severity_changed' => severityChanged,
+        'type_changed' => typeChanged,
         'resolution_submitted' => resolutionSubmitted,
         'resolved' => resolved,
         'unable_to_fix' => unableToFix,

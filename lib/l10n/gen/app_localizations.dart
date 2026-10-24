@@ -4227,6 +4227,12 @@ abstract class AppLocalizations {
   /// **'Severity changed'**
   String get issueEventSeverityChanged;
 
+  /// No description provided for @issueEventTypeChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Issue type changed'**
+  String get issueEventTypeChanged;
+
   /// No description provided for @issueEventResolutionSubmitted.
   ///
   /// In en, this message translates to:
@@ -6848,6 +6854,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Change severity'**
   String get inspectionReviewChangeSeverity;
+
+  /// No description provided for @inspectionReviewChangeType.
+  ///
+  /// In en, this message translates to:
+  /// **'Change issue type'**
+  String get inspectionReviewChangeType;
+
+  /// No description provided for @inspectionReviewWas.
+  ///
+  /// In en, this message translates to:
+  /// **'Was: {type}'**
+  String inspectionReviewWas(String type);
 
   /// No description provided for @inspectionReviewNextTitle.
   ///
