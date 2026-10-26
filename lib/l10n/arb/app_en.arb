@@ -841,7 +841,19 @@
   "inventorySaving": "Saving…",
   "inventoryAddStock": "Add stock",
   "inventoryAdjust": "Adjust",
-  "inventoryAdjustHint": "Positive adds, negative removes",
+  "inventoryAdjustRemove": "Remove",
+  "inventoryAdjustAdd": "Add",
+  "inventoryAdjustResult": "Stock becomes {quantity} {unit}",
+  "@inventoryAdjustResult": {
+    "placeholders": {
+      "quantity": {
+        "type": "String"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
   "inventoryQuantityField": "Quantity",
   "inventoryNoteField": "Note",
   "inventoryRecord": "Record",

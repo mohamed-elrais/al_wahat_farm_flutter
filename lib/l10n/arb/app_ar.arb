@@ -806,7 +806,19 @@
   "inventorySaving": "جارٍ الحفظ…",
   "inventoryAddStock": "إضافة مخزون",
   "inventoryAdjust": "تسوية",
-  "inventoryAdjustHint": "قيمة موجبة تضيف وسالبة تخصم",
+  "inventoryAdjustRemove": "خصم",
+  "inventoryAdjustAdd": "إضافة",
+  "inventoryAdjustResult": "سيصبح الرصيد {quantity} {unit}",
+  "@inventoryAdjustResult": {
+    "placeholders": {
+      "quantity": {
+        "type": "String"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
   "inventoryQuantityField": "الكمية",
   "inventoryNoteField": "ملاحظة",
   "inventoryRecord": "تسجيل",

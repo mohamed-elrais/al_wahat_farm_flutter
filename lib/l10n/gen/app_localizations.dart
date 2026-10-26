@@ -3387,11 +3387,23 @@ abstract class AppLocalizations {
   /// **'Adjust'**
   String get inventoryAdjust;
 
-  /// No description provided for @inventoryAdjustHint.
+  /// No description provided for @inventoryAdjustRemove.
   ///
   /// In en, this message translates to:
-  /// **'Positive adds, negative removes'**
-  String get inventoryAdjustHint;
+  /// **'Remove'**
+  String get inventoryAdjustRemove;
+
+  /// No description provided for @inventoryAdjustAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get inventoryAdjustAdd;
+
+  /// No description provided for @inventoryAdjustResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Stock becomes {quantity} {unit}'**
+  String inventoryAdjustResult(String quantity, String unit);
 
   /// No description provided for @inventoryQuantityField.
   ///

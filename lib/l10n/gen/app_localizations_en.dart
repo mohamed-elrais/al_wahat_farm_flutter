@@ -1893,7 +1893,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inventoryAdjust => 'Adjust';
 
   @override
-  String get inventoryAdjustHint => 'Positive adds, negative removes';
+  String get inventoryAdjustRemove => 'Remove';
+
+  @override
+  String get inventoryAdjustAdd => 'Add';
+
+  @override
+  String inventoryAdjustResult(String quantity, String unit) {
+    return 'Stock becomes $quantity $unit';
+  }
 
   @override
   String get inventoryQuantityField => 'Quantity';

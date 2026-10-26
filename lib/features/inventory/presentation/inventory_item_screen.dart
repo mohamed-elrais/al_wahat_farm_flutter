@@ -342,61 +342,106 @@ class _InventoryItemScreenState extends State<InventoryItemScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final quantityController = TextEditingController();
     final noteController = TextEditingController();
+    final adjusting = type == InventoryTransactionType.adjustment;
+    // The iPhone number pad has no minus key, so an adjustment says whether
+    // it removes or adds and the amount is typed without a sign.
+    var removing = true;
+    double? typed() => double.tryParse(quantityController.text.trim())?.abs();
     final submitted = await showModalBottomSheet<bool>(
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
-      builder: (sheetContext) => Padding(
-        padding: EdgeInsets.only(
-          left: 16,
-          right: 16,
-          top: 16,
-          bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 16,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Text(
-              type == InventoryTransactionType.addition
-                  ? l10n.inventoryAddStock
-                  : l10n.inventoryAdjust,
-              style: Theme.of(sheetContext).textTheme.titleLarge,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) {
+          final amount = typed();
+          final unit = item.unit.localizedLabel(l10n);
+          return Padding(
+            padding: EdgeInsets.only(
+              left: 16,
+              right: 16,
+              top: 16,
+              bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 16,
             ),
-            const SizedBox(height: 12),
-            TextField(
-              key: const Key('inventory-quantity-field'),
-              controller: quantityController,
-              autofocus: true,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-                signed: true,
-              ),
-              decoration: InputDecoration(
-                labelText: l10n.inventoryQuantityField,
-                helperText: type == InventoryTransactionType.adjustment
-                    ? l10n.inventoryAdjustHint
-                    : null,
-                suffixText: item.unit.localizedLabel(l10n),
-              ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(
+                  adjusting ? l10n.inventoryAdjust : l10n.inventoryAddStock,
+                  style: Theme.of(sheetContext).textTheme.titleLarge,
+                ),
+                if (adjusting) ...<Widget>[
+                  const SizedBox(height: 12),
+                  SegmentedButton<bool>(
+                    key: const Key('inventory-adjust-direction'),
+                    showSelectedIcon: false,
+                    segments: <ButtonSegment<bool>>[
+                      ButtonSegment<bool>(
+                        value: true,
+                        icon: const Icon(Icons.remove),
+                        label: Text(
+                          l10n.inventoryAdjustRemove,
+                          key: const Key('inventory-adjust-remove'),
+                        ),
+                      ),
+                      ButtonSegment<bool>(
+                        value: false,
+                        icon: const Icon(Icons.add),
+                        label: Text(
+                          l10n.inventoryAdjustAdd,
+                          key: const Key('inventory-adjust-add'),
+                        ),
+                      ),
+                    ],
+                    selected: <bool>{removing},
+                    onSelectionChanged: (value) =>
+                        setSheetState(() => removing = value.single),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                TextField(
+                  key: const Key('inventory-quantity-field'),
+                  controller: quantityController,
+                  autofocus: true,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  onChanged: (_) => setSheetState(() {}),
+                  decoration: InputDecoration(
+                    labelText: l10n.inventoryQuantityField,
+                    helperText: adjusting && amount != null
+                        ? l10n.inventoryAdjustResult(
+                            formatQuantity(
+                              item.quantity + (removing ? -amount : amount),
+                            ),
+                            unit,
+                          )
+                        : null,
+                    suffixText: unit,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: noteController,
+                  decoration:
+                      InputDecoration(labelText: l10n.inventoryNoteField),
+                ),
+                const SizedBox(height: 14),
+                FilledButton(
+                  key: const Key('inventory-record-button'),
+                  onPressed: () => Navigator.of(sheetContext).pop(true),
+                  child: Text(l10n.inventoryRecord),
+                ),
+              ],
             ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: noteController,
-              decoration: InputDecoration(labelText: l10n.inventoryNoteField),
-            ),
-            const SizedBox(height: 14),
-            FilledButton(
-              key: const Key('inventory-record-button'),
-              onPressed: () => Navigator.of(sheetContext).pop(true),
-              child: Text(l10n.inventoryRecord),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
     if (submitted != true || !mounted) return;
-    final quantity = double.tryParse(quantityController.text.trim());
+    final amount = typed();
+    final quantity =
+        amount == null || !adjusting || !removing ? amount : -amount;
     if (quantity == null || quantity == 0) {
       messenger.showSnackBar(
         SnackBar(content: Text(l10n.inventoryInvalidNumber)),

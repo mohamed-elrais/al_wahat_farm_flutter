@@ -1912,7 +1912,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get inventoryAdjust => 'تسوية';
 
   @override
-  String get inventoryAdjustHint => 'قيمة موجبة تضيف وسالبة تخصم';
+  String get inventoryAdjustRemove => 'خصم';
+
+  @override
+  String get inventoryAdjustAdd => 'إضافة';
+
+  @override
+  String inventoryAdjustResult(String quantity, String unit) {
+    return 'سيصبح الرصيد $quantity $unit';
+  }
 
   @override
   String get inventoryQuantityField => 'الكمية';

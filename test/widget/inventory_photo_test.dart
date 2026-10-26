@@ -192,4 +192,40 @@ void main() {
         findsOneWidget);
     expect(find.byKey(const Key('inventory-photo-new')), findsNothing);
   });
+
+  testWidgets('an adjustment removes or adds without typing a minus sign',
+      (tester) async {
+    _tall(tester);
+    final h = _Harness();
+    addTearDown(h.controller.dispose);
+    await tester.pumpWidget(h.app('/more/inventory/item/${h.itemId}'));
+    await tester.pumpAndSettle();
+
+    Future<void> adjust(String amount, {bool add = false}) async {
+      await tester.tap(find.byKey(const Key('inventory-adjust')));
+      await tester.pumpAndSettle();
+      if (add) {
+        await tester.tap(find.byKey(const Key('inventory-adjust-add')));
+        await tester.pump();
+      }
+      await tester.enterText(
+          find.byKey(const Key('inventory-quantity-field')), amount);
+      await tester.pump();
+    }
+
+    // Remove is the default; the sheet shows what the stock becomes. The
+    // newest transaction is first.
+    await adjust('3');
+    expect(find.text('Stock becomes 7 Grams'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('inventory-record-button')));
+    await tester.pumpAndSettle();
+    expect(h.repo.transactions[h.itemId]!.first.quantityDelta, -3);
+
+    await adjust('2', add: true);
+    expect(find.text('Stock becomes 9 Grams'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('inventory-record-button')));
+    await tester.pumpAndSettle();
+    expect(h.repo.transactions[h.itemId]!.first.quantityDelta, 2);
+    expect(h.repo.items.singleWhere((item) => item.id == h.itemId).quantity, 9);
+  });
 }
