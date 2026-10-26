@@ -10,7 +10,7 @@ import 'package:al_wahat_farm_flutter/features/inspections/domain/inspection_rou
 /// gaps. Tree code and tree id remain the stable identities.
 class InspectionRoutePlanner {
   const InspectionRoutePlanner({
-    this.routeVersion = 2,
+    this.routeVersion = 3,
     this.blockGapMultiplier = 3.25,
   });
 
@@ -72,7 +72,8 @@ class InspectionRoutePlanner {
     final anchor = numberOne.isNotEmpty ? numberOne.single : fallback.single;
     final points = _project(sectionTrees);
     var axis = _dominantRowAxis(points);
-    final gapThreshold = _blockGapThreshold(points, axis);
+    final spacing = _treeSpacing(points, axis);
+    final gapThreshold = spacing * blockGapMultiplier;
     var lanes = _splitPhysicalLanes(points, axis, gapThreshold);
     final anchorLane = lanes.singleWhere(
       (lane) => lane.points.any((point) => point.tree.id == anchor.id),
@@ -97,17 +98,32 @@ class InspectionRoutePlanner {
     final routeItems = <InspectionRouteItem>[];
     var sequence = 1;
     var station = 1;
+    var direction = axis;
+    _ProjectedTree? lastTree;
     for (var laneIndex = 0; laneIndex < lanes.length; laneIndex += 2) {
       final corridor = laneIndex ~/ 2 + 1;
       final firstLane = lanes[laneIndex];
       final secondLane =
           laneIndex + 1 < lanes.length ? lanes[laneIndex + 1] : null;
-      final direction = corridor.isOdd ? axis : -axis;
+      if (lastTree != null) {
+        // Aisles take turns, unless the last one ended away from the edge
+        // (Section C: rows 7–12 have only their east part) and this aisle's
+        // other end is clearly nearer to where the inspector stands.
+        direction = -direction;
+        final corridorPoints = <_ProjectedTree>[
+          ...firstLane.points,
+          ...?secondLane?.points,
+        ];
+        final ordered = _sorted(corridorPoints, direction);
+        if (ordered.last.distanceTo(lastTree) <
+            ordered.first.distanceTo(lastTree) - spacing) {
+          direction = -direction;
+        }
+      }
       final first = _sorted(firstLane.points, direction);
       final second = secondLane == null
           ? const <_ProjectedTree>[]
           : _sorted(secondLane.points, direction);
-      final count = math.max(first.length, second.length);
 
       final firstSide = secondLane == null
           ? InspectionRouteSide.single
@@ -118,17 +134,23 @@ class InspectionRoutePlanner {
               ? InspectionRouteSide.right
               : InspectionRouteSide.left);
 
-      for (var index = 0; index < count; index++) {
+      var pairs = _levelPairs(first, second, direction, spacing / 2);
+      if (station == 1 &&
+          pairs.first.first?.tree.id != anchor.id &&
+          pairs.first.second?.tree.id != anchor.id) {
+        // The walk must begin at the anchor; if the other row reaches
+        // further back, keep the rows in step from their first trees.
+        pairs = _indexPairs(first, second);
+      }
+
+      for (final pair in pairs) {
         final stationTrees = <({
           _ProjectedTree point,
           InspectionRouteSide side,
-        })>[];
-        if (index < first.length) {
-          stationTrees.add((point: first[index], side: firstSide));
-        }
-        if (index < second.length) {
-          stationTrees.add((point: second[index], side: secondSide!));
-        }
+        })>[
+          if (pair.first != null) (point: pair.first!, side: firstSide),
+          if (pair.second != null) (point: pair.second!, side: secondSide!),
+        ];
         if (station == 1) {
           stationTrees.sort(
             (a, b) => a.point.tree.id == anchor.id
@@ -152,6 +174,7 @@ class InspectionRoutePlanner {
         }
         station++;
       }
+      lastTree = pairs.last.first ?? pairs.last.second;
     }
 
     if (routeItems.first.treeId != anchor.id ||
@@ -221,7 +244,8 @@ class InspectionRoutePlanner {
     return _Vector(math.cos(angle), math.sin(angle));
   }
 
-  double _blockGapThreshold(
+  /// The usual distance between neighbouring trees of a row (the median).
+  double _treeSpacing(
     List<_ProjectedTree> points,
     _Vector axis,
   ) {
@@ -241,8 +265,7 @@ class InspectionRoutePlanner {
       );
     }
     consecutiveGaps.sort();
-    final median = consecutiveGaps[consecutiveGaps.length ~/ 2];
-    return median * blockGapMultiplier;
+    return consecutiveGaps[consecutiveGaps.length ~/ 2];
   }
 
   List<_Lane> _splitPhysicalLanes(
@@ -340,6 +363,53 @@ class InspectionRoutePlanner {
         ..sort((left, right) =>
             left.dot(direction).compareTo(right.dot(direction)));
 
+  /// Stations along an aisle: trees of the two rows that stand level (within
+  /// [tolerance] along [direction]) share a station; a tree with no partner
+  /// opposite gets one of its own. Rows of different length (Section C row 6
+  /// has only its east part) would otherwise pair trees far apart.
+  List<_StationPair> _levelPairs(
+    List<_ProjectedTree> first,
+    List<_ProjectedTree> second,
+    _Vector direction,
+    double tolerance,
+  ) {
+    final pairs = <_StationPair>[];
+    var i = 0;
+    var j = 0;
+    while (i < first.length || j < second.length) {
+      if (i == first.length) {
+        pairs.add((first: null, second: second[j++]));
+      } else if (j == second.length) {
+        pairs.add((first: first[i++], second: null));
+      } else {
+        final along = first[i].dot(direction);
+        final opposite = second[j].dot(direction);
+        if ((along - opposite).abs() <= tolerance) {
+          pairs.add((first: first[i++], second: second[j++]));
+        } else if (along < opposite) {
+          pairs.add((first: first[i++], second: null));
+        } else {
+          pairs.add((first: null, second: second[j++]));
+        }
+      }
+    }
+    return pairs;
+  }
+
+  List<_StationPair> _indexPairs(
+    List<_ProjectedTree> first,
+    List<_ProjectedTree> second,
+  ) =>
+      <_StationPair>[
+        for (var index = 0;
+            index < math.max(first.length, second.length);
+            index++)
+          (
+            first: index < first.length ? first[index] : null,
+            second: index < second.length ? second[index] : null,
+          ),
+      ];
+
   InspectionRouteSide _sideForLane(
     _Lane first,
     _Lane second,
@@ -357,6 +427,8 @@ class InspectionRoutePlanner {
     return cross >= 0 ? InspectionRouteSide.left : InspectionRouteSide.right;
   }
 }
+
+typedef _StationPair = ({_ProjectedTree? first, _ProjectedTree? second});
 
 int? _treeCodeNumber(String code) {
   final match = RegExp(r'(?:^|-)(\d+)$').firstMatch(code);

@@ -62,7 +62,7 @@ void main() {
     expect(summaries, <String, String>{
       'A': '298/153/TREE-A-294',
       'B': '330/176/TREE-B-309',
-      'C': '185/107/TREE-C-299',
+      'C': '185/107/TREE-C-277',
       'D': '303/161/TREE-D-299',
       'F': '351/192/TREE-F-337',
       'G': '72/36/TREE-G-097',

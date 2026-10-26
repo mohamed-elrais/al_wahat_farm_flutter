@@ -25,7 +25,7 @@ void main() {
       );
 
       expect(route.items.first.treeCode, 'TREE-A-001');
-      expect(route.routeVersion, 2);
+      expect(route.routeVersion, 3);
       expect(route.treeCount, 8);
       expect(route.stationCount, 4);
       expect(route.items.map((item) => item.treeId).toSet(), hasLength(8));
