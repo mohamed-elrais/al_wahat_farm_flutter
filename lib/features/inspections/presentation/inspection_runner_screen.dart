@@ -437,12 +437,16 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
     final hasPendingSync = widget.taskId.startsWith('local:') ||
         details.session.taskId.startsWith('local:') ||
         pendingChanges > 0;
+    final open = session.status != InspectionSessionStatus.submitted &&
+        session.status != InspectionSessionStatus.cancelled;
+    final readOnly = operational?.selectedMembership.role.isReadOnly ?? false;
     final canTakeOver =
         operational?.selectedMembership.role.canManageTasks == true &&
             operational?.profile.id != session.inspectorProfileId &&
-            session.status != InspectionSessionStatus.submitted &&
-            session.status != InspectionSessionStatus.cancelled;
-    final mode = _mode(details, canTakeOver: canTakeOver);
+            open;
+    // The view-only owner follows the walk like a manager, without taking
+    // it over.
+    final mode = _mode(details, canTakeOver: canTakeOver || (readOnly && open));
     final walk = _walk;
     final station = _stationIndex;
     final showWalk = walk != null &&
@@ -548,7 +552,7 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
         ...switch (mode) {
           // A manager sees where the assigned inspector has got to.
           _Mode.takeOver => <Widget>[
-              _takeOverCard(),
+              _takeOverCard(canTakeOver: canTakeOver),
               if (showWalk) ...<Widget>[
                 const SizedBox(height: 12),
                 _walkCard(walk, station, canJump: false),
@@ -614,7 +618,7 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
     );
   }
 
-  Widget _takeOverCard() => WahatCard(
+  Widget _takeOverCard({required bool canTakeOver}) => WahatCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
@@ -622,15 +626,17 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
               context.l10n.inspectionAssignedToAnotherInspector,
               style: Theme.of(context).textTheme.titleMedium,
             ),
-            const SizedBox(height: 6),
-            Text(context.l10n.inspectionTakeoverHint),
-            const SizedBox(height: 10),
-            OutlinedButton.icon(
-              key: const Key('inspection-takeover'),
-              onPressed: _busy ? null : _takeOver,
-              icon: const Icon(Icons.person_pin_circle_outlined),
-              label: Text(context.l10n.inspectionTakeover),
-            ),
+            if (canTakeOver) ...<Widget>[
+              const SizedBox(height: 6),
+              Text(context.l10n.inspectionTakeoverHint),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                key: const Key('inspection-takeover'),
+                onPressed: _busy ? null : _takeOver,
+                icon: const Icon(Icons.person_pin_circle_outlined),
+                label: Text(context.l10n.inspectionTakeover),
+              ),
+            ],
           ],
         ),
       );

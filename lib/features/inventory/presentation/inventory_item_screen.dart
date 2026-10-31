@@ -61,8 +61,16 @@ class _InventoryItemScreenState extends State<InventoryItemScreen> {
           .canManageInventory ??
       false;
 
+  /// The stock history is for managers and the view-only owner.
+  bool get _seesHistory =>
+      OperationalContextScope.maybeOf(context)
+          ?.selectedMembership
+          .role
+          .seesManagerPages ??
+      false;
+
   Future<void> _maybeLoadTransactions() async {
-    if (!_canManage || _transactions != null) return;
+    if (!_seesHistory || _transactions != null) return;
     final controller = _controller;
     if (controller == null) return;
     try {
@@ -285,7 +293,7 @@ class _InventoryItemScreenState extends State<InventoryItemScreen> {
             ),
           ),
         ],
-        if (_canManage) ...<Widget>[
+        if (_seesHistory) ...<Widget>[
           const SizedBox(height: 16),
           Text(l10n.inventoryHistoryTitle,
               style: Theme.of(context).textTheme.titleLarge),

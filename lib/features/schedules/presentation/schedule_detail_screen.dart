@@ -5,6 +5,7 @@ import 'package:al_wahat_farm_flutter/core/l10n/l10n.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/option_visuals.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/paper_background.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/wahat_card.dart';
+import 'package:al_wahat_farm_flutter/features/auth/presentation/authenticated_gate.dart';
 import 'package:al_wahat_farm_flutter/features/farm/domain/farm_hierarchy.dart';
 import 'package:al_wahat_farm_flutter/features/farm/presentation/farm_hierarchy_gate.dart';
 import 'package:al_wahat_farm_flutter/features/inventory/presentation/inventory_controller.dart';
@@ -371,92 +372,94 @@ class _ScheduleDetailScreenState extends State<ScheduleDetailScreen> {
             ),
           ),
         ],
-        const SizedBox(height: 14),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: <Widget>[
-            if (plan.status == OperationPlanStatus.archived)
-              FilledButton.icon(
-                key: const Key('schedule-restore'),
-                onPressed: controller.isBusy
-                    ? null
-                    : () => controller.setStatus(
-                          plan.id,
-                          OperationPlanStatus.paused,
-                        ),
-                icon: const Icon(Icons.unarchive_outlined, size: 18),
-                label: Text(l10n.scheduleRestore),
-              ),
-            if (plan.status != OperationPlanStatus.completed &&
-                plan.status != OperationPlanStatus.archived)
-              FilledButton.icon(
-                key: const Key('schedule-edit'),
-                onPressed: controller.isBusy
-                    ? null
-                    : () => context.go('/more/schedules/${plan.id}/edit'),
-                icon: const Icon(Icons.edit_outlined, size: 18),
-                label: Text(l10n.scheduleEdit),
-              ),
-            OutlinedButton.icon(
-              key: const Key('schedule-copy'),
-              onPressed: controller.isBusy
-                  ? null
-                  : () => context.go('/more/schedules/new?copy=${plan.id}'),
-              icon: const Icon(Icons.copy_outlined, size: 18),
-              label: Text(l10n.scheduleCopy),
-            ),
-            if (plan.status == OperationPlanStatus.active)
+        if (!OperationalContextScope.isReadOnly(context)) ...<Widget>[
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: <Widget>[
+              if (plan.status == OperationPlanStatus.archived)
+                FilledButton.icon(
+                  key: const Key('schedule-restore'),
+                  onPressed: controller.isBusy
+                      ? null
+                      : () => controller.setStatus(
+                            plan.id,
+                            OperationPlanStatus.paused,
+                          ),
+                  icon: const Icon(Icons.unarchive_outlined, size: 18),
+                  label: Text(l10n.scheduleRestore),
+                ),
+              if (plan.status != OperationPlanStatus.completed &&
+                  plan.status != OperationPlanStatus.archived)
+                FilledButton.icon(
+                  key: const Key('schedule-edit'),
+                  onPressed: controller.isBusy
+                      ? null
+                      : () => context.go('/more/schedules/${plan.id}/edit'),
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: Text(l10n.scheduleEdit),
+                ),
               OutlinedButton.icon(
-                key: const Key('schedule-pause'),
+                key: const Key('schedule-copy'),
                 onPressed: controller.isBusy
                     ? null
-                    : () => controller.setStatus(
-                        plan.id, OperationPlanStatus.paused),
-                icon: const Icon(Icons.pause, size: 18),
-                label: Text(l10n.schedulePause),
-              )
-            else if (plan.status == OperationPlanStatus.paused ||
-                plan.status == OperationPlanStatus.draft)
-              OutlinedButton.icon(
-                key: const Key('schedule-activate'),
-                onPressed: controller.isBusy
-                    ? null
-                    : () => controller.setStatus(
-                        plan.id, OperationPlanStatus.active),
-                icon: const Icon(Icons.play_arrow, size: 18),
-                label: Text(l10n.scheduleActivate),
+                    : () => context.go('/more/schedules/new?copy=${plan.id}'),
+                icon: const Icon(Icons.copy_outlined, size: 18),
+                label: Text(l10n.scheduleCopy),
               ),
-            if (plan.status != OperationPlanStatus.archived)
-              OutlinedButton.icon(
-                key: const Key('schedule-archive'),
-                onPressed: controller.isBusy
-                    ? null
-                    : () => _confirmArchive(context, controller, plan),
-                icon: const Icon(Icons.archive_outlined, size: 18),
-                label: Text(l10n.scheduleArchive),
-              ),
-            if (plan.status == OperationPlanStatus.active)
-              TextButton.icon(
-                key: const Key('schedule-generate-now'),
-                onPressed: controller.isBusy
-                    ? null
-                    : () async {
-                        final messenger = ScaffoldMessenger.of(context);
-                        final count = await controller.generateNow();
-                        if (count != null && context.mounted) {
-                          messenger.showSnackBar(
-                            SnackBar(
-                              content: Text(l10n.scheduleGenerated(count)),
-                            ),
-                          );
-                        }
-                      },
-                icon: const Icon(Icons.bolt_outlined, size: 18),
-                label: Text(l10n.scheduleGenerateNow),
-              ),
-          ],
-        ),
+              if (plan.status == OperationPlanStatus.active)
+                OutlinedButton.icon(
+                  key: const Key('schedule-pause'),
+                  onPressed: controller.isBusy
+                      ? null
+                      : () => controller.setStatus(
+                          plan.id, OperationPlanStatus.paused),
+                  icon: const Icon(Icons.pause, size: 18),
+                  label: Text(l10n.schedulePause),
+                )
+              else if (plan.status == OperationPlanStatus.paused ||
+                  plan.status == OperationPlanStatus.draft)
+                OutlinedButton.icon(
+                  key: const Key('schedule-activate'),
+                  onPressed: controller.isBusy
+                      ? null
+                      : () => controller.setStatus(
+                          plan.id, OperationPlanStatus.active),
+                  icon: const Icon(Icons.play_arrow, size: 18),
+                  label: Text(l10n.scheduleActivate),
+                ),
+              if (plan.status != OperationPlanStatus.archived)
+                OutlinedButton.icon(
+                  key: const Key('schedule-archive'),
+                  onPressed: controller.isBusy
+                      ? null
+                      : () => _confirmArchive(context, controller, plan),
+                  icon: const Icon(Icons.archive_outlined, size: 18),
+                  label: Text(l10n.scheduleArchive),
+                ),
+              if (plan.status == OperationPlanStatus.active)
+                TextButton.icon(
+                  key: const Key('schedule-generate-now'),
+                  onPressed: controller.isBusy
+                      ? null
+                      : () async {
+                          final messenger = ScaffoldMessenger.of(context);
+                          final count = await controller.generateNow();
+                          if (count != null && context.mounted) {
+                            messenger.showSnackBar(
+                              SnackBar(
+                                content: Text(l10n.scheduleGenerated(count)),
+                              ),
+                            );
+                          }
+                        },
+                  icon: const Icon(Icons.bolt_outlined, size: 18),
+                  label: Text(l10n.scheduleGenerateNow),
+                ),
+            ],
+          ),
+        ],
       ],
     );
   }

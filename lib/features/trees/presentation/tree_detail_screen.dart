@@ -22,11 +22,10 @@ class TreeDetailScreen extends StatelessWidget {
         : TreeIdentity.fromHierarchy(hierarchy, treeId);
     if (tree == null) return const _TreeUnavailableScreen();
 
-    final canManageTasks = OperationalContextScope.maybeOf(context)
-            ?.selectedMembership
-            .role
-            .canManageTasks ??
-        false;
+    final role =
+        OperationalContextScope.maybeOf(context)?.selectedMembership.role;
+    final canManageTasks = role?.canManageTasks ?? false;
+    final canReport = role?.canReportIssues ?? true;
     return PaperBackground(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
@@ -48,14 +47,15 @@ class TreeDetailScreen extends StatelessWidget {
               icon: const Icon(Icons.assignment_add),
               label: Text(context.l10n.attachTask),
             ),
-          OutlinedButton.icon(
-            key: const Key('tree-detail-report-issue'),
-            onPressed: () => context.push(
-              '/map/tree/${tree.id}/report-issue',
+          if (canReport)
+            OutlinedButton.icon(
+              key: const Key('tree-detail-report-issue'),
+              onPressed: () => context.push(
+                '/map/tree/${tree.id}/report-issue',
+              ),
+              icon: const Icon(Icons.report_outlined),
+              label: Text(context.l10n.reportAnIssue),
             ),
-            icon: const Icon(Icons.report_outlined),
-            label: Text(context.l10n.reportAnIssue),
-          ),
         ],
       ),
     );

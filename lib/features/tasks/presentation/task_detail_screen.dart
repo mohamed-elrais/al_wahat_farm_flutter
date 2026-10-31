@@ -452,7 +452,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
               ),
               if (task.type == TaskType.harmfulWeedControl)
                 _weedChainRow(task, role.canManageTasks),
-              if (role.canManageTasks && planId != null)
+              if (role.seesManagerPages && planId != null)
                 FutureBuilder<String?>(
                   future: _planTitleFor(planId),
                   builder: (context, snapshot) {
@@ -596,6 +596,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     FarmRole role,
   ) =>
       <Widget>[
+        // The view-only owner may follow an inspection, nothing else.
         if (task.hasInspectionSetup && !task.status.isClosed)
           FilledButton.icon(
             key: const Key('open-inspection-runner-button'),
@@ -616,14 +617,18 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
             icon: const Icon(Icons.assignment_add),
             label: Text(context.l10n.inspectionCreateTitle),
           ),
-        if (!task.hasInspectionSetup && task.status.canStart)
+        if (!role.isReadOnly &&
+            !task.hasInspectionSetup &&
+            task.status.canStart)
           FilledButton.icon(
             key: const Key('task-start-button'),
             onPressed: controller.isBusy ? null : () => controller.start(),
             icon: const Icon(Icons.play_arrow),
             label: Text(context.l10n.startTask),
           ),
-        if (!task.hasInspectionSetup && task.status.canComplete)
+        if (!role.isReadOnly &&
+            !task.hasInspectionSetup &&
+            task.status.canComplete)
           FilledButton.icon(
             key: const Key('task-complete-button'),
             onPressed: controller.isBusy || _issueWorkBlocksCompletion
@@ -632,7 +637,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
             icon: const Icon(Icons.check_circle_outline),
             label: Text(context.l10n.completeAction),
           ),
-        if (!task.status.isClosed)
+        if (!role.isReadOnly && !task.status.isClosed)
           OutlinedButton.icon(
             key: const Key('task-add-evidence-button'),
             onPressed:

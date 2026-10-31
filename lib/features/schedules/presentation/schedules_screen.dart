@@ -92,6 +92,14 @@ class _SchedulesScreenState extends State<SchedulesScreen> {
           .canManageSchedules ??
       false;
 
+  /// Managers, and the view-only owner who sees them without changing them.
+  bool get _canSee =>
+      OperationalContextScope.maybeOf(context)
+          ?.selectedMembership
+          .role
+          .seesManagerPages ??
+      false;
+
   @override
   Widget build(BuildContext context) {
     final controller = _controller;
@@ -102,7 +110,7 @@ class _SchedulesScreenState extends State<SchedulesScreen> {
     return PaperBackground(
       child: Material(
         type: MaterialType.transparency,
-        child: controller == null || !_canManage
+        child: controller == null || !_canSee
             ? Center(child: Text(context.l10n.schedulesLoadFailed))
             : ListenableBuilder(
                 listenable: controller,
@@ -147,13 +155,15 @@ class _SchedulesScreenState extends State<SchedulesScreen> {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              FilledButton.icon(
-                key: const Key('schedule-new'),
-                onPressed: () => context.go('/more/schedules/new'),
-                icon: const Icon(Icons.add),
-                label: Text(l10n.scheduleNew),
-              ),
+              if (_canManage) ...<Widget>[
+                const SizedBox(width: 8),
+                FilledButton.icon(
+                  key: const Key('schedule-new'),
+                  onPressed: () => context.go('/more/schedules/new'),
+                  icon: const Icon(Icons.add),
+                  label: Text(l10n.scheduleNew),
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 8),

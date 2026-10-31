@@ -747,6 +747,12 @@ abstract class AppLocalizations {
   /// **'Accountant'**
   String get roleAccountant;
 
+  /// No description provided for @roleObserverOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner (view only)'**
+  String get roleObserverOwner;
+
   /// No description provided for @taskStatusDraft.
   ///
   /// In en, this message translates to:
@@ -1155,6 +1161,12 @@ abstract class AppLocalizations {
   /// **'Choose another date to view tasks assigned to you.'**
   String get tasksCalendarNoTasksWorker;
 
+  /// No description provided for @tasksCalendarNoTasksObserver.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another date.'**
+  String get tasksCalendarNoTasksObserver;
+
   /// No description provided for @tasksLoadingTitle.
   ///
   /// In en, this message translates to:
@@ -1202,6 +1214,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Only active tasks assigned to you appear here.'**
   String get tasksEmptyWorker;
+
+  /// No description provided for @tasksEmptyObserver.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another day or filter.'**
+  String get tasksEmptyObserver;
 
   /// No description provided for @reviewQueueEntryTitle.
   ///
@@ -1802,6 +1820,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your farm role cannot create or assign tasks.'**
   String get createUnavailableRole;
+
+  /// No description provided for @viewOnlyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account can look at the farm but not change it.'**
+  String get viewOnlyMessage;
 
   /// No description provided for @createUnavailableWorkspace.
   ///

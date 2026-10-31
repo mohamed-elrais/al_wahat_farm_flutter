@@ -29,6 +29,10 @@ class TaskIssueWorkCard extends StatefulWidget {
 }
 
 class _TaskIssueWorkCardState extends State<TaskIssueWorkCard> {
+  /// Results only, no work buttons: a closed task or the view-only owner.
+  bool get _readOnly =>
+      widget.readOnly || OperationalContextScope.isReadOnly(context);
+
   List<TaskTreeIssueWork>? _work;
   Object? _error;
   String? _busyIssueId;
@@ -132,16 +136,16 @@ class _TaskIssueWorkCardState extends State<TaskIssueWorkCard> {
                 Text(context.l10n.issueWorkPhotoRequired,
                     style: const TextStyle(color: AppColors.orange)),
               ],
-              if (widget.readOnly && item.unableReason != null) ...<Widget>[
+              if (_readOnly && item.unableReason != null) ...<Widget>[
                 const SizedBox(height: 6),
                 Text(_reasonLabel(context, item.unableReason!)),
               ],
-              if (widget.readOnly &&
+              if (_readOnly &&
                   item.resolutionNotes?.trim().isNotEmpty == true) ...<Widget>[
                 const SizedBox(height: 6),
                 Text(item.resolutionNotes!),
               ],
-              if (!widget.readOnly &&
+              if (!_readOnly &&
                   (item.workState == TaskTreeIssueWorkState.pending ||
                       item.workState ==
                           TaskTreeIssueWorkState.returned)) ...<Widget>[

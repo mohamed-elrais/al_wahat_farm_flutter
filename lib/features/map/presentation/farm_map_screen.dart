@@ -220,7 +220,7 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
             final manager = OperationalContextScope.maybeOf(context)
                     ?.selectedMembership
                     .role
-                    .canManageTasks ??
+                    .seesManagerPages ??
                 false;
             final showDataWarning =
                 manager && (_composition?.hasDiscrepancies ?? false);
@@ -505,7 +505,10 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
     final records = TreeRecordScope.maybeOf(context);
     final hierarchyController = FarmHierarchyScope.maybeControllerOf(context);
     final offshootCounts = OffshootScope.maybeOf(context);
-    final isOwner = operational?.selectedMembership.role == FarmRole.owner;
+    final role = operational?.selectedMembership.role;
+    final isOwner = role == FarmRole.owner;
+    final seesOffshoots = role?.seesOwnerData ?? false;
+    final canReport = role?.canReportIssues ?? true;
     showModalBottomSheet<void>(
       context: presentationContext ?? context,
       useRootNavigator: true,
@@ -519,7 +522,7 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
             : () => issueController.listTreeHistory(tree.id),
         loadPhotos:
             photos == null || !isLive ? null : () => photos.list(tree.id),
-        loadOffshoots: records == null || !isLive || !isOwner
+        loadOffshoots: records == null || !isLive || !seesOffshoots
             ? null
             : () => records.latestOffshoots(tree.id),
         onEdit: records == null || !isLive || !canManageTasks
@@ -563,7 +566,7 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
                 context.go('/tasks/create?treeId=${tree.id}');
               }
             : null,
-        onReportIssue: isLive
+        onReportIssue: isLive && canReport
             ? () {
                 Navigator.of(sheetContext).pop();
                 _leaveFullScreenIfOpen();
@@ -577,8 +580,8 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
   /// The one chosen section, or null for the whole farm or several.
   String? get _section => _filter.section;
 
-  /// The colour shown: offshoots are the owner's alone, so anyone else
-  /// (no [OffshootScope]) sees zones instead.
+  /// The colour shown: offshoots are the owner's (and the view-only
+  /// owner's), so anyone else (no [OffshootScope]) sees zones instead.
   MapColorBy get _shownColorBy =>
       _colorBy == MapColorBy.offshoots && OffshootScope.maybeOf(context) == null
           ? MapColorBy.zone

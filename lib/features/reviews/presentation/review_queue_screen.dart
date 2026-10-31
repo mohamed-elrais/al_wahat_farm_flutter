@@ -59,7 +59,7 @@ class ReviewQueueScreen extends StatelessWidget {
         message: context.l10n.reviewQueueUnavailableMessage,
       );
     }
-    if (!role.canReview) {
+    if (!role.canReview && !role.seesManagerPages) {
       return _QueueMessage(
         key: const Key('review-queue-denied'),
         icon: Icons.lock_outline,
@@ -69,13 +69,14 @@ class ReviewQueueScreen extends StatelessWidget {
     }
     return ListenableBuilder(
       listenable: controller,
-      builder: (context, _) => _buildList(context, controller, hierarchy),
+      builder: (context, _) => _buildList(context, controller, role, hierarchy),
     );
   }
 
   Widget _buildList(
     BuildContext context,
     TaskWorkspaceController controller,
+    FarmRole role,
     FarmHierarchy? hierarchy,
   ) {
     final snapshot = controller.snapshot;
@@ -155,7 +156,11 @@ class ReviewQueueScreen extends StatelessWidget {
                   if (callback != null) {
                     callback(task.id);
                   } else {
-                    context.go('/tasks/reviews/${task.id}');
+                    // The view-only owner reads the task page; the review
+                    // page is for deciding.
+                    context.go(role.canReview
+                        ? '/tasks/reviews/${task.id}'
+                        : '/tasks/${task.id}');
                   }
                 },
               ),

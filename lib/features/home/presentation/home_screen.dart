@@ -41,7 +41,7 @@ class _HomeScreenState extends State<HomeScreen> with SectionReturnAware {
   Widget build(BuildContext context) {
     final role =
         OperationalContextScope.maybeOf(context)?.selectedMembership.role;
-    if (role != null && role.canManageTasks) {
+    if (role != null && role.seesManagerPages) {
       return OwnerDashboardScreen(today: widget.today);
     }
     return _workerHome(context);

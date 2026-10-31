@@ -19,6 +19,7 @@ extension FarmRoleL10n on FarmRole {
         FarmRole.agriculturalEngineer => l10n.roleAgriculturalEngineer,
         FarmRole.worker => l10n.roleWorker,
         FarmRole.accountant => l10n.roleAccountant,
+        FarmRole.observerOwner => l10n.roleObserverOwner,
       };
 }
 

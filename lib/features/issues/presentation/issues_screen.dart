@@ -120,6 +120,8 @@ class _IssuesView extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 12),
+                  ],
+                  if (role.seesManagerPages) ...<Widget>[
                     _WorkspaceViewSwitch(controller: controller),
                     const SizedBox(height: 14),
                   ],
@@ -142,7 +144,7 @@ class _IssuesView extends StatelessWidget {
                   _Filters(
                     controller: controller,
                     sections: hierarchy.sections,
-                    isManager: role.canManageTasks,
+                    isManager: role.seesManagerPages,
                   ),
                   const SizedBox(height: 14),
                   if (controller.error != null)
@@ -156,7 +158,7 @@ class _IssuesView extends StatelessWidget {
                   else if (controller.issues.isEmpty)
                     _Empty(
                       onRefresh: controller.load,
-                      history: role.canManageTasks &&
+                      history: role.seesManagerPages &&
                           controller.view == IssueWorkspaceView.history,
                     )
                   else
@@ -181,7 +183,7 @@ class _IssuesView extends StatelessWidget {
                             !issue.isClaimed &&
                             issue.status == TreeIssueStatus.open &&
                             (network?.isOffline ?? false),
-                        showManagerMetadata: role.canManageTasks,
+                        showManagerMetadata: role.seesManagerPages,
                         busy: controller.busyIssueId == issue.id,
                         onOpenTree: () =>
                             context.go('/map/tree/${issue.treeId}'),

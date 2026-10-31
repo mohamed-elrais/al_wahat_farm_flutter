@@ -364,6 +364,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roleAccountant => 'Accountant';
 
   @override
+  String get roleObserverOwner => 'Owner (view only)';
+
+  @override
   String get taskStatusDraft => 'Draft';
 
   @override
@@ -580,6 +583,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tasksCalendarNoTasksWorker => 'Choose another date to view tasks assigned to you.';
 
   @override
+  String get tasksCalendarNoTasksObserver => 'Choose another date.';
+
+  @override
   String get tasksLoadingTitle => 'Loading farm tasks';
 
   @override
@@ -602,6 +608,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tasksEmptyWorker => 'Only active tasks assigned to you appear here.';
+
+  @override
+  String get tasksEmptyObserver => 'Choose another day or filter.';
 
   @override
   String get reviewQueueEntryTitle => 'Review queue';
@@ -926,6 +935,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get createUnavailableRole => 'Your farm role cannot create or assign tasks.';
+
+  @override
+  String get viewOnlyMessage => 'Your account can look at the farm but not change it.';
 
   @override
   String get createUnavailableWorkspace => 'The farm task workspace is not ready.';

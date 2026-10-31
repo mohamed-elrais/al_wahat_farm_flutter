@@ -367,6 +367,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get roleAccountant => 'محاسب';
 
   @override
+  String get roleObserverOwner => 'مالك (مشاهدة فقط)';
+
+  @override
   String get taskStatusDraft => 'مسودة';
 
   @override
@@ -586,6 +589,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get tasksCalendarNoTasksWorker => 'اختر تاريخًا آخر لعرض المهام المسندة إليك.';
 
   @override
+  String get tasksCalendarNoTasksObserver => 'اختر تاريخًا آخر.';
+
+  @override
   String get tasksLoadingTitle => 'جارٍ تحميل مهام المزرعة';
 
   @override
@@ -608,6 +614,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get tasksEmptyWorker => 'تظهر هنا فقط المهام النشطة المُسندة إليك.';
+
+  @override
+  String get tasksEmptyObserver => 'اختر يومًا أو تصفية أخرى.';
 
   @override
   String get reviewQueueEntryTitle => 'قائمة انتظار المراجعة';
@@ -932,6 +941,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get createUnavailableRole => 'لا يسمح دورك في المزرعة بإنشاء المهام أو إسنادها.';
+
+  @override
+  String get viewOnlyMessage => 'حسابك يتيح مشاهدة المزرعة دون تعديلها.';
 
   @override
   String get createUnavailableWorkspace => 'مساحة عمل مهام المزرعة غير جاهزة.';

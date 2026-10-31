@@ -6,6 +6,7 @@ import 'package:al_wahat_farm_flutter/core/media/photo_api.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/option_visuals.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/paper_background.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/wahat_card.dart';
+import 'package:al_wahat_farm_flutter/features/auth/presentation/authenticated_gate.dart';
 import 'package:al_wahat_farm_flutter/features/farm/presentation/farm_hierarchy_gate.dart';
 import 'package:al_wahat_farm_flutter/features/issues/data/issue_photo_service.dart';
 import 'package:al_wahat_farm_flutter/features/issues/data/offline_issue_queue.dart';
@@ -58,8 +59,11 @@ class _IssueReportScreenState extends State<IssueReportScreen> {
       return;
     }
     final tree = _tree;
+    if (tree?.farmId == null || OperationalContextScope.isReadOnly(context)) {
+      return;
+    }
     final userId = Supabase.instance.client.auth.currentUser?.id;
-    if (tree?.farmId == null || userId == null) return;
+    if (userId == null) return;
     final client = Supabase.instance.client;
     final services = AppServicesScope.maybeOf(context);
     final syncEngine = SyncScope.maybeOf(context);
@@ -94,6 +98,9 @@ class _IssueReportScreenState extends State<IssueReportScreen> {
   Widget build(BuildContext context) {
     final controller = _controller;
     final tree = _tree;
+    if (OperationalContextScope.isReadOnly(context)) {
+      return _IssueUnavailable(message: context.l10n.viewOnlyMessage);
+    }
     if (controller == null || tree == null) {
       return const _IssueUnavailable();
     }
@@ -329,14 +336,16 @@ class _SubmissionMessage extends StatelessWidget {
 }
 
 class _IssueUnavailable extends StatelessWidget {
-  const _IssueUnavailable();
+  const _IssueUnavailable({this.message});
+
+  final String? message;
 
   @override
   Widget build(BuildContext context) => PaperBackground(
         child: Center(
           child: WahatCard(
             child: Text(
-              context.l10n.issueUnavailable,
+              message ?? context.l10n.issueUnavailable,
               textAlign: TextAlign.center,
             ),
           ),

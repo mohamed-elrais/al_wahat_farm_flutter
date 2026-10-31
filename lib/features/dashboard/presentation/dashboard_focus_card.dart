@@ -8,6 +8,7 @@ import 'package:al_wahat_farm_flutter/core/l10n/domain_labels.dart';
 import 'package:al_wahat_farm_flutter/core/l10n/l10n.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/option_visuals.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/wahat_card.dart';
+import 'package:al_wahat_farm_flutter/features/auth/presentation/authenticated_gate.dart';
 import 'package:al_wahat_farm_flutter/features/dashboard/domain/owner_dashboard.dart';
 import 'package:al_wahat_farm_flutter/features/dashboard/presentation/dashboard_controller.dart';
 import 'package:al_wahat_farm_flutter/features/dashboard/presentation/dashboard_today_cards.dart';
@@ -183,7 +184,8 @@ class _ZoneRow extends StatelessWidget {
                       context.go('/map?focus=zone:${zone.zoneId}&issues=1'),
                   child: Text(l10n.dashboardZoneMapButton),
                 ),
-                if (zone.assignableIssueIds.isNotEmpty)
+                if (zone.assignableIssueIds.isNotEmpty &&
+                    !OperationalContextScope.isReadOnly(context))
                   FilledButton.tonal(
                     key: Key('dashboard-zone-fix-${zone.zoneId}'),
                     onPressed: onFix,

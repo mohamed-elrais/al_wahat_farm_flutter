@@ -85,7 +85,7 @@ class ProfileScreen extends StatelessWidget {
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => context.go('/more/icons'),
                   ),
-                  if (membership?.role.canManageSchedules ?? false) ...<Widget>[
+                  if (membership?.role.seesManagerPages ?? false) ...<Widget>[
                     ListTile(
                       key: const Key('schedules-entry-tile'),
                       contentPadding: EdgeInsets.zero,

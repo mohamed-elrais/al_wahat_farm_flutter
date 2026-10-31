@@ -255,7 +255,7 @@ class _TasksScreenState extends State<TasksScreen> with SectionReturnAware {
               ),
             ],
           ),
-          if (role.canReview) ...<Widget>[
+          if (role.seesManagerPages) ...<Widget>[
             const SizedBox(height: 10),
             _ReviewQueueEntry(
               count: snapshot.tasks
@@ -319,7 +319,9 @@ class _TasksScreenState extends State<TasksScreen> with SectionReturnAware {
                       : context.l10n.tasksEmptyAllTitle,
                   message: role.canManageTasks
                       ? context.l10n.tasksEmptyManager
-                      : context.l10n.tasksEmptyWorker,
+                      : role.isReadOnly
+                          ? context.l10n.tasksEmptyObserver
+                          : context.l10n.tasksEmptyWorker,
                 )
               else
                 ..._taskTiles(context, listTasks, hierarchy),
@@ -357,7 +359,9 @@ class _TasksScreenState extends State<TasksScreen> with SectionReturnAware {
                       title: context.l10n.tasksCalendarNoTasksTitle,
                       message: role.canManageTasks
                           ? context.l10n.tasksCalendarNoTasksManager
-                          : context.l10n.tasksCalendarNoTasksWorker,
+                          : role.isReadOnly
+                              ? context.l10n.tasksCalendarNoTasksObserver
+                              : context.l10n.tasksCalendarNoTasksWorker,
                     )
                   else
                     ..._taskTiles(context, calendarTasks, hierarchy),

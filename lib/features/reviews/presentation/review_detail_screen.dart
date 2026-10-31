@@ -130,6 +130,14 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final role = _role;
+    if (role != null && role.isReadOnly) {
+      // A review link (from an alert) opens the task page for the view-only
+      // owner: the same evidence, without the decision buttons.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) context.go('/tasks/${widget.taskId}');
+      });
+      return _shell(const Center(child: CircularProgressIndicator()));
+    }
     if (role != null && !role.canReview) {
       return _shell(const _DeniedReview());
     }

@@ -4,6 +4,7 @@ import 'package:al_wahat_farm_flutter/core/l10n/l10n.dart';
 import 'package:al_wahat_farm_flutter/core/web/web_platform.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/option_visuals.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/wahat_card.dart';
+import 'package:al_wahat_farm_flutter/features/auth/presentation/authenticated_gate.dart';
 import 'package:al_wahat_farm_flutter/features/dashboard/domain/dashboard_attention.dart';
 import 'package:al_wahat_farm_flutter/features/dashboard/domain/owner_dashboard.dart';
 import 'package:al_wahat_farm_flutter/features/dashboard/presentation/owner_dashboard_screen.dart';
@@ -239,25 +240,27 @@ class TodayCard extends StatelessWidget {
                 flagNotStarted: today.afterNoActivityCutoff,
               ),
           ],
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 10,
-            runSpacing: 8,
-            children: <Widget>[
-              FilledButton.icon(
-                key: const Key('dashboard-new-task'),
-                onPressed: () => context.go('/tasks/create'),
-                icon: const Icon(Icons.add),
-                label: Text(l10n.dashboardNewTask),
-              ),
-              OutlinedButton.icon(
-                key: const Key('dashboard-new-inspection'),
-                onPressed: () => context.go('/tasks/create-inspection'),
-                icon: const Icon(Icons.route_outlined),
-                label: Text(l10n.inspectionCreateTitle),
-              ),
-            ],
-          ),
+          if (!OperationalContextScope.isReadOnly(context)) ...<Widget>[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: <Widget>[
+                FilledButton.icon(
+                  key: const Key('dashboard-new-task'),
+                  onPressed: () => context.go('/tasks/create'),
+                  icon: const Icon(Icons.add),
+                  label: Text(l10n.dashboardNewTask),
+                ),
+                OutlinedButton.icon(
+                  key: const Key('dashboard-new-inspection'),
+                  onPressed: () => context.go('/tasks/create-inspection'),
+                  icon: const Icon(Icons.route_outlined),
+                  label: Text(l10n.inspectionCreateTitle),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

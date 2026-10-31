@@ -32,7 +32,6 @@ import 'package:al_wahat_farm_flutter/features/sync/presentation/sync_foreground
 import 'package:al_wahat_farm_flutter/features/sync/presentation/sync_scope.dart';
 import 'package:al_wahat_farm_flutter/features/trees/data/tree_record_repository.dart';
 import 'package:al_wahat_farm_flutter/features/trees/presentation/offshoot_controller.dart';
-import 'package:al_wahat_farm_flutter/shared/models/farm_role.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/data/caching_task_repository.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/data/offline_task_repository.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/data/task_evidence_service.dart';
@@ -54,6 +53,11 @@ class OperationalContextScope extends InheritedWidget {
   static OperationalContext? maybeOf(BuildContext context) => context
       .dependOnInheritedWidgetOfExactType<OperationalContextScope>()
       ?.contextData;
+
+  /// Whether the signed-in member may only look (the view-only owner);
+  /// screens hide every add, edit and action button for them.
+  static bool isReadOnly(BuildContext context) =>
+      maybeOf(context)?.selectedMembership.role.isReadOnly ?? false;
 
   @override
   bool updateShouldNotify(OperationalContextScope oldWidget) =>
@@ -254,7 +258,7 @@ class _AuthenticatedGateState extends State<AuthenticatedGate> {
               farmId: context.selectedMembership.farm.id,
               child: IssueWorkspaceProvider(
                 farmId: context.selectedMembership.farm.id,
-                isManager: context.selectedMembership.role.canManageTasks,
+                isManager: context.selectedMembership.role.seesManagerPages,
                 syncEngine: _syncEngine,
                 repository: _issueWorkspaceRepository ??
                     SupabaseIssueWorkspaceRepository(Supabase.instance.client),
@@ -300,19 +304,20 @@ class _AuthenticatedGateState extends State<AuthenticatedGate> {
     );
   }
 
-  /// Offshoot counts are the owner's alone (the database refuses everyone
-  /// else); screens hide them when there is no [OffshootScope].
+  /// Offshoot counts are the owner's (and the view-only owner's; the
+  /// database refuses everyone else); screens hide them when there is no
+  /// [OffshootScope].
   Widget _withOffshoots(OperationalContext context, Widget child) {
     final membership = context.selectedMembership;
-    if (membership.role != FarmRole.owner) return child;
+    if (!membership.role.seesOwnerData) return child;
     return OffshootProvider(farmId: membership.farm.id, child: child);
   }
 
-  /// Only the owner and the engineer have a dashboard (the database
-  /// refuses everyone else).
+  /// Only the owner, the view-only owner and the engineer have a dashboard
+  /// (the database refuses everyone else).
   Widget _withDashboard(OperationalContext context, Widget child) {
     final membership = context.selectedMembership;
-    if (!membership.role.canManageTasks) return child;
+    if (!membership.role.seesManagerPages) return child;
     return DashboardProvider(farmId: membership.farm.id, child: child);
   }
 
