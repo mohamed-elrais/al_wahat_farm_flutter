@@ -40,7 +40,7 @@ everything but can't add or edit anything.
 | A1 | App: new role with Arabic and English names ("مالك (مشاهدة فقط)" / "Owner (view only)"). Split "sees the managers' pages" from "can change things": the observer gets the owner's pages with no add, edit, approve, scan, report or inspect buttons (about 23 screens check roles) | done. Reviews: the observer sees the review list, and a review opens the task page (same evidence, no decision buttons). Inspections: follows a walk without taking it over |
 | A2 | App: the observer is never offered as a task assignee or inspector; an alert opens the page read-only; nothing is queued in the outbox | done (assignee and inspector lists already include only owner, engineer and worker) |
 | A3 | Tests: a read-only walk through every main screen (no action buttons), the role parses, and the existing tests still pass | done |
-| A4 | Deploy order: **app first** (staging, production), then the database. Older app builds stop on an unknown role, and the owner's and engineer's apps load the member list, so the role must not appear before every phone has the update | |
+| A4 | Deploy order: **app first** (staging, production), then the database. Older app builds stop on an unknown role, and the owner's and engineer's apps load the member list, so the role must not appear before every phone has the update | done 2026-10-31: app on staging and production, then the reads migration (DB repo 9a59637). Existing members checked afterwards: unchanged |
 | A5 | Add the person: set `observer_owner` on their account (one write, with the email the owner gives) | |
 
 ## Notes
