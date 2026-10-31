@@ -41,7 +41,7 @@ everything but can't add or edit anything.
 | A2 | App: the observer is never offered as a task assignee or inspector; an alert opens the page read-only; nothing is queued in the outbox | done (assignee and inspector lists already include only owner, engineer and worker) |
 | A3 | Tests: a read-only walk through every main screen (no action buttons), the role parses, and the existing tests still pass | done |
 | A4 | Deploy order: **app first** (staging, production), then the database. Older app builds stop on an unknown role, and the owner's and engineer's apps load the member list, so the role must not appear before every phone has the update | done 2026-10-31: app on staging and production, then the reads migration (DB repo 9a59637). Existing members checked afterwards: unchanged |
-| A5 | Add the person: set `observer_owner` on their account (one write, with the email the owner gives) | |
+| A5 | Add the person: set `observer_owner` on their account (one write, with the email the owner gives) | done 2026-10-31: mohamed@alwahat.com and ibrahim@alwahat.com (new accounts, no earlier role); each reads the same data as the owner and is refused writes |
 
 ## Notes
 
