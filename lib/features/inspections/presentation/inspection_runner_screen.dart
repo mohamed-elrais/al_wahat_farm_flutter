@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:al_wahat_farm_flutter/app/theme/app_tokens.dart';
 import 'package:al_wahat_farm_flutter/app/theme/app_visuals.dart';
 import 'package:al_wahat_farm_flutter/core/app_services.dart';
+import 'package:al_wahat_farm_flutter/core/database/database_repair.dart';
 import 'package:al_wahat_farm_flutter/core/errors/operation_failure.dart';
 import 'package:al_wahat_farm_flutter/core/l10n/domain_labels.dart';
 import 'package:al_wahat_farm_flutter/core/l10n/l10n.dart';
@@ -66,6 +67,12 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
   InspectionWalk? _walk;
   Map<String, InspectionTreeMark> _marks = const {};
   Object? _error;
+
+  /// A damaged phone database (the web one can be left half-saved) gets a
+  /// plain instruction instead of the raw SQLite message; reopening the app
+  /// repairs it (AppDatabase.open).
+  String _errorText(Object error) =>
+      isDatabaseCorruption(error) ? context.l10n.storageDamagedError : '$error';
   bool _busy = false;
   int? _stationIndex;
   final Map<String, Map<TreeIssueType, IssueSeverity>> _selected =
@@ -546,7 +553,8 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
         ],
         if (_error != null) ...<Widget>[
           const SizedBox(height: 10),
-          Text('$_error', style: const TextStyle(color: AppColors.issue)),
+          Text(_errorText(_error!),
+              style: const TextStyle(color: AppColors.issue)),
         ],
         const SizedBox(height: 12),
         ...switch (mode) {
@@ -1973,7 +1981,8 @@ class _MapControls extends ChangeNotifier implements InspectionWalkControls {
   }
 
   @override
-  String? get error => _state._error == null ? null : '${_state._error}';
+  String? get error =>
+      _state._error == null ? null : _state._errorText(_state._error!);
 
   @override
   Future<void> next() => _state._saveStation();

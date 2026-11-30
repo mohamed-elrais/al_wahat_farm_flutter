@@ -4683,6 +4683,12 @@ abstract class AppLocalizations {
   /// **'The inspection could not be loaded.'**
   String get inspectionLoadFailed;
 
+  /// Shown when the on-device database file is damaged (SQLite malformed). Reopening the app repairs it.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone\'s saved app data is damaged. Close the app completely and open it again: it will repair the data and keep your unsent work.'**
+  String get storageDamagedError;
+
   /// No description provided for @issueWorkTitle.
   ///
   /// In en, this message translates to:

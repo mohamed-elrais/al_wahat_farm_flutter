@@ -2635,6 +2635,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get inspectionLoadFailed => 'تعذر تحميل الفحص.';
 
   @override
+  String get storageDamagedError => 'بيانات التطبيق المحفوظة على هذا الهاتف تالفة. أغلق التطبيق تمامًا ثم افتحه من جديد، وسيُصلحها ويحتفظ بعملك الذي لم يُرسل بعد.';
+
+  @override
   String get issueWorkTitle => 'المشكلات في هذه المهمة';
 
   @override

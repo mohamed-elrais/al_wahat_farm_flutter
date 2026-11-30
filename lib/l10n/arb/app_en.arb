@@ -1154,6 +1154,10 @@
   "inspectionAddRequiredIssuePhoto": "Add required issue photo",
   "inspectionIssuePhotoReady": "Issue photo prepared",
   "inspectionLoadFailed": "The inspection could not be loaded.",
+  "storageDamagedError": "This phone's saved app data is damaged. Close the app completely and open it again: it will repair the data and keep your unsent work.",
+  "@storageDamagedError": {
+    "description": "Shown when the on-device database file is damaged (SQLite malformed). Reopening the app repairs it."
+  },
   "issueWorkTitle": "Issues in this task",
   "issueWorkIndividualHint": "Review and record an outcome for each issue separately.",
   "issueWorkPhotoRequired": "A resolution photo is required before Resolve.",

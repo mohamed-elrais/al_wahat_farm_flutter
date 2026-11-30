@@ -1,6 +1,6 @@
 #!/bin/sh
 # Rebuilds web/sqflite_sw.js (the web database's shared worker) against
-# sqlite3 2.1.0 with tool/patches/sqlite3-2.1.0-memory-vfs-growth.patch applied.
+# sqlite3 2.1.0 with every tool/patches/sqlite3-2.1.0-*.patch applied.
 # See web/vendor/README.md. The app's own dependencies are not changed: the
 # override applies only to the worker's build workspace under .dart_tool.
 set -eu
@@ -25,7 +25,9 @@ patched=.dart_tool/awf_sqlite3_patched
 rm -rf "$patched"
 cp -R "$source" "$patched"
 chmod -R u+w "$patched"
-patch -d "$patched" -p1 < tool/patches/sqlite3-2.1.0-memory-vfs-growth.patch
+for p in tool/patches/sqlite3-$version-*.patch; do
+  patch -d "$patched" -p1 < "$p"
+done
 
 printf 'dependency_overrides:\n  sqlite3:\n    path: %s\n' \
   "$(cd "$patched" && pwd)" > "$workspace/pubspec_overrides.yaml"

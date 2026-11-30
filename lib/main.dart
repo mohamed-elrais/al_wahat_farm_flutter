@@ -107,6 +107,10 @@ Future<AppServices> _bootstrapServices() async {
   try {
     await configureDatabaseFactory();
     final database = await AppDatabase.open();
+    final repair = database.repair;
+    if (repair != null) {
+      SafeLog.event('database_repaired', data: repair.toLog());
+    }
     store = SqfliteCacheStore(database);
     outbox = SqfliteOutboxStore(database);
     pendingPhotos = SqflitePendingPhotoStore(database);

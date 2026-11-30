@@ -2616,6 +2616,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inspectionLoadFailed => 'The inspection could not be loaded.';
 
   @override
+  String get storageDamagedError => 'This phone\'s saved app data is damaged. Close the app completely and open it again: it will repair the data and keep your unsent work.';
+
+  @override
   String get issueWorkTitle => 'Issues in this task';
 
   @override

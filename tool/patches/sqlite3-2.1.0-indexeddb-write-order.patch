@@ -1,0 +1,111 @@
+--- a/lib/src/wasm/vfs/indexed_db.dart
++++ b/lib/src/wasm/vfs/indexed_db.dart
+@@ -684,47 +684,31 @@
+ 
+   @override
+   bool insertInto(LinkedList<_IndexedDbWorkItem> pending) {
+-    if (pending.isNotEmpty) {
+-      // Check queue from back to front and see if this delete can be merged
+-      // into an existing operation or if it cancels out a creation operation
+-      // that is pending.
+-      _IndexedDbWorkItem? current = pending.last;
+-
+-      while (current != null) {
+-        if (current is _DeleteFileWorkItem) {
+-          // If there already is a pending "delete" request available, we don't
+-          // have to run a new one.
+-          if (current.path == path) {
+-            // File is already getting deleted, no need to do that again.
+-            return false;
+-          } else {
+-            // Unrelated delete request, look further
+-            current = current.previous;
+-          }
+-        } else if (current is _WriteFileWorkItem) {
+-          final previous = current.previous;
+-          if (current.path == path) {
+-            // There's a pending write to a file that we're deleting now, that
+-            // can be unscheduled now.
+-            current.unlink();
+-          }
+-
+-          current = previous;
+-        } else if (current is _CreateFileWorkItem) {
+-          if (current.path == path) {
+-            // The creation of this file is pending. Since we're now enqueuing
+-            // its deletion, those two just cancel each other out.
+-            current.unlink();
+-            return false;
+-          }
+-
+-          current = current.previous;
+-        } else {
+-          // Can't simplify further, we don't know what this general item is
+-          // doing.
+-          break;
+-        }
++    // Work must reach IndexedDB in the order sqlite did it, or a page killed
++    // mid-flush leaves a half-written database with no journal to roll it
++    // back: sqlite writes the journal, then the database, then deletes the
++    // journal, and dropping the journal's queued writes here (as upstream
++    // did) let the database writes land first. So only work queued *after*
++    // everything else (the tail) may be cancelled, since nothing that came
++    // later depends on it.
++    _IndexedDbWorkItem? current = pending.isEmpty ? null : pending.last;
++    while (current != null) {
++      final previous = current.previous;
++      if (current is _DeleteFileWorkItem && current.path == path) {
++        // File is already getting deleted, no need to do that again.
++        return false;
++      } else if (current is _WriteFileWorkItem && current.path == path) {
++        // A pending write to a file that we're deleting now.
++        current.unlink();
++      } else if (current is _CreateFileWorkItem && current.path == path) {
++        // The creation of this file is pending. Since we're now enqueuing
++        // its deletion, those two just cancel each other out.
++        current.unlink();
++        return false;
++      } else {
++        break;
+       }
++      current = previous;
+     }
+ 
+     pending.add(this);
+@@ -763,28 +747,14 @@
+ 
+   @override
+   bool insertInto(LinkedList<_IndexedDbWorkItem> pending) {
+-    var current = pending.isEmpty ? null : pending.last;
+-
+-    while (current != null) {
+-      if (current is _WriteFileWorkItem) {
+-        if (current.path == path) {
+-          // Merge the two pending writes into one transaction.
+-          current.writes.addAll(writes);
+-          return false;
+-        } else {
+-          current = current.previous;
+-        }
+-      } else if (current is _CreateFileWorkItem) {
+-        if (current.path == path) {
+-          // Don't look further than the item that created this file, who knows
+-          // what happened before that.
+-          break;
+-        }
+-
+-        current = current.previous;
+-      } else {
+-        break;
+-      }
++    // Merge only into a write to the same file at the end of the queue.
++    // Upstream also merged into earlier writes past other files' work, which
++    // moved database writes ahead of the journal writes that protect them
++    // (see _DeleteFileWorkItem.insertInto).
++    final last = pending.isEmpty ? null : pending.last;
++    if (last is _WriteFileWorkItem && last.path == path) {
++      last.writes.addAll(writes);
++      return false;
+     }
+ 
+     pending.add(this);

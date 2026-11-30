@@ -1119,6 +1119,7 @@
   "inspectionAddRequiredIssuePhoto": "إضافة صورة مطلوبة للمشكلة",
   "inspectionIssuePhotoReady": "تم تجهيز صورة المشكلة",
   "inspectionLoadFailed": "تعذر تحميل الفحص.",
+  "storageDamagedError": "بيانات التطبيق المحفوظة على هذا الهاتف تالفة. أغلق التطبيق تمامًا ثم افتحه من جديد، وسيُصلحها ويحتفظ بعملك الذي لم يُرسل بعد.",
   "issueWorkTitle": "المشكلات في هذه المهمة",
   "issueWorkIndividualHint": "راجع وسجّل نتيجة لكل مشكلة بشكل منفصل.",
   "issueWorkPhotoRequired": "يلزم إرفاق صورة للحل قبل اختيار تم الحل.",

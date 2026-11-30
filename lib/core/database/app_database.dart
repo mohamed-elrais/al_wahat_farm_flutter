@@ -1,4 +1,8 @@
 import 'package:al_wahat_farm_flutter/core/database/database_platform.dart';
+import 'package:al_wahat_farm_flutter/core/database/database_repair.dart';
+
+export 'package:al_wahat_farm_flutter/core/database/database_repair.dart'
+    show DatabaseRepairReport, isDatabaseCorruption;
 import 'package:sqflite/sqflite.dart';
 
 /// The on-device SQLite database backing offline caches and (from O1) the
@@ -26,16 +30,57 @@ class AppDatabase {
 
   final Database db;
 
+  /// Set when [open] found the file damaged and rebuilt it.
+  DatabaseRepairReport? repair;
+
+  /// Opens the database, checking its structure first. A damaged file (on
+  /// the web, a page killed mid-save can leave one) is rebuilt: unsent work
+  /// (outbox, pending photos) and cleanly readable cache rows are copied
+  /// into a fresh file. Without this, every later read of a damaged page
+  /// fails with "database disk image is malformed" until the site's data is
+  /// cleared, which would also lose the unsent work.
   static Future<AppDatabase> open({String? filePath}) async {
     final path = filePath ?? await defaultDatabasePath(fileName);
-    final db = await openDatabase(
-      path,
-      version: schemaVersion,
-      onCreate: _onCreate,
-      onUpgrade: _onUpgrade,
+    Database db;
+    try {
+      db = await _openFile(path);
+    } catch (error) {
+      if (!isDatabaseCorruption(error)) rethrow;
+      // Too damaged to open: nothing can be read back.
+      await deleteDatabase(path);
+      return AppDatabase._(await _openFile(path))
+        ..repair = DatabaseRepairReport(problem: '$error');
+    }
+    final damage = await findDatabaseDamage(db);
+    if (damage == null) return AppDatabase._(db);
+
+    final salvage = await DatabaseSalvage.collect(
+      db,
+      problem: damage,
+      outboxTable: outboxTable,
+      pendingPhotosTable: pendingPhotosTable,
+      cacheTable: cacheTable,
     );
-    return AppDatabase._(db);
+    try {
+      await db.close();
+    } catch (_) {}
+    await deleteDatabase(path);
+    final fresh = await _openFile(path);
+    final report = await salvage.restoreInto(
+      fresh,
+      outboxTable: outboxTable,
+      pendingPhotosTable: pendingPhotosTable,
+      cacheTable: cacheTable,
+    );
+    return AppDatabase._(fresh)..repair = report;
   }
+
+  static Future<Database> _openFile(String path) => openDatabase(
+        path,
+        version: schemaVersion,
+        onCreate: _onCreate,
+        onUpgrade: _onUpgrade,
+      );
 
   static Future<void> _onCreate(Database db, int version) async {
     await _createCacheTable(db);
