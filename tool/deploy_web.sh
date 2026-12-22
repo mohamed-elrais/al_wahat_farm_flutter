@@ -18,6 +18,10 @@ export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
 nvm use >/dev/null
 set -u
 
+# The Pages Functions in functions/ import npm packages (package.json); wrangler
+# bundles them from node_modules, so install exactly what the lockfile pins.
+npm ci --no-audit --no-fund
+
 dirty=""
 if [ -n "$(git status --porcelain)" ]; then
   dirty="--commit-dirty=true"

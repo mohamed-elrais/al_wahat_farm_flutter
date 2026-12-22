@@ -33,7 +33,9 @@ fi
 # Files the web build cannot work without (see web/vendor/README.md).
 for required in web/sqlite3.wasm web/sqflite_sw.js \
   web/vendor/zxing-library-0.19.1.min.js \
-  web/vendor/zxing-wasm-reader-3.1.4.js web/vendor/zxing_reader-3.1.4.wasm; do
+  web/vendor/zxing-wasm-reader-3.1.4.js web/vendor/zxing_reader-3.1.4.wasm \
+  web/vendor/supabase-js-2.121.0.js web/oauth/consent/index.html \
+  web/oauth/consent/consent.js; do
   if [ ! -s "$required" ]; then
     echo "error: missing $required (see web/vendor/README.md)" >&2
     exit 1
@@ -88,6 +90,21 @@ elif sys.argv[2] != 'report':
 if '__SUPABASE' in headers or '__INLINE' in headers:
     sys.exit('error: unfilled placeholder in _headers')
 open('build/web/_headers', 'w').write(headers)
+EOF
+# Settings for the Claude connector's consent page (web/oauth/consent,
+# MCP_CONNECTOR.md): the same public Supabase URL and anon key the app uses.
+# Written after the Flutter build so the service worker does not list it.
+python3 - "$DEFINES" <<'EOF'
+import json
+import sys
+
+source = json.load(open(sys.argv[1]))
+config = {
+    'supabaseUrl': source['SUPABASE_URL'],
+    'supabaseAnonKey': source['SUPABASE_ANON_KEY'],
+}
+with open('build/web/oauth/consent/config.js', 'w') as out:
+    out.write('window.AL_WAHAT_CONSENT_CONFIG = %s;\n' % json.dumps(config))
 EOF
 # Tree label links (/t/<token>, tool/hosting/_redirects). Copied after the
 # Flutter build so the service worker does not list it, like _headers.

@@ -2,7 +2,8 @@
 // Function in functions/api/photos/[[route]].js on the app's own site.
 //
 //   PUT    /api/photos/object/<path>   upload (your own folder only)
-//   DELETE /api/photos/object/<path>   delete (your own folder only)
+//   DELETE /api/photos/object/<path>   delete (your own folder only; never
+//                                       with a connected app's token)
 //   POST   /api/photos/sign            {paths: [...]} -> {urls: {path: url}}
 //   GET    /api/photos/file/<path>?e=&s=   a signed link from /sign
 //
@@ -99,6 +100,19 @@ function requireConfig(env) {
   }
 }
 
+// True for a Supabase OAuth token issued to a connected app (it carries a
+// client_id claim). Only reads the claims; Supabase checks the signature.
+export function isConnectedAppToken(token) {
+  try {
+    const payload = JSON.parse(
+      new TextDecoder().decode(fromBase64url(token.split('.')[1] ?? '')),
+    );
+    return typeof payload?.client_id === 'string' && payload.client_id !== '';
+  } catch {
+    return false;
+  }
+}
+
 function bearer(request) {
   const header = request.headers.get('Authorization') ?? '';
   const match = /^Bearer\s+(\S+)$/i.exec(header);
@@ -164,6 +178,9 @@ async function upload(request, env, path, fetcher) {
 async function remove(request, env, path, fetcher) {
   requireConfig(env);
   const token = bearer(request);
+  // Connected apps (the Claude connector, MCP_CONNECTOR.md) never delete:
+  // their tokens carry client_id. The database refuses their deletes too.
+  if (isConnectedAppToken(token)) throw new HttpError(403, 'forbidden');
   const rights = (await access(env, token, [path], fetcher)).get(path);
   if (!rights?.canWrite) throw new HttpError(403, 'forbidden');
 

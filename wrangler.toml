@@ -1,6 +1,7 @@
 # Cloudflare Pages project settings (deployed by tool/deploy_web.sh).
 # Secrets, set with `wrangler pages secret put` for production and preview:
-# SUPABASE_URL, SUPABASE_ANON_KEY, PHOTO_URL_SECRET (see R2_PHOTOS_PLAN.md).
+# SUPABASE_URL, SUPABASE_ANON_KEY, PHOTO_URL_SECRET (see R2_PHOTOS_PLAN.md),
+# MCP_PUBLIC_URL (the Claude connector, see MCP_CONNECTOR.md).
 name = "al-wahat-farm"
 pages_build_output_dir = "build/web"
 compatibility_date = "2026-10-11"
