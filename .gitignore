@@ -56,3 +56,6 @@ config.*.json
 
 # Wrangler (Cloudflare Pages CLI) local cache
 .wrangler/
+
+# npm (Pages Functions dependencies, see package.json)
+node_modules/

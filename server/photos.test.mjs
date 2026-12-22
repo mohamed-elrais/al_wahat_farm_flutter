@@ -240,6 +240,16 @@ test('deletes your own R2 photo, or asks Supabase for an older one', async () =>
   assert.equal((await call('DELETE', `object/${THEIRS}`)).status, 403);
 });
 
+test("a connected app's token (client_id) can never delete", async () => {
+  const { env, call, calls } = setup();
+  await env.PHOTOS.put(MINE, JPEG, { httpMetadata: { contentType: 'image/jpeg' } });
+  const claims = Buffer.from(JSON.stringify({ sub: ME, client_id: 'claude' })).toString('base64url');
+  const response = await call('DELETE', `object/${MINE}`, { token: `e30.${claims}.sig` });
+  assert.equal(response.status, 403);
+  assert.equal(env.PHOTOS.objects.size, 1);
+  assert.equal(calls.length, 0);
+});
+
 test('reports missing configuration instead of crashing', async () => {
   const { env, call } = setup();
   delete env.PHOTO_URL_SECRET;

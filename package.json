@@ -1,0 +1,22 @@
+{
+  "name": "al-wahat-farm-pages-functions",
+  "private": true,
+  "type": "module",
+  "description": "Dependencies of the Cloudflare Pages Functions (server/*.mjs). The Flutter app itself does not use these.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test:server": "node --test server/*.test.mjs",
+    "check:mcp-bundle": "esbuild functions/mcp.js --bundle --format=esm --platform=browser --conditions=worker,browser --outfile=/tmp/al-wahat-mcp-bundle.js --log-level=warning"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@supabase/supabase-js": "2.121.0",
+    "jose": "6.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

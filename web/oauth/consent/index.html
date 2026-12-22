@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en" translate="no">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>Al Wahat Farm · Connect an app</title>
+  <!--
+    Consent page for the Claude connector (MCP_CONNECTOR.md). Supabase Auth's
+    OAuth server sends people here (Site URL + /oauth/consent) to approve or
+    deny a connected app. A static page with supabase-js because the app's
+    supabase_flutter 2.8.4 has no OAuth server methods. No inline scripts, so
+    it works under the site's Content-Security-Policy. config.js is written
+    by tool/build_web.sh with the public Supabase URL and anon key.
+  -->
+  <style>
+    :root { color-scheme: light dark; --accent: #2f6b3a; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      background: Canvas; color: CanvasText; display: grid; place-items: center; min-height: 100vh; }
+    main { width: min(440px, 100% - 32px); padding: 28px 24px; border: 1px solid #8884;
+      border-radius: 16px; margin: 24px 0; }
+    h1 { font-size: 1.35rem; margin: 0 0 12px; }
+    p { margin: 0 0 12px; }
+    .muted { opacity: .75; font-size: .92rem; }
+    .warn { border-inline-start: 4px solid #c58a00; padding: 8px 12px; background: #c58a0014; border-radius: 6px; }
+    .error { color: #b3261e; }
+    label { display: block; font-weight: 600; margin: 12px 0 4px; }
+    input { width: 100%; padding: 10px 12px; font: inherit; border-radius: 8px; border: 1px solid #8888; }
+    .actions { display: flex; gap: 12px; margin-top: 20px; flex-wrap: wrap; }
+    button { flex: 1; padding: 11px 16px; font: inherit; font-weight: 600; border-radius: 10px;
+      border: 1px solid var(--accent); cursor: pointer; background: transparent; color: inherit; }
+    button.primary { background: var(--accent); color: #fff; }
+    button:disabled { opacity: .5; cursor: default; }
+    dl { margin: 12px 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; }
+    dt { font-weight: 600; }
+    dd { margin: 0; overflow-wrap: anywhere; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 id="title">Connect an app to Al Wahat Farm</h1>
+
+    <section id="loading"><p id="loading-text">Loading…</p></section>
+
+    <form id="sign-in" hidden>
+      <p id="sign-in-intro">Sign in with your Al Wahat Farm account to continue.</p>
+      <label for="email" id="email-label">Email</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label for="password" id="password-label">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <div class="actions"><button class="primary" type="submit" id="sign-in-button">Sign in</button></div>
+    </form>
+
+    <section id="consent" hidden>
+      <p id="consent-intro"></p>
+      <dl>
+        <dt id="app-label">App</dt><dd id="client-name"></dd>
+        <dt id="return-label">Returns to</dt><dd id="redirect-host"></dd>
+        <dt id="account-label">Account</dt><dd id="user-email"></dd>
+      </dl>
+      <p id="consent-scope"></p>
+      <p class="warn" id="consent-warning"></p>
+      <div class="actions">
+        <button type="button" id="deny">Deny</button>
+        <button type="button" class="primary" id="approve">Approve</button>
+      </div>
+      <p class="muted"><a href="#" id="switch-account">Use another account</a></p>
+    </section>
+
+    <section id="done" hidden><p id="done-text"></p></section>
+
+    <p class="error" id="error" role="alert" hidden></p>
+  </main>
+  <script src="/vendor/supabase-js-2.121.0.js"></script>
+  <script src="/oauth/consent/config.js"></script>
+  <script src="/oauth/consent/consent.js"></script>
+</body>
+</html>
