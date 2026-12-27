@@ -7088,6 +7088,180 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Stop follow-ups'**
   String get taskWeedStop;
+
+  /// No description provided for @tasksStatusNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get tasksStatusNew;
+
+  /// No description provided for @tasksStatusInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'In progress'**
+  String get tasksStatusInProgress;
+
+  /// No description provided for @tasksStatusReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for review'**
+  String get tasksStatusReview;
+
+  /// No description provided for @tasksStatusDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get tasksStatusDone;
+
+  /// No description provided for @tasksStatusCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get tasksStatusCancelled;
+
+  /// No description provided for @tasksStatusChip.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} {count}'**
+  String tasksStatusChip(String label, int count);
+
+  /// No description provided for @tasksFiltersButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Filters'**
+  String get tasksFiltersButton;
+
+  /// No description provided for @tasksFiltersButtonCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Filters ({count})'**
+  String tasksFiltersButtonCount(int count);
+
+  /// No description provided for @tasksFiltersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter tasks'**
+  String get tasksFiltersTitle;
+
+  /// No description provided for @tasksFilterDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get tasksFilterDate;
+
+  /// No description provided for @tasksDateAny.
+  ///
+  /// In en, this message translates to:
+  /// **'Any date'**
+  String get tasksDateAny;
+
+  /// No description provided for @tasksDateOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdue'**
+  String get tasksDateOverdue;
+
+  /// No description provided for @tasksDateToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get tasksDateToday;
+
+  /// No description provided for @tasksDateWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Next 7 days'**
+  String get tasksDateWeek;
+
+  /// No description provided for @tasksDateNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No date'**
+  String get tasksDateNone;
+
+  /// No description provided for @tasksFilterPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'Person'**
+  String get tasksFilterPerson;
+
+  /// No description provided for @tasksPersonAnyone.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone'**
+  String get tasksPersonAnyone;
+
+  /// No description provided for @tasksPersonMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Me'**
+  String get tasksPersonMe;
+
+  /// No description provided for @tasksPersonNobody.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody assigned'**
+  String get tasksPersonNobody;
+
+  /// No description provided for @tasksFilterSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Section'**
+  String get tasksFilterSection;
+
+  /// No description provided for @tasksSectionAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Every section'**
+  String get tasksSectionAll;
+
+  /// No description provided for @tasksFilterType.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get tasksFilterType;
+
+  /// No description provided for @tasksFilterPriority.
+  ///
+  /// In en, this message translates to:
+  /// **'Priority'**
+  String get tasksFilterPriority;
+
+  /// No description provided for @tasksFiltersApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Show tasks'**
+  String get tasksFiltersApply;
+
+  /// No description provided for @tasksFiltersReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get tasksFiltersReset;
+
+  /// No description provided for @tasksFilterClearAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all'**
+  String get tasksFilterClearAll;
+
+  /// No description provided for @tasksShareLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy link'**
+  String get tasksShareLink;
+
+  /// No description provided for @tasksLinkCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied'**
+  String get tasksLinkCopied;
+
+  /// No description provided for @tasksOverdueBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdue'**
+  String get tasksOverdueBadge;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

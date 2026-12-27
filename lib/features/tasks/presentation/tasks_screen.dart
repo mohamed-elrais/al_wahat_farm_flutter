@@ -14,10 +14,12 @@ import 'package:al_wahat_farm_flutter/features/tasks/presentation/task_month_cal
 import 'package:al_wahat_farm_flutter/features/tasks/presentation/task_widgets.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/presentation/task_workspace_controller.dart';
 import 'package:al_wahat_farm_flutter/shared/models/farm_role.dart';
+import 'package:al_wahat_farm_flutter/features/tasks/domain/task_draft.dart';
+import 'package:al_wahat_farm_flutter/features/tasks/domain/task_filter.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-
-enum TaskListView { today, all }
 
 enum TaskPageView { list, calendar }
 
@@ -31,8 +33,9 @@ class TasksScreen extends StatefulWidget {
     this.onOpenInspection,
     this.onCreateTask,
     this.onOpenReviews,
-    this.initialFocus,
-    this.initialPersonId,
+    this.initialFilter,
+    this.legacyLink = false,
+    this.myProfileId,
     super.key,
   });
 
@@ -45,46 +48,78 @@ class TasksScreen extends StatefulWidget {
   final VoidCallback? onCreateTask;
   final VoidCallback? onOpenReviews;
 
-  /// A dashboard link's filter (`/tasks?focus=overdue&person=<id>`).
-  final TaskFocus? initialFocus;
-  final String? initialPersonId;
+  /// The filters in the page address (`/tasks?status=new&date=overdue`).
+  /// Null when the address carries none: the page keeps the filters it
+  /// has, so coming back from a task keeps the list as it was.
+  final TaskFilter? initialFilter;
+
+  /// The address used the older `focus=` form; it is rewritten.
+  final bool legacyLink;
+
+  /// The signed-in member, for `person=me`; read from the session when null.
+  final String? myProfileId;
 
   @override
   State<TasksScreen> createState() => _TasksScreenState();
 }
 
 class _TasksScreenState extends State<TasksScreen> with SectionReturnAware {
-  TaskListView _view = TaskListView.today;
-  TaskPageView _pageView = TaskPageView.list;
   late DateTime _selectedDate;
   late DateTime _visibleMonth;
   final GlobalKey _calendarResultsKey = GlobalKey();
-  TaskFocus? _focus;
-  String? _personId;
+  TaskFilter _filter = const TaskFilter();
 
   @override
   void initState() {
     super.initState();
     _selectedDate = _currentDate();
     _visibleMonth = DateTime(_selectedDate.year, _selectedDate.month);
-    _focus = widget.initialFocus;
-    _personId = widget.initialPersonId;
+    _filter = widget.initialFilter ?? const TaskFilter();
+    if (widget.legacyLink) _syncAddress();
   }
 
-  /// The Tasks tab stays alive, so a new dashboard link arrives as an
-  /// update.
+  /// The Tasks tab stays alive, so a new link arrives as an update. An
+  /// address with no filters (the back button of a task) keeps the current
+  /// filters and puts them back in the address.
   @override
   void didUpdateWidget(TasksScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.initialFocus != oldWidget.initialFocus ||
-        widget.initialPersonId != oldWidget.initialPersonId) {
-      _focus = widget.initialFocus;
-      _personId = widget.initialPersonId;
-      if (_hasLinkFilter) _pageView = TaskPageView.list;
+    final linked = widget.initialFilter;
+    if (linked == null) {
+      if (oldWidget.initialFilter != null || !_filter.isDefault) {
+        _syncAddress();
+      }
+      return;
     }
+    if (linked != oldWidget.initialFilter && linked != _filter) {
+      _filter = linked;
+    }
+    if (widget.legacyLink) _syncAddress();
   }
 
-  bool get _hasLinkFilter => _focus != null || _personId != null;
+  TaskPageView get _pageView =>
+      _filter.calendar ? TaskPageView.calendar : TaskPageView.list;
+
+  /// Applies [filter] and writes it to the page address, so a refresh, the
+  /// Back button or a copied link shows the same list.
+  void _setFilter(TaskFilter filter) {
+    if (filter == _filter) return;
+    setState(() => _filter = filter);
+    _syncAddress();
+  }
+
+  void _syncAddress() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final router = GoRouter.maybeOf(context);
+      if (router == null) return;
+      final location = _filter.location;
+      final current = router.routerDelegate.currentConfiguration.uri;
+      // Only rewrite the list's own address, never a task's page on top.
+      if (current.path != '/tasks' || current.toString() == location) return;
+      router.go(location);
+    });
+  }
 
   /// Returning to the Tasks section re-pulls the list (new/updated tasks
   /// from schedules, reviews or other members) while keeping the current
@@ -128,7 +163,13 @@ class _TasksScreenState extends State<TasksScreen> with SectionReturnAware {
   ) {
     final snapshot = controller.snapshot;
     final today = _currentDate();
-    if (_personId != null &&
+    final filter = _filter.forRole(role);
+    final myProfileId = widget.myProfileId ??
+        OperationalContextScope.maybeOf(context)?.selectedMembership.profileId;
+    final sectionOf = _sectionResolver(hierarchy);
+    if (filter.person != null &&
+        filter.person != TaskFilter.me &&
+        filter.person != TaskFilter.nobody &&
         controller.assignableMembers.isEmpty &&
         !controller.membersLoading &&
         controller.membersError == null) {
@@ -136,16 +177,23 @@ class _TasksScreenState extends State<TasksScreen> with SectionReturnAware {
         (_) => controller.loadAssignableMembers(),
       );
     }
-    final listTasks = _hasLinkFilter
-        ? controller.tasksMatching(
-            today: today,
-            focus: _focus,
-            personId: _personId,
-          )
-        : _view == TaskListView.today
-            ? controller.tasksForDay(today)
-            : snapshot.tasks;
-    final calendarTasks = controller.tasksForDay(_selectedDate);
+    final calendar = _pageView == TaskPageView.calendar;
+    final listTasks = controller.tasksFor(
+      filter,
+      today: today,
+      myProfileId: myProfileId,
+      sectionOf: sectionOf,
+      ignoreDate: calendar,
+    );
+    final counts = controller.statusCounts(
+      filter,
+      today: today,
+      myProfileId: myProfileId,
+      sectionOf: sectionOf,
+      ignoreDate: calendar,
+    );
+    final calendarTasks =
+        controller.tasksForDay(_selectedDate, tasks: listTasks);
     return RefreshIndicator(
       onRefresh: controller.refresh,
       child: ListView(
@@ -218,35 +266,12 @@ class _TasksScreenState extends State<TasksScreen> with SectionReturnAware {
                   ),
                 ],
                 selected: <TaskPageView>{_pageView},
-                onSelectionChanged: (selection) {
-                  setState(() => _pageView = selection.single);
-                },
+                onSelectionChanged: (selection) => _setFilter(
+                  _filter.copyWith(
+                    calendar: selection.single == TaskPageView.calendar,
+                  ),
+                ),
               ),
-              if (_pageView == TaskPageView.list && _hasLinkFilter)
-                InputChip(
-                  key: const Key('tasks-link-filter'),
-                  label: Text(_linkFilterLabel(context, controller)),
-                  selected: true,
-                  showCheckmark: false,
-                  onDeleted: _clearLinkFilter,
-                  deleteButtonTooltipMessage: context.l10n.tasksFilterClear,
-                  onPressed: _clearLinkFilter,
-                )
-              else if (_pageView == TaskPageView.list) ...<Widget>[
-                ChoiceChip(
-                  key: const Key('tasks-today-filter'),
-                  label: Text(context.l10n.tasksFilterToday),
-                  selected: _view == TaskListView.today,
-                  onSelected: (_) => setState(() => _view = TaskListView.today),
-                ),
-                ChoiceChip(
-                  key: const Key('tasks-all-filter'),
-                  label:
-                      Text(context.l10n.tasksFilterAll(snapshot.tasks.length)),
-                  selected: _view == TaskListView.all,
-                  onSelected: (_) => setState(() => _view = TaskListView.all),
-                ),
-              ],
               OutlinedButton.icon(
                 key: const Key('tasks-issues-shortcut'),
                 onPressed: () => context.go('/issues'),
@@ -254,6 +279,31 @@ class _TasksScreenState extends State<TasksScreen> with SectionReturnAware {
                 label: Text(context.l10n.issuesTitle),
               ),
             ],
+          ),
+          const SizedBox(height: 12),
+          _StatusChips(
+            role: role,
+            selected: filter.statuses,
+            counts: counts,
+            onChanged: (statuses) =>
+                _setFilter(_filter.copyWith(statuses: statuses)),
+          ),
+          const SizedBox(height: 8),
+          _FilterBar(
+            filter: filter,
+            calendar: calendar,
+            labels: _filterChipLabels(context, controller, filter, hierarchy),
+            onOpenSheet: () => _openFilterSheet(
+              context,
+              controller,
+              role,
+              hierarchy,
+            ),
+            onClear: _setFilter,
+            onClearAll: () => _setFilter(
+              TaskFilter(calendar: _filter.calendar),
+            ),
+            onShare: () => _copyLink(context),
           ),
           if (role.seesManagerPages) ...<Widget>[
             const SizedBox(height: 10),
@@ -305,7 +355,7 @@ class _TasksScreenState extends State<TasksScreen> with SectionReturnAware {
                 ),
               ),
             if (_pageView == TaskPageView.list) ...<Widget>[
-              if (listTasks.isEmpty && _hasLinkFilter)
+              if (listTasks.isEmpty && !filter.isDefault)
                 _TaskMessage(
                   icon: Icons.task_alt_outlined,
                   title: context.l10n.tasksFilterEmptyTitle,
@@ -314,9 +364,7 @@ class _TasksScreenState extends State<TasksScreen> with SectionReturnAware {
               else if (listTasks.isEmpty)
                 _TaskMessage(
                   icon: Icons.task_alt_outlined,
-                  title: _view == TaskListView.today
-                      ? context.l10n.tasksEmptyTodayTitle
-                      : context.l10n.tasksEmptyAllTitle,
+                  title: context.l10n.tasksEmptyAllTitle,
                   message: role.canManageTasks
                       ? context.l10n.tasksEmptyManager
                       : role.isReadOnly
@@ -324,7 +372,7 @@ class _TasksScreenState extends State<TasksScreen> with SectionReturnAware {
                           : context.l10n.tasksEmptyWorker,
                 )
               else
-                ..._taskTiles(context, listTasks, hierarchy),
+                ..._taskTiles(context, listTasks, hierarchy, controller, today),
             ] else
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -333,7 +381,10 @@ class _TasksScreenState extends State<TasksScreen> with SectionReturnAware {
                     visibleMonth: _visibleMonth,
                     selectedDate: _selectedDate,
                     today: today,
-                    taskCounts: controller.taskCountsForMonth(_visibleMonth),
+                    taskCounts: controller.taskCountsForMonth(
+                      _visibleMonth,
+                      tasks: listTasks,
+                    ),
                     onDateSelected: _selectCalendarDate,
                     onPreviousMonth: () => _moveMonth(-1),
                     onNextMonth: () => _moveMonth(1),
@@ -364,7 +415,8 @@ class _TasksScreenState extends State<TasksScreen> with SectionReturnAware {
                               : context.l10n.tasksCalendarNoTasksWorker,
                     )
                   else
-                    ..._taskTiles(context, calendarTasks, hierarchy),
+                    ..._taskTiles(
+                        context, calendarTasks, hierarchy, controller, today),
                 ],
               ),
           ],
@@ -377,12 +429,15 @@ class _TasksScreenState extends State<TasksScreen> with SectionReturnAware {
     BuildContext context,
     List<FarmTask> tasks,
     FarmHierarchy? hierarchy,
+    TaskWorkspaceController controller,
+    DateTime today,
   ) =>
       <Widget>[
         for (final task in tasks) ...<Widget>[
           _TaskTile(
             task: task,
             hierarchy: hierarchy,
+            overdue: controller.isOverdue(task, today),
             onTap: () => _openTask(context, task),
           ),
           const SizedBox(height: 10),
@@ -413,38 +468,107 @@ class _TasksScreenState extends State<TasksScreen> with SectionReturnAware {
     }
   }
 
-  String _linkFilterLabel(
-    BuildContext context,
-    TaskWorkspaceController controller,
-  ) {
-    final l10n = context.l10n;
-    final parts = <String>[
-      if (_focus != null)
-        switch (_focus!) {
-          TaskFocus.overdue => l10n.tasksFocusOverdue,
-          TaskFocus.review => l10n.tasksFocusReview,
-          TaskFocus.unassigned => l10n.tasksFocusUnassigned,
-          TaskFocus.inProgress => l10n.tasksFocusInProgress,
-        },
-      if (_personId != null) _personName(controller) ?? l10n.tasksFocusPerson,
-    ];
-    return parts.join(' · ');
+  /// A task's section: its own, or its tree's, or its zone's.
+  String? Function(FarmTask task) _sectionResolver(FarmHierarchy? hierarchy) {
+    if (hierarchy == null) return (task) => task.sectionId;
+    final treeSections = <String, String>{
+      for (final tree in hierarchy.trees) tree.id: tree.sectionId,
+    };
+    final zoneSections = <String, String>{
+      for (final zone in hierarchy.zones) zone.id: zone.sectionId,
+    };
+    return (task) =>
+        task.sectionId ??
+        treeSections[task.treeId] ??
+        zoneSections[task.irrigationZoneId];
   }
 
-  String? _personName(TaskWorkspaceController controller) {
+  /// The chip text for each filter in use besides Status.
+  Map<_ExtraFilter, String> _filterChipLabels(
+    BuildContext context,
+    TaskWorkspaceController controller,
+    TaskFilter filter,
+    FarmHierarchy? hierarchy,
+  ) {
+    final l10n = context.l10n;
+    final labels = <_ExtraFilter, String>{};
+    if (filter.date != null) {
+      labels[_ExtraFilter.date] = _dateLabel(l10n, filter.date!);
+    }
+    final person = filter.person;
+    if (person != null) {
+      labels[_ExtraFilter.person] = switch (person) {
+        TaskFilter.me => l10n.tasksPersonMe,
+        TaskFilter.nobody => l10n.tasksPersonNobody,
+        _ => _personName(controller, person) ?? l10n.tasksFocusPerson,
+      };
+    }
+    final sectionId = filter.sectionId;
+    if (sectionId != null) {
+      final section = hierarchy?.sectionById(sectionId);
+      labels[_ExtraFilter.section] = section == null
+          ? l10n.targetSectionGeneric
+          : l10n.targetSection(section.code);
+    }
+    if (filter.types.isNotEmpty) {
+      labels[_ExtraFilter.type] = TaskType.values
+          .where(filter.types.contains)
+          .map((type) => type.localizedLabel(l10n))
+          .join(', ');
+    }
+    if (filter.priorities.isNotEmpty) {
+      labels[_ExtraFilter.priority] = TaskPriority.values.reversed
+          .where(filter.priorities.contains)
+          .map((priority) => priority.localizedLabel(l10n))
+          .join(', ');
+    }
+    return labels;
+  }
+
+  String? _personName(TaskWorkspaceController controller, String profileId) {
     for (final member in controller.assignableMembers) {
-      if (member.profileId == _personId) return member.fullName;
+      if (member.profileId == profileId) return member.fullName;
     }
     return null;
   }
 
-  void _clearLinkFilter() {
-    setState(() {
-      _focus = null;
-      _personId = null;
-      _view = TaskListView.all;
-    });
-    context.go('/tasks');
+  Future<void> _openFilterSheet(
+    BuildContext context,
+    TaskWorkspaceController controller,
+    FarmRole role,
+    FarmHierarchy? hierarchy,
+  ) async {
+    if (role.canManageTasks || role.seesManagerPages) {
+      controller.loadAssignableMembers();
+    }
+    final result = await showModalBottomSheet<TaskFilter>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => ListenableBuilder(
+        listenable: controller,
+        builder: (sheetContext, __) => _TaskFilterSheet(
+          initial: _filter,
+          members: controller.assignableMembers,
+          sections: hierarchy?.sections ?? const <FarmSection>[],
+          showDate: _pageView == TaskPageView.list,
+        ),
+      ),
+    );
+    if (result != null) _setFilter(result);
+  }
+
+  Future<void> _copyLink(BuildContext context) async {
+    final location = _filter.copyWith(calendar: false).location;
+    final base = kIsWeb
+        ? '${Uri.base.origin}${Uri.base.path}'
+        : 'https://al-wahat-farm.pages.dev/';
+    await Clipboard.setData(ClipboardData(text: '$base#$location'));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.l10n.tasksLinkCopied)),
+    );
   }
 
   void _selectCalendarDate(DateTime date) {
@@ -495,11 +619,13 @@ class _TaskTile extends StatelessWidget {
     required this.task,
     required this.hierarchy,
     required this.onTap,
+    this.overdue = false,
   });
 
   final FarmTask task;
   final FarmHierarchy? hierarchy;
   final VoidCallback onTap;
+  final bool overdue;
 
   @override
   Widget build(BuildContext context) => WahatCard(
@@ -538,6 +664,7 @@ class _TaskTile extends StatelessWidget {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: <Widget>[
                           TaskStatusBadge(task.status),
+                          if (overdue) const _OverdueBadge(),
                           if (task.isPendingSync) const _PendingSyncBadge(),
                           TaskPriorityLabel(task.priority),
                         ],
@@ -694,4 +821,348 @@ class _TaskMessage extends StatelessWidget {
           ],
         ),
       );
+}
+
+class _OverdueBadge extends StatelessWidget {
+  const _OverdueBadge();
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        key: const Key('task-overdue-badge'),
+        decoration: BoxDecoration(
+          color: AppColors.issue.withOpacity(0.10),
+          borderRadius: BorderRadius.circular(99),
+          border: Border.all(color: AppColors.issue.withOpacity(0.35)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              const Icon(Icons.schedule, size: 12, color: AppColors.issue),
+              const SizedBox(width: 4),
+              Text(
+                context.l10n.tasksOverdueBadge,
+                style: const TextStyle(
+                  color: AppColors.issue,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+enum _ExtraFilter { date, person, section, type, priority }
+
+String _dateLabel(AppLocalizations l10n, TaskDateFilter date) => switch (date) {
+      TaskDateFilter.overdue => l10n.tasksDateOverdue,
+      TaskDateFilter.today => l10n.tasksDateToday,
+      TaskDateFilter.week => l10n.tasksDateWeek,
+      TaskDateFilter.none => l10n.tasksDateNone,
+    };
+
+String _statusGroupLabel(AppLocalizations l10n, TaskStatusGroup group) =>
+    switch (group) {
+      TaskStatusGroup.newTask => l10n.tasksStatusNew,
+      TaskStatusGroup.inProgress => l10n.tasksStatusInProgress,
+      TaskStatusGroup.review => l10n.tasksStatusReview,
+      TaskStatusGroup.done => l10n.tasksStatusDone,
+      TaskStatusGroup.cancelled => l10n.tasksStatusCancelled,
+    };
+
+/// Status first: one chip per choice the role may see, with its count.
+/// At least one stays on.
+class _StatusChips extends StatelessWidget {
+  const _StatusChips({
+    required this.role,
+    required this.selected,
+    required this.counts,
+    required this.onChanged,
+  });
+
+  final FarmRole role;
+  final Set<TaskStatusGroup> selected;
+  final Map<TaskStatusGroup, int> counts;
+  final ValueChanged<Set<TaskStatusGroup>> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+        key: const Key('tasks-status-filters'),
+        spacing: 8,
+        runSpacing: 8,
+        children: <Widget>[
+          for (final group in TaskStatusGroup.values)
+            if (group.visibleTo(role))
+              FilterChip(
+                key: Key('tasks-status-${group.wireValue}'),
+                label: Text(
+                  context.l10n.tasksStatusChip(
+                    _statusGroupLabel(context.l10n, group),
+                    counts[group] ?? 0,
+                  ),
+                ),
+                selected: selected.contains(group),
+                onSelected: (on) {
+                  final next = Set<TaskStatusGroup>.of(selected);
+                  on ? next.add(group) : next.remove(group);
+                  if (next.isNotEmpty) onChanged(next);
+                },
+              ),
+        ],
+      );
+}
+
+/// The Filters button, one removable chip per filter in use, Clear all
+/// and Copy link.
+class _FilterBar extends StatelessWidget {
+  const _FilterBar({
+    required this.filter,
+    required this.calendar,
+    required this.labels,
+    required this.onOpenSheet,
+    required this.onClear,
+    required this.onClearAll,
+    required this.onShare,
+  });
+
+  final TaskFilter filter;
+  final bool calendar;
+  final Map<_ExtraFilter, String> labels;
+  final VoidCallback onOpenSheet;
+  final ValueChanged<TaskFilter> onClear;
+  final VoidCallback onClearAll;
+  final VoidCallback onShare;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final count = filter.extraFilterCount;
+    TaskFilter without(_ExtraFilter kind) => switch (kind) {
+          _ExtraFilter.date => filter.copyWith(date: () => null),
+          _ExtraFilter.person => filter.copyWith(person: () => null),
+          _ExtraFilter.section => filter.copyWith(sectionId: () => null),
+          _ExtraFilter.type => filter.copyWith(types: const <TaskType>{}),
+          _ExtraFilter.priority =>
+            filter.copyWith(priorities: const <TaskPriority>{}),
+        };
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: <Widget>[
+        OutlinedButton.icon(
+          key: const Key('tasks-filters-button'),
+          onPressed: onOpenSheet,
+          icon: const Icon(Icons.tune, size: 18),
+          label: Text(
+            count == 0
+                ? l10n.tasksFiltersButton
+                : l10n.tasksFiltersButtonCount(count),
+          ),
+        ),
+        for (final entry in labels.entries)
+          if (!(calendar && entry.key == _ExtraFilter.date))
+            InputChip(
+              key: Key('tasks-filter-${entry.key.name}'),
+              label: Text(entry.value),
+              onDeleted: () => onClear(without(entry.key)),
+              deleteButtonTooltipMessage: l10n.tasksFilterClear,
+              onPressed: onOpenSheet,
+            ),
+        if (!filter.isDefault)
+          TextButton.icon(
+            key: const Key('tasks-filters-clear'),
+            onPressed: onClearAll,
+            icon: const Icon(Icons.filter_alt_off_outlined, size: 18),
+            label: Text(l10n.tasksFilterClearAll),
+          ),
+        IconButton(
+          key: const Key('tasks-share-link'),
+          tooltip: l10n.tasksShareLink,
+          onPressed: onShare,
+          icon: const Icon(Icons.link),
+        ),
+      ],
+    );
+  }
+}
+
+/// Date, Person, Section, Type and Priority. Changes apply when the
+/// person taps Show tasks.
+class _TaskFilterSheet extends StatefulWidget {
+  const _TaskFilterSheet({
+    required this.initial,
+    required this.members,
+    required this.sections,
+    required this.showDate,
+  });
+
+  final TaskFilter initial;
+  final List<TaskAssignee> members;
+  final List<FarmSection> sections;
+  final bool showDate;
+
+  @override
+  State<_TaskFilterSheet> createState() => _TaskFilterSheetState();
+}
+
+class _TaskFilterSheetState extends State<_TaskFilterSheet> {
+  late TaskFilter _draft = widget.initial;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final person = _draft.person;
+    final personKnown = person == null ||
+        person == TaskFilter.me ||
+        person == TaskFilter.nobody ||
+        widget.members.any((member) => member.profileId == person);
+    final sections = List<FarmSection>.of(widget.sections)
+      ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+    final sectionKnown = _draft.sectionId == null ||
+        sections.any((section) => section.id == _draft.sectionId);
+
+    Widget heading(String text) => Padding(
+          padding: const EdgeInsets.only(top: 16, bottom: 8),
+          child: Text(text, style: theme.textTheme.titleSmall),
+        );
+
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: SingleChildScrollView(
+        key: const Key('tasks-filter-sheet'),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(l10n.tasksFiltersTitle, style: theme.textTheme.titleLarge),
+            if (widget.showDate) ...<Widget>[
+              heading(l10n.tasksFilterDate),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: <Widget>[
+                  ChoiceChip(
+                    key: const Key('tasks-sheet-date-any'),
+                    label: Text(l10n.tasksDateAny),
+                    selected: _draft.date == null,
+                    onSelected: (_) => setState(
+                        () => _draft = _draft.copyWith(date: () => null)),
+                  ),
+                  for (final date in TaskDateFilter.values)
+                    ChoiceChip(
+                      key: Key('tasks-sheet-date-${date.wireValue}'),
+                      label: Text(_dateLabel(l10n, date)),
+                      selected: _draft.date == date,
+                      onSelected: (_) => setState(
+                          () => _draft = _draft.copyWith(date: () => date)),
+                    ),
+                ],
+              ),
+            ],
+            heading(l10n.tasksFilterPerson),
+            DropdownButtonFormField<String?>(
+              key: const Key('tasks-sheet-person'),
+              value: personKnown ? person : null,
+              isExpanded: true,
+              items: <DropdownMenuItem<String?>>[
+                DropdownMenuItem<String?>(
+                    value: null, child: Text(l10n.tasksPersonAnyone)),
+                DropdownMenuItem<String?>(
+                    value: TaskFilter.me, child: Text(l10n.tasksPersonMe)),
+                DropdownMenuItem<String?>(
+                    value: TaskFilter.nobody,
+                    child: Text(l10n.tasksPersonNobody)),
+                for (final member in widget.members)
+                  DropdownMenuItem<String?>(
+                    value: member.profileId,
+                    child: Text(member.fullName),
+                  ),
+              ],
+              onChanged: (value) =>
+                  setState(() => _draft = _draft.copyWith(person: () => value)),
+            ),
+            if (sections.isNotEmpty) ...<Widget>[
+              heading(l10n.tasksFilterSection),
+              DropdownButtonFormField<String?>(
+                key: const Key('tasks-sheet-section'),
+                value: sectionKnown ? _draft.sectionId : null,
+                isExpanded: true,
+                items: <DropdownMenuItem<String?>>[
+                  DropdownMenuItem<String?>(
+                      value: null, child: Text(l10n.tasksSectionAll)),
+                  for (final section in sections)
+                    DropdownMenuItem<String?>(
+                      value: section.id,
+                      child: Text(l10n.targetSection(section.code)),
+                    ),
+                ],
+                onChanged: (value) => setState(
+                    () => _draft = _draft.copyWith(sectionId: () => value)),
+              ),
+            ],
+            heading(l10n.tasksFilterType),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                for (final type in TaskType.values)
+                  FilterChip(
+                    key: Key('tasks-sheet-type-${type.wireValue}'),
+                    label: Text(type.localizedLabel(l10n)),
+                    selected: _draft.types.contains(type),
+                    onSelected: (on) => setState(() {
+                      final next = Set<TaskType>.of(_draft.types);
+                      on ? next.add(type) : next.remove(type);
+                      _draft = _draft.copyWith(types: next);
+                    }),
+                  ),
+              ],
+            ),
+            heading(l10n.tasksFilterPriority),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                for (final priority in TaskPriority.values.reversed)
+                  FilterChip(
+                    key: Key('tasks-sheet-priority-${priority.name}'),
+                    label: Text(priority.localizedLabel(l10n)),
+                    selected: _draft.priorities.contains(priority),
+                    onSelected: (on) => setState(() {
+                      final next = Set<TaskPriority>.of(_draft.priorities);
+                      on ? next.add(priority) : next.remove(priority);
+                      _draft = _draft.copyWith(priorities: next);
+                    }),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            Row(
+              children: <Widget>[
+                TextButton(
+                  key: const Key('tasks-sheet-reset'),
+                  onPressed: () => setState(() => _draft = _draft.cleared()),
+                  child: Text(l10n.tasksFiltersReset),
+                ),
+                const Spacer(),
+                FilledButton(
+                  key: const Key('tasks-sheet-apply'),
+                  onPressed: () => Navigator.of(context).pop(_draft),
+                  child: Text(l10n.tasksFiltersApply),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

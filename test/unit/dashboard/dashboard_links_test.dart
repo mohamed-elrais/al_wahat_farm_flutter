@@ -5,6 +5,7 @@ import 'package:al_wahat_farm_flutter/features/issues/domain/tree_issue_draft.da
 import 'package:al_wahat_farm_flutter/features/issues/presentation/issue_workspace_controller.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/data/task_repository.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/domain/farm_task.dart';
+import 'package:al_wahat_farm_flutter/features/tasks/domain/task_filter.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/presentation/task_workspace_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -68,8 +69,11 @@ void main() {
 
     tearDown(() => controller.dispose());
 
-    List<String> ids({TaskFocus? focus, String? person}) => controller
-        .tasksMatching(today: today, focus: focus, personId: person)
+    List<String> ids(String link) => controller
+        .tasksFor(
+          TaskFilter.fromQuery(Uri.parse(link).queryParameters),
+          today: today,
+        )
         .map((task) => task.id)
         .toList();
 
@@ -80,26 +84,43 @@ void main() {
     });
 
     test('overdue: open and before today; waiting for review is not', () {
-      expect(ids(focus: TaskFocus.overdue), <String>['late']);
+      expect(
+          ids('/tasks?status=new,in_progress&date=overdue'), <String>['late']);
+      expect(ids('/tasks?date=overdue'), <String>['late']);
     });
 
     test('review, unassigned and in progress', () {
-      expect(ids(focus: TaskFocus.review), <String>['review']);
-      expect(ids(focus: TaskFocus.unassigned), <String>['nobody']);
-      expect(ids(focus: TaskFocus.inProgress), <String>['working']);
+      expect(ids('/tasks?status=review'), <String>['review']);
+      expect(
+          ids('/tasks?status=new,in_progress&person=none'), <String>['nobody']);
+      expect(ids('/tasks?status=in_progress'), <String>['working']);
     });
 
-    test("a person: their open work and today's tasks, newest first", () {
-      expect(ids(person: 'hassan'), <String>['done-today', 'late']);
-      expect(ids(person: 'saghir'), <String>['working']);
-      expect(ids(focus: TaskFocus.overdue, person: 'saghir'), isEmpty);
+    test('the older focus links still open the same lists', () {
+      expect(ids('/tasks?focus=overdue'), <String>['late']);
+      expect(ids('/tasks?focus=review'), <String>['review']);
+      expect(ids('/tasks?focus=unassigned'), <String>['nobody']);
+      expect(ids('/tasks?focus=in_progress'), <String>['working']);
     });
 
-    test('focus names round-trip through the link', () {
-      for (final focus in TaskFocus.values) {
-        expect(TaskFocus.tryParse(focus.wireValue), focus);
+    test('a person: their open work, oldest date first', () {
+      expect(ids('/tasks?person=hassan'), <String>['late']);
+      expect(ids('/tasks?person=saghir'), <String>['review', 'working']);
+      expect(ids('/tasks?person=saghir&date=overdue'), isEmpty);
+      expect(ids('/tasks?person=hassan&status=done'),
+          <String>['done-today', 'late-done']);
+    });
+
+    test('every dashboard task link opens a filtered list', () {
+      for (final link in <String>[
+        '/tasks?status=new,in_progress&date=overdue',
+        '/tasks?status=new,in_progress&person=none',
+        '/tasks?status=in_progress',
+      ]) {
+        final filter = TaskFilter.fromQuery(Uri.parse(link).queryParameters);
+        expect(filter.isDefault, isFalse, reason: link);
+        expect(filter.location, link);
       }
-      expect(TaskFocus.tryParse('nonsense'), isNull);
     });
   });
 
@@ -126,8 +147,7 @@ void main() {
       );
     });
 
-    test('a zone link shows only that zone, replacing other filters',
-        () async {
+    test('a zone link shows only that zone, replacing other filters', () async {
       final controller = IssueWorkspaceController(
         farmId: 'farm',
         isManager: true,

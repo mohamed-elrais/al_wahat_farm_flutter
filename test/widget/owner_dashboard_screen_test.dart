@@ -129,7 +129,8 @@ void main() {
     final (_, router) = await pumpDashboard(tester);
     await tester.tap(find.text('5 overdue tasks'));
     await tester.pumpAndSettle();
-    expect(find.text('at /tasks?focus=overdue'), findsOneWidget);
+    expect(find.text('at /tasks?status=new,in_progress&date=overdue'),
+        findsOneWidget);
 
     router.go('/');
     await tester.pumpAndSettle();

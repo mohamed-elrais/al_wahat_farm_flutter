@@ -27,10 +27,10 @@ import 'package:al_wahat_farm_flutter/features/schedules/presentation/schedule_d
 import 'package:al_wahat_farm_flutter/features/schedules/presentation/schedule_form_screen.dart';
 import 'package:al_wahat_farm_flutter/features/schedules/presentation/schedules_screen.dart';
 import 'package:al_wahat_farm_flutter/features/sync/presentation/failed_ops_screen.dart';
+import 'package:al_wahat_farm_flutter/features/tasks/domain/task_filter.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/presentation/tasks_screen.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/presentation/task_create_screen.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/presentation/task_detail_screen.dart';
-import 'package:al_wahat_farm_flutter/features/tasks/presentation/task_workspace_controller.dart';
 import 'package:al_wahat_farm_flutter/features/trees/presentation/tree_detail_screen.dart';
 import 'package:al_wahat_farm_flutter/features/trees/presentation/tree_link_screen.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/app_shell.dart';
@@ -133,12 +133,18 @@ GoRouter createRouter(AppConfig config) {
             routes: <RouteBase>[
               GoRoute(
                 path: '/tasks',
-                builder: (_, state) => TasksScreen(
-                  initialFocus: TaskFocus.tryParse(
-                    state.uri.queryParameters['focus'],
-                  ),
-                  initialPersonId: state.uri.queryParameters['person'],
-                ),
+                builder: (_, state) {
+                  // Only the list's own address carries its filters; a
+                  // task's address (/tasks/<id>) keeps the list as it is.
+                  final query = state.uri.path == '/tasks'
+                      ? state.uri.queryParameters
+                      : const <String, String>{};
+                  return TasksScreen(
+                    initialFilter:
+                        query.isEmpty ? null : TaskFilter.fromQuery(query),
+                    legacyLink: TaskFilter.isLegacyQuery(query),
+                  );
+                },
                 routes: <RouteBase>[
                   GoRoute(
                     path: 'create',
