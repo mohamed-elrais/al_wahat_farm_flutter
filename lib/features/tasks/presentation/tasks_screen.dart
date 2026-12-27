@@ -11,6 +11,7 @@ import 'package:al_wahat_farm_flutter/features/farm/domain/farm_hierarchy.dart';
 import 'package:al_wahat_farm_flutter/features/farm/presentation/farm_hierarchy_gate.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/domain/farm_task.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/presentation/task_month_calendar.dart';
+import 'package:al_wahat_farm_flutter/features/tasks/presentation/task_removal.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/presentation/task_widgets.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/presentation/task_workspace_controller.dart';
 import 'package:al_wahat_farm_flutter/shared/models/farm_role.dart';
@@ -68,6 +69,16 @@ class _TasksScreenState extends State<TasksScreen> with SectionReturnAware {
   late DateTime _visibleMonth;
   final GlobalKey _calendarResultsKey = GlobalKey();
   TaskFilter _filter = const TaskFilter();
+
+  /// Tasks ticked for Cancel or Delete (a long-press starts selecting).
+  final Set<String> _selected = <String>{};
+
+  bool _canSelect(FarmRole role, FarmTask task) =>
+      canCancelTask(role, task) || canDeleteTask(role, task);
+
+  void _toggle(String taskId) => setState(() {
+        if (!_selected.remove(taskId)) _selected.add(taskId);
+      });
 
   @override
   void initState() {
@@ -194,6 +205,70 @@ class _TasksScreenState extends State<TasksScreen> with SectionReturnAware {
     );
     final calendarTasks =
         controller.tasksForDay(_selectedDate, tasks: listTasks);
+    final selectedTasks = <FarmTask>[
+      for (final task in snapshot.tasks)
+        if (_selected.contains(task.id) && _canSelect(role, task)) task,
+    ];
+    if (selectedTasks.length != _selected.length) {
+      // Some left the list or can no longer be changed (after a refresh).
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(() => _selected
+          ..clear()
+          ..addAll(selectedTasks.map((task) => task.id)));
+      });
+    }
+    return Stack(
+      children: <Widget>[
+        _listView(context, controller, role, hierarchy, filter, today,
+            listTasks, counts, calendar, calendarTasks),
+        if (selectedTasks.isNotEmpty)
+          PositionedDirectional(
+            start: 16,
+            end: 16,
+            bottom: 16,
+            child: _SelectionBar(
+              tasks: selectedTasks,
+              role: role,
+              onCancel: () => _removeSelected(
+                  context, controller, TaskRemovalMode.cancel, selectedTasks),
+              onDelete: () => _removeSelected(
+                  context, controller, TaskRemovalMode.delete, selectedTasks),
+              onDone: () => setState(_selected.clear),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _removeSelected(
+    BuildContext context,
+    TaskWorkspaceController controller,
+    TaskRemovalMode mode,
+    List<FarmTask> tasks,
+  ) async {
+    final done = await removeTasksWithUndo(
+      context,
+      workspace: controller,
+      mode: mode,
+      tasks: tasks,
+    );
+    if (done && mounted) setState(_selected.clear);
+  }
+
+  Widget _listView(
+    BuildContext context,
+    TaskWorkspaceController controller,
+    FarmRole role,
+    FarmHierarchy? hierarchy,
+    TaskFilter filter,
+    DateTime today,
+    List<FarmTask> listTasks,
+    Map<TaskStatusGroup, int> counts,
+    bool calendar,
+    List<FarmTask> calendarTasks,
+  ) {
+    final snapshot = controller.snapshot;
     return RefreshIndicator(
       onRefresh: controller.refresh,
       child: ListView(
@@ -372,7 +447,8 @@ class _TasksScreenState extends State<TasksScreen> with SectionReturnAware {
                           : context.l10n.tasksEmptyWorker,
                 )
               else
-                ..._taskTiles(context, listTasks, hierarchy, controller, today),
+                ..._taskTiles(
+                    context, listTasks, hierarchy, controller, today, role),
             ] else
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -415,8 +491,8 @@ class _TasksScreenState extends State<TasksScreen> with SectionReturnAware {
                               : context.l10n.tasksCalendarNoTasksWorker,
                     )
                   else
-                    ..._taskTiles(
-                        context, calendarTasks, hierarchy, controller, today),
+                    ..._taskTiles(context, calendarTasks, hierarchy, controller,
+                        today, role),
                 ],
               ),
           ],
@@ -431,6 +507,7 @@ class _TasksScreenState extends State<TasksScreen> with SectionReturnAware {
     FarmHierarchy? hierarchy,
     TaskWorkspaceController controller,
     DateTime today,
+    FarmRole role,
   ) =>
       <Widget>[
         for (final task in tasks) ...<Widget>[
@@ -438,7 +515,12 @@ class _TasksScreenState extends State<TasksScreen> with SectionReturnAware {
             task: task,
             hierarchy: hierarchy,
             overdue: controller.isOverdue(task, today),
-            onTap: () => _openTask(context, task),
+            selecting: _selected.isNotEmpty,
+            selected: _selected.contains(task.id),
+            onTap: _selected.isNotEmpty
+                ? (_canSelect(role, task) ? () => _toggle(task.id) : null)
+                : () => _openTask(context, task),
+            onLongPress: _canSelect(role, task) ? () => _toggle(task.id) : null,
           ),
           const SizedBox(height: 10),
         ],
@@ -619,13 +701,19 @@ class _TaskTile extends StatelessWidget {
     required this.task,
     required this.hierarchy,
     required this.onTap,
+    this.onLongPress,
     this.overdue = false,
+    this.selecting = false,
+    this.selected = false,
   });
 
   final FarmTask task;
   final FarmHierarchy? hierarchy;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final bool overdue;
+  final bool selecting;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) => WahatCard(
@@ -633,6 +721,7 @@ class _TaskTile extends StatelessWidget {
         child: InkWell(
           key: Key('task-${task.id}'),
           onTap: onTap,
+          onLongPress: onLongPress,
           borderRadius: BorderRadius.circular(18),
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -664,6 +753,7 @@ class _TaskTile extends StatelessWidget {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: <Widget>[
                           TaskStatusBadge(task.status),
+                          if (task.isDeleted) const _DeletedBadge(),
                           if (overdue) const _OverdueBadge(),
                           if (task.isPendingSync) const _PendingSyncBadge(),
                           TaskPriorityLabel(task.priority),
@@ -672,15 +762,116 @@ class _TaskTile extends StatelessWidget {
                     ],
                   ),
                 ),
-                Icon(
-                  task.isPendingSync ? Icons.sync : Icons.chevron_right,
-                  color: task.isPendingSync ? AppColors.orange : null,
-                ),
+                if (selecting)
+                  Icon(
+                    selected
+                        ? Icons.check_circle
+                        : Icons.radio_button_unchecked,
+                    key: Key('task-select-${task.id}'),
+                    color: selected
+                        ? AppColors.green
+                        : onTap == null
+                            ? AppColors.line
+                            : AppColors.muted,
+                  )
+                else
+                  Icon(
+                    task.isPendingSync ? Icons.sync : Icons.chevron_right,
+                    color: task.isPendingSync ? AppColors.orange : null,
+                  ),
               ],
             ),
           ),
         ),
       );
+}
+
+class _DeletedBadge extends StatelessWidget {
+  const _DeletedBadge();
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        key: const Key('task-deleted-badge'),
+        decoration: BoxDecoration(
+          color: AppColors.issue.withOpacity(0.12),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          child: Text(
+            context.l10n.taskDeletedBadge,
+            style: const TextStyle(
+              color: AppColors.issue,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      );
+}
+
+/// Shown while tasks are ticked: how many, and Cancel / Delete for them.
+class _SelectionBar extends StatelessWidget {
+  const _SelectionBar({
+    required this.tasks,
+    required this.role,
+    required this.onCancel,
+    required this.onDelete,
+    required this.onDone,
+  });
+
+  final List<FarmTask> tasks;
+  final FarmRole role;
+  final VoidCallback onCancel;
+  final VoidCallback onDelete;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final canCancel = tasks.every((task) => canCancelTask(role, task));
+    final canDelete = tasks.every((task) => canDeleteTask(role, task));
+    return Material(
+      key: const Key('tasks-selection-bar'),
+      elevation: 6,
+      color: AppColors.card,
+      borderRadius: BorderRadius.circular(AppRadii.card),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                l10n.tasksSelectCount(tasks.length),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            if (canCancel)
+              TextButton.icon(
+                key: const Key('tasks-selection-cancel'),
+                onPressed: onCancel,
+                icon: const Icon(Icons.block),
+                label: Text(l10n.tasksSelectCancel),
+              ),
+            if (role == FarmRole.owner && canDelete)
+              TextButton.icon(
+                key: const Key('tasks-selection-delete'),
+                style: TextButton.styleFrom(foregroundColor: AppColors.issue),
+                onPressed: onDelete,
+                icon: const Icon(Icons.delete_outline),
+                label: Text(l10n.tasksSelectDelete),
+              ),
+            IconButton(
+              key: const Key('tasks-selection-done'),
+              tooltip: l10n.tasksSelectDone,
+              onPressed: onDone,
+              icon: const Icon(Icons.close),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _PendingSyncBadge extends StatelessWidget {

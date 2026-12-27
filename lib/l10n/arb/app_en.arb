@@ -2011,5 +2011,132 @@
   "tasksFilterClearAll": "Clear all",
   "tasksShareLink": "Copy link",
   "tasksLinkCopied": "Link copied",
-  "tasksOverdueBadge": "Overdue"
+  "tasksOverdueBadge": "Overdue",
+  "taskMenuMore": "More actions",
+  "taskCancelAction": "Cancel task",
+  "taskDeleteAction": "Delete task",
+  "taskRestoreAction": "Restore",
+  "taskCancelTitle": "{count, plural, =1{Cancel this task?} other{Cancel {count} tasks?}}",
+  "@taskCancelTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "taskDeleteTitle": "{count, plural, =1{Delete this task?} other{Delete {count} tasks?}}",
+  "@taskDeleteTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "taskCancelExplain": "The people on it are told, and it moves to Cancelled.",
+  "taskDeleteExplain": "It disappears for everyone but you. Nothing is erased, and you can restore it from Cancelled.",
+  "taskRemovalStartedWarning": "Someone has already started this work.",
+  "taskRemovalInspectionWarning": "Its inspection is cancelled too. Saved stations are kept.",
+  "taskRemovalPhotosWarning": "It has photos. They are kept.",
+  "taskRemovalTold": "Told: {names}",
+  "@taskRemovalTold": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "taskRemovalReason": "Why?",
+  "taskReasonMistake": "Made by mistake",
+  "taskReasonDuplicate": "Duplicate",
+  "taskReasonNotNeeded": "No longer needed",
+  "taskReasonOther": "Other",
+  "taskRemovalNote": "Note (optional)",
+  "taskRemovalNoteRequired": "Write a short reason",
+  "taskCancelConfirm": "{count, plural, =1{Cancel task} other{Cancel {count} tasks}}",
+  "@taskCancelConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "taskDeleteConfirm": "{count, plural, =1{Delete task} other{Delete {count} tasks}}",
+  "@taskDeleteConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "taskRemovalKeep": "Keep it",
+  "taskCancelledDone": "{count, plural, =1{Task cancelled} other{{count} tasks cancelled}}",
+  "@taskCancelledDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "taskDeletedDone": "{count, plural, =1{Task deleted} other{{count} tasks deleted}}",
+  "@taskDeletedDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "taskUndo": "Undo",
+  "taskRestoredDone": "Task restored",
+  "taskRestoredIssuesMoved": "{count, plural, =1{Task restored. 1 of its issues is now on another task.} other{Task restored. {count} of its issues are now on other tasks.}}",
+  "@taskRestoredIssuesMoved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "taskRemovalNeedsInternet": "Needs internet",
+  "taskRemovalFailed": "Couldn't do that. Try again.",
+  "taskDeletedBy": "Deleted by {name} · {time}",
+  "@taskDeletedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "taskDeletedBanner": "Deleted. Only you can see this task.",
+  "taskDeletedBadge": "Deleted",
+  "activityDeleted": "Task deleted",
+  "activityRestored": "Task restored",
+  "tasksSelectCount": "{count} selected",
+  "@tasksSelectCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tasksSelectCancel": "Cancel",
+  "tasksSelectDelete": "Delete",
+  "tasksSelectDone": "Done",
+  "notifTaskCancelled": "Task cancelled: {title}",
+  "@notifTaskCancelled": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "notifTaskRestored": "Task back on: {title}",
+  "@notifTaskRestored": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  }
 }

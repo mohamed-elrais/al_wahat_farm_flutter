@@ -84,6 +84,41 @@ class TaskWorkspaceController extends ChangeNotifier {
     await _fetch();
   }
 
+  /// Cancels [taskIds] (owner or engineer) and reloads the list.
+  Future<int> cancelTasks(List<String> taskIds, String reason) async {
+    final count = await _repository.cancel(taskIds, reason: reason);
+    await _reloadAfterChange();
+    return count;
+  }
+
+  /// Deletes [taskIds] (owner only) and reloads the list.
+  Future<int> deleteTasks(List<String> taskIds, String reason) async {
+    final count = await _repository.delete(taskIds, reason: reason);
+    await _reloadAfterChange();
+    return count;
+  }
+
+  /// Puts a cancelled or deleted task back and reloads the list.
+  Future<TaskRestoreResult> restoreTask(String taskId) async {
+    final result = await _repository.restore(taskId);
+    await _reloadAfterChange();
+    return result;
+  }
+
+  /// A change made here should show at once, even when a refresh is
+  /// already running (its answer may predate the change).
+  Future<void> _reloadAfterChange() async {
+    _snapshot = TaskWorkspaceSnapshot(
+      status: _snapshot.tasks.isEmpty
+          ? TaskWorkspaceStatus.loading
+          : TaskWorkspaceStatus.ready,
+      tasks: _snapshot.tasks,
+      isRefreshing: _snapshot.tasks.isNotEmpty,
+    );
+    notifyListeners();
+    await _fetch();
+  }
+
   Future<void> loadAssignableMembers() async {
     if (_membersLoading || _assignableMembers.isNotEmpty) return;
     _membersLoading = true;

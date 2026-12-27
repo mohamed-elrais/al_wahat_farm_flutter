@@ -3,6 +3,7 @@ import 'package:al_wahat_farm_flutter/features/tasks/domain/farm_task.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/domain/task_draft.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/domain/task_evidence.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
 
 abstract interface class TaskRepository {
   Future<List<FarmTask>> listForFarm(String farmId);
@@ -31,16 +32,46 @@ abstract interface class TaskRepository {
     String? opId,
   });
   Future<String> addPhoto(TaskEvidenceRegistration registration);
+
+  /// Cancels tasks that are not done yet (owner or agricultural engineer),
+  /// all or none. Online only. Returns how many were cancelled.
+  Future<int> cancel(List<String> taskIds, {required String reason});
+
+  /// Deletes tasks (owner only): cancels them and hides them from everyone
+  /// but the owner. Nothing is erased. Online only.
+  Future<int> delete(List<String> taskIds, {required String reason});
+
+  /// Puts a cancelled or deleted task back to the status it had.
+  Future<TaskRestoreResult> restore(String taskId);
+}
+
+class TaskRestoreResult {
+  const TaskRestoreResult({required this.status, this.issuesNotRestored = 0});
+
+  factory TaskRestoreResult.fromJson(Map<String, Object?> json) =>
+      TaskRestoreResult(
+        status: TaskStatus.fromJson(json['status']! as String),
+        issuesNotRestored: (json['issues_not_restored'] as num?)?.toInt() ?? 0,
+      );
+
+  final TaskStatus status;
+
+  /// Issues another task took while this one was cancelled; they stay there.
+  final int issuesNotRestored;
 }
 
 class SupabaseTaskRepository implements TaskRepository {
-  const SupabaseTaskRepository(this._client);
+  const SupabaseTaskRepository(this._client, {Uuid uuid = const Uuid()})
+      : _uuid = uuid;
 
   static const createRpc = 'create_farm_task';
   static const assignmentsRpc = 'set_task_assignments';
   static const startRpc = 'start_assigned_task';
   static const completeRpc = 'complete_task';
   static const addPhotoRpc = 'add_task_photo';
+  static const cancelRpc = 'cancel_tasks';
+  static const deleteRpc = 'delete_tasks';
+  static const restoreRpc = 'restore_task';
   static const taskPageSize = 500;
 
   static const taskColumns =
@@ -50,7 +81,9 @@ class SupabaseTaskRepository implements TaskRepository {
       'instructions, requires_engineer_review, created_by_profile_id, '
       'completed_by_profile_id, completed_at, approved_by_profile_id, '
       'approved_at, cancelled_by_profile_id, cancelled_at, '
-      'cancellation_reason, created_at, updated_at';
+      'cancellation_reason, deleted_at, deleted_by_profile_id, '
+      'deletion_reason, created_at, updated_at';
+
   /// The list also carries who is assigned, for the person filter.
   static const taskListColumns =
       '$taskColumns, task_assignments(assignee_profile_id, is_active)';
@@ -70,6 +103,7 @@ class SupabaseTaskRepository implements TaskRepository {
       'section_id, irrigation_zone_id, tree_id, created_at';
 
   final SupabaseClient _client;
+  final Uuid _uuid;
 
   @override
   Future<List<FarmTask>> listForFarm(String farmId) => _guard(() async {
@@ -221,6 +255,50 @@ class SupabaseTaskRepository implements TaskRepository {
         );
         return result! as String;
       });
+
+  // These three always send an op id, so a retry after a lost answer is
+  // applied once. They are new, so no older backend needs them without it.
+  @override
+  Future<int> cancel(List<String> taskIds, {required String reason}) =>
+      _guard(() async {
+        final Object? result = await _client.rpc(
+          cancelRpc,
+          params: <String, Object?>{
+            'p_task_ids': taskIds,
+            'p_reason': reason.trim(),
+            'p_op_id': _uuid.v4(),
+          },
+        );
+        return (result as num?)?.toInt() ?? 0;
+      });
+
+  @override
+  Future<int> delete(List<String> taskIds, {required String reason}) =>
+      _guard(() async {
+        final Object? result = await _client.rpc(
+          deleteRpc,
+          params: <String, Object?>{
+            'p_task_ids': taskIds,
+            'p_reason': reason.trim(),
+            'p_op_id': _uuid.v4(),
+          },
+        );
+        return (result as num?)?.toInt() ?? 0;
+      });
+
+  @override
+  Future<TaskRestoreResult> restore(String taskId) => _guard(() async {
+        final Object? result = await _client.rpc(
+          restoreRpc,
+          params: <String, Object?>{
+            'p_task_id': taskId,
+            'p_op_id': _uuid.v4(),
+          },
+        );
+        return TaskRestoreResult.fromJson(
+          Map<String, Object?>.from(result! as Map),
+        );
+      });
 }
 
 class TaskDetails {
@@ -310,9 +388,14 @@ OperationFailure _translateTaskError(PostgrestException error) =>
           'This task action conflicts with an existing record.',
           cause: error,
         ),
-      'P0002' => OperationFailure(
+      'P0002' || 'PGRST116' => OperationFailure(
           OperationFailureKind.notFound,
           'The task or related farm record could not be found.',
+          cause: error,
+        ),
+      '22023' => OperationFailure(
+          OperationFailureKind.invalidInput,
+          error.message,
           cause: error,
         ),
       _ => OperationFailure(

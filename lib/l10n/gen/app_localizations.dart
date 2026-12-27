@@ -7262,6 +7262,246 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Overdue'**
   String get tasksOverdueBadge;
+
+  /// No description provided for @taskMenuMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More actions'**
+  String get taskMenuMore;
+
+  /// No description provided for @taskCancelAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel task'**
+  String get taskCancelAction;
+
+  /// No description provided for @taskDeleteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete task'**
+  String get taskDeleteAction;
+
+  /// No description provided for @taskRestoreAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get taskRestoreAction;
+
+  /// No description provided for @taskCancelTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Cancel this task?} other{Cancel {count} tasks?}}'**
+  String taskCancelTitle(int count);
+
+  /// No description provided for @taskDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Delete this task?} other{Delete {count} tasks?}}'**
+  String taskDeleteTitle(int count);
+
+  /// No description provided for @taskCancelExplain.
+  ///
+  /// In en, this message translates to:
+  /// **'The people on it are told, and it moves to Cancelled.'**
+  String get taskCancelExplain;
+
+  /// No description provided for @taskDeleteExplain.
+  ///
+  /// In en, this message translates to:
+  /// **'It disappears for everyone but you. Nothing is erased, and you can restore it from Cancelled.'**
+  String get taskDeleteExplain;
+
+  /// No description provided for @taskRemovalStartedWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone has already started this work.'**
+  String get taskRemovalStartedWarning;
+
+  /// No description provided for @taskRemovalInspectionWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Its inspection is cancelled too. Saved stations are kept.'**
+  String get taskRemovalInspectionWarning;
+
+  /// No description provided for @taskRemovalPhotosWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'It has photos. They are kept.'**
+  String get taskRemovalPhotosWarning;
+
+  /// No description provided for @taskRemovalTold.
+  ///
+  /// In en, this message translates to:
+  /// **'Told: {names}'**
+  String taskRemovalTold(String names);
+
+  /// No description provided for @taskRemovalReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Why?'**
+  String get taskRemovalReason;
+
+  /// No description provided for @taskReasonMistake.
+  ///
+  /// In en, this message translates to:
+  /// **'Made by mistake'**
+  String get taskReasonMistake;
+
+  /// No description provided for @taskReasonDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate'**
+  String get taskReasonDuplicate;
+
+  /// No description provided for @taskReasonNotNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'No longer needed'**
+  String get taskReasonNotNeeded;
+
+  /// No description provided for @taskReasonOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get taskReasonOther;
+
+  /// No description provided for @taskRemovalNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Note (optional)'**
+  String get taskRemovalNote;
+
+  /// No description provided for @taskRemovalNoteRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a short reason'**
+  String get taskRemovalNoteRequired;
+
+  /// No description provided for @taskCancelConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Cancel task} other{Cancel {count} tasks}}'**
+  String taskCancelConfirm(int count);
+
+  /// No description provided for @taskDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Delete task} other{Delete {count} tasks}}'**
+  String taskDeleteConfirm(int count);
+
+  /// No description provided for @taskRemovalKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep it'**
+  String get taskRemovalKeep;
+
+  /// No description provided for @taskCancelledDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Task cancelled} other{{count} tasks cancelled}}'**
+  String taskCancelledDone(int count);
+
+  /// No description provided for @taskDeletedDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Task deleted} other{{count} tasks deleted}}'**
+  String taskDeletedDone(int count);
+
+  /// No description provided for @taskUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get taskUndo;
+
+  /// No description provided for @taskRestoredDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Task restored'**
+  String get taskRestoredDone;
+
+  /// No description provided for @taskRestoredIssuesMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Task restored. 1 of its issues is now on another task.} other{Task restored. {count} of its issues are now on other tasks.}}'**
+  String taskRestoredIssuesMoved(int count);
+
+  /// No description provided for @taskRemovalNeedsInternet.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs internet'**
+  String get taskRemovalNeedsInternet;
+
+  /// No description provided for @taskRemovalFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t do that. Try again.'**
+  String get taskRemovalFailed;
+
+  /// No description provided for @taskDeletedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted by {name} · {time}'**
+  String taskDeletedBy(String name, String time);
+
+  /// No description provided for @taskDeletedBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted. Only you can see this task.'**
+  String get taskDeletedBanner;
+
+  /// No description provided for @taskDeletedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted'**
+  String get taskDeletedBadge;
+
+  /// No description provided for @activityDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Task deleted'**
+  String get activityDeleted;
+
+  /// No description provided for @activityRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Task restored'**
+  String get activityRestored;
+
+  /// No description provided for @tasksSelectCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String tasksSelectCount(int count);
+
+  /// No description provided for @tasksSelectCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get tasksSelectCancel;
+
+  /// No description provided for @tasksSelectDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get tasksSelectDelete;
+
+  /// No description provided for @tasksSelectDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get tasksSelectDone;
+
+  /// No description provided for @notifTaskCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Task cancelled: {title}'**
+  String notifTaskCancelled(String title);
+
+  /// No description provided for @notifTaskRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Task back on: {title}'**
+  String notifTaskRestored(String title);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

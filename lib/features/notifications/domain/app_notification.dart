@@ -14,6 +14,8 @@ enum NotificationKind {
   issuesUnhandled,
   lineProblem,
   sectionsNotChecked,
+  taskCancelled,
+  taskRestored,
 
   /// A kind added on the server after this app version was built.
   unknown;
@@ -32,6 +34,8 @@ enum NotificationKind {
         'issues_unhandled' => issuesUnhandled,
         'line_problem' => lineProblem,
         'sections_not_checked' => sectionsNotChecked,
+        'task_cancelled' => taskCancelled,
+        'task_restored' => taskRestored,
         _ => unknown,
       };
 
@@ -49,6 +53,8 @@ enum NotificationKind {
         issuesUnhandled => 'issues_unhandled',
         lineProblem => 'line_problem',
         sectionsNotChecked => 'sections_not_checked',
+        taskCancelled => 'task_cancelled',
+        taskRestored => 'task_restored',
         unknown => 'unknown',
       };
 }

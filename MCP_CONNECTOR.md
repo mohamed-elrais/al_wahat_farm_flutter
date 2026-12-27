@@ -17,7 +17,7 @@ Nothing can be deleted through it.
 | `functions/mcp.js` | Pages Function for `POST /mcp` |
 | `functions/.well-known/oauth-protected-resource/mcp.js` (and `index.js`) | Protected resource metadata (RFC 9728) |
 | `server/mcp.mjs` | Token check, rate limit, audit log, MCP transport |
-| `server/mcp_tools.mjs` | The 52 tools (17 read, 35 write) |
+| `server/mcp_tools.mjs` | The 53 tools (17 read, 36 write) |
 | `server/inspection_route.mjs` | Port of `InspectionRoutePlanner` (route version 3) for `create_section_inspection`; keep it in step with the Dart planner |
 | `server/*.test.mjs` | `npm run test:server` |
 | `web/oauth/consent/` | Consent page (static, supabase-js); `config.js` is written by `tool/build_web.sh` |
@@ -63,8 +63,9 @@ Reads: `list_farms` (with your role and the people you can assign),
 Writes (each takes an `opId`, passed as `p_op_id` where the RPC takes one):
 
 - Tasks: `create_farm_task`, `assign_task`, `start_task`, `complete_task`*,
-  `review_task`, `add_task_photo`, `stop_weed_follow_ups`*,
-  `reverse_task_inventory`*
+  `cancel_tasks`*, `review_task`, `add_task_photo`, `stop_weed_follow_ups`*,
+  `reverse_task_inventory`* (there is no delete: deleting a task stays in
+  the app, for the owner)
 - Tree issues: `report_tree_issue`, `add_tree_issue_photo`, `claim_tree_issue`,
   `assign_tree_issue`, `change_issue_severity`, `create_issue_fix_task`,
   `resolve_tree_issue`, `mark_issue_unable_to_fix`, `dismiss_tree_issue`*
