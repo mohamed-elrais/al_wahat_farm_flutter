@@ -116,16 +116,20 @@ class SupabaseIssueWorkspaceRepository implements IssueWorkspaceRepository {
     IssueSummaryFilter filter = const IssueSummaryFilter(),
   }) =>
       _guard(() async {
-        final result = await _client.rpc<Object?>(
-          'list_tree_issue_summaries',
-          params: <String, Object?>{
-            'p_farm_id': farmId,
-            'p_issue_type': filter.type?.wireValue,
-            'p_severity': filter.severity?.name,
-            'p_only_unclaimed': filter.onlyUnclaimed,
-          },
-        );
-        return (result! as List<Object?>)
+        final rows = await _pages((from, to) => _client
+            .rpc<List<dynamic>>(
+              'list_tree_issue_summaries',
+              params: <String, Object?>{
+                'p_farm_id': farmId,
+                'p_issue_type': filter.type?.wireValue,
+                'p_severity': filter.severity?.name,
+                'p_only_unclaimed': filter.onlyUnclaimed,
+              },
+            )
+            .order('reported_at', ascending: false)
+            .order('tree_issue_id')
+            .range(from, to));
+        return rows
             .map((row) => TreeIssueSummary.fromJson(
                   Map<String, Object?>.from(row! as Map),
                 ))
@@ -135,16 +139,36 @@ class SupabaseIssueWorkspaceRepository implements IssueWorkspaceRepository {
   @override
   Future<List<TreeIssueSummary>> listManagerIssues(String farmId) =>
       _guard(() async {
-        final result = await _client.rpc<Object?>(
-          'list_manager_tree_issues',
-          params: <String, Object?>{'p_farm_id': farmId},
-        );
-        return (result! as List<Object?>)
+        final rows = await _pages((from, to) => _client
+            .rpc<List<dynamic>>(
+              'list_manager_tree_issues',
+              params: <String, Object?>{'p_farm_id': farmId},
+            )
+            .order('reported_at', ascending: false)
+            .order('tree_issue_id')
+            .range(from, to));
+        return rows
             .map((row) => TreeIssueSummary.fromJson(
                   Map<String, Object?>.from(row! as Map),
                 ))
             .toList(growable: false);
       });
+
+  /// Rows a page at a time: the server returns at most 1,000 rows a
+  /// request, and history keeps growing (offshoot and tree issue history
+  /// plan, 2026-12-27).
+  static const pageSize = 500;
+
+  static Future<List<Object?>> _pages(
+    Future<List<dynamic>> Function(int from, int to) page,
+  ) async {
+    final rows = <Object?>[];
+    for (var from = 0;; from += pageSize) {
+      final batch = await page(from, from + pageSize - 1);
+      rows.addAll(batch);
+      if (batch.length < pageSize) return rows;
+    }
+  }
 
   @override
   Future<String> claim(String issueId) => _guard(() async {

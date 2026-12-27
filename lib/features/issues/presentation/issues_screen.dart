@@ -125,6 +125,12 @@ class _IssuesView extends StatelessWidget {
                     _WorkspaceViewSwitch(controller: controller),
                     const SizedBox(height: 14),
                   ],
+                  if (role.seesManagerPages &&
+                      controller.view ==
+                          IssueWorkspaceView.history) ...<Widget>[
+                    _HistoryGrouping(controller: controller),
+                    const SizedBox(height: 12),
+                  ],
                   if (controller.zoneFilter != null) ...<Widget>[
                     Align(
                       alignment: AlignmentDirectional.centerStart,
@@ -161,6 +167,18 @@ class _IssuesView extends StatelessWidget {
                       history: role.seesManagerPages &&
                           controller.view == IssueWorkspaceView.history,
                     )
+                  else if (role.seesManagerPages &&
+                      controller.view == IssueWorkspaceView.history &&
+                      controller.historyByTree)
+                    for (final tree
+                        in PastIssueTree.group(controller.issues)) ...<Widget>[
+                      _PastIssueTreeCard(
+                        tree: tree,
+                        onOpenTree: () =>
+                            context.go('/map/tree/${tree.treeId}'),
+                      ),
+                      const SizedBox(height: 10),
+                    ]
                   else
                     for (final issue in controller.issues) ...<Widget>[
                       _IssueCard(
@@ -209,6 +227,102 @@ class _IssuesView extends StatelessWidget {
                     ],
                 ],
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// History by issue (each closed issue) or by tree (each tree once, with
+/// how many issues it had).
+class _HistoryGrouping extends StatelessWidget {
+  const _HistoryGrouping({required this.controller});
+
+  final IssueWorkspaceController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Wrap(
+        key: const Key('issues-history-grouping'),
+        spacing: 8,
+        children: <Widget>[
+          ChoiceChip(
+            key: const Key('issues-history-by-issue'),
+            selected: !controller.historyByTree,
+            label: Text(l10n.issuesHistoryByIssue),
+            onSelected: (_) => controller.setHistoryByTree(false),
+          ),
+          ChoiceChip(
+            key: const Key('issues-history-by-tree'),
+            selected: controller.historyByTree,
+            avatar: const Icon(Icons.park_outlined, size: 18),
+            label: Text(l10n.issuesHistoryByTree),
+            onSelected: (_) => controller.setHistoryByTree(true),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One tree in the history's "By tree" view.
+class _PastIssueTreeCard extends StatelessWidget {
+  const _PastIssueTreeCard({required this.tree, required this.onOpenTree});
+
+  final PastIssueTree tree;
+  final VoidCallback onOpenTree;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final last = tree.last;
+    final closed = last.closedAt ?? last.reportedAt;
+    final lastLine = l10n.issuesTreeLastClosed(
+      last.type.localizedLabel(l10n),
+      MaterialLocalizations.of(context).formatShortDate(closed.toLocal()),
+    );
+    return Semantics(
+      button: true,
+      label: '${tree.treeCode}, ${l10n.issuesTreePastCount(tree.count)}, '
+          '$lastLine',
+      excludeSemantics: true,
+      child: Material(
+        key: Key('issues-history-tree-${tree.treeId}'),
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: onOpenTree,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: <Widget>[
+                OptionBadge(last.type.visual, size: 36),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        tree.treeCode,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      Text(
+                        l10n.issuesTreePastCount(tree.count),
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                      Text(lastLine, style: theme.textTheme.bodySmall),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right),
+              ],
             ),
           ),
         ),

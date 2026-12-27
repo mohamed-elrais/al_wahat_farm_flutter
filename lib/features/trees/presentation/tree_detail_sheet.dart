@@ -24,6 +24,7 @@ class TreeDetailSheet extends StatefulWidget {
     this.onAttachTask,
     this.loadPhotos,
     this.loadOffshoots,
+    this.loadOffshootHistory,
     this.onEdit,
     super.key,
   });
@@ -42,6 +43,10 @@ class TreeDetailSheet extends StatefulWidget {
   /// Edit form (owner only).
   final Future<TreeOffshootCount?> Function()? loadOffshoots;
 
+  /// Every offshoot count of the tree, for the owner and observer owner;
+  /// null hides the history.
+  final Future<TreeOffshootHistory> Function()? loadOffshootHistory;
+
   /// Saves the Edit form (owner and engineers); null hides the Edit button.
   final Future<void> Function(TreeEdit edit)? onEdit;
 
@@ -59,6 +64,8 @@ class _TreeDetailSheetState extends State<TreeDetailSheet> {
   late TreeGrade? _grade = widget.tree.grade;
   late DateTime? _gradeSetAt = widget.tree.gradeSetAt;
   late Future<TreeOffshootCount?>? _offshoots = widget.loadOffshoots?.call();
+  late Future<TreeOffshootHistory>? _offshootHistory =
+      widget.loadOffshootHistory?.call();
 
   Future<void> _openEdit() async {
     final onEdit = widget.onEdit;
@@ -95,6 +102,22 @@ class _TreeDetailSheetState extends State<TreeDetailSheet> {
         _offshoots = Future<TreeOffshootCount?>.value(
           TreeOffshootCount(count: count, countedAt: now),
         );
+        // Shown at once, before the server has it.
+        final history = _offshootHistory;
+        if (history != null) {
+          _offshootHistory = history
+              .catchError((Object _) => TreeOffshootHistory(
+                    const <TreeOffshootEntry>[],
+                  ))
+              .then((old) => TreeOffshootHistory(<TreeOffshootEntry>[
+                    TreeOffshootEntry(
+                      id: 'local-${now.microsecondsSinceEpoch}',
+                      count: count,
+                      countedAt: now,
+                    ),
+                    ...old.entries,
+                  ]));
+        }
       }
     });
     messenger?.showSnackBar(SnackBar(content: Text(l10n.treeEditSaved)));
@@ -158,6 +181,15 @@ class _TreeDetailSheetState extends State<TreeDetailSheet> {
                 offshoots: _offshoots,
                 onEdit: widget.onEdit == null ? null : _openEdit,
               ),
+              if (_offshootHistory case final history?) ...<Widget>[
+                const SizedBox(height: 12),
+                TreeOffshootHistorySection(
+                  history: history,
+                  onRetry: () => setState(() {
+                    _offshootHistory = widget.loadOffshootHistory?.call();
+                  }),
+                ),
+              ],
               if (widget.activeIssues.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 18),
                 _ActiveIssues(
@@ -167,7 +199,7 @@ class _TreeDetailSheetState extends State<TreeDetailSheet> {
               ],
               if (_history != null) ...<Widget>[
                 const SizedBox(height: 18),
-                _TreeIssueHistory(
+                TreeIssueHistory(
                   history: _history!,
                   onOpenIssue: widget.onOpenIssue,
                   onRetry: () => setState(_loadHistory),
@@ -345,6 +377,329 @@ class _OffshootsText extends StatelessWidget {
       },
     );
   }
+}
+
+/// Every offshoot count of a tree, newest first, with each one's change
+/// and where it came from; a small chart once there are three or more
+/// counts (offshoot and tree issue history plan, 2026-12-27). Owner and
+/// observer owner only.
+class TreeOffshootHistorySection extends StatefulWidget {
+  const TreeOffshootHistorySection({
+    required this.history,
+    required this.onRetry,
+    super.key,
+  });
+
+  final Future<TreeOffshootHistory> history;
+  final VoidCallback onRetry;
+
+  /// Lines shown before "Show all".
+  static const shownAtFirst = 4;
+
+  @override
+  State<TreeOffshootHistorySection> createState() =>
+      _TreeOffshootHistorySectionState();
+}
+
+class _TreeOffshootHistorySectionState
+    extends State<TreeOffshootHistorySection> {
+  bool _all = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    return Column(
+      key: const Key('tree-offshoot-history'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            Text(l10n.treeOffshootHistory, style: theme.textTheme.titleMedium),
+            const SizedBox(width: 6),
+            const Icon(Icons.lock_outline, size: 16, color: AppColors.muted),
+          ],
+        ),
+        const SizedBox(height: 6),
+        FutureBuilder<TreeOffshootHistory>(
+          future: widget.history,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(8),
+                  child: CircularProgressIndicator(),
+                ),
+              );
+            }
+            if (snapshot.hasError) {
+              return OutlinedButton.icon(
+                key: const Key('tree-offshoot-history-retry'),
+                onPressed: widget.onRetry,
+                icon: const Icon(Icons.refresh),
+                label: Text(l10n.treeOffshootHistoryLoadFailed),
+              );
+            }
+            final history = snapshot.data!;
+            if (history.isEmpty) {
+              return Text(
+                l10n.treeOffshootHistoryEmpty,
+                key: const Key('tree-offshoot-history-empty'),
+              );
+            }
+            final shown = _all
+                ? history.entries.length
+                : history.entries.length
+                    .clamp(0, TreeOffshootHistorySection.shownAtFirst);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                if (history.entries.length >= 3) ...<Widget>[
+                  OffshootChart(history: history),
+                  const SizedBox(height: 8),
+                ],
+                for (var i = 0; i < shown; i++)
+                  _OffshootEntryLine(
+                    entry: history.entries[i],
+                    change: history.changeAt(i),
+                    previousAt: i + 1 < history.entries.length
+                        ? history.entries[i + 1].countedAt
+                        : null,
+                  ),
+                if (shown < history.entries.length)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton(
+                      key: const Key('tree-offshoot-history-all'),
+                      onPressed: () => setState(() => _all = true),
+                      child: Text(
+                        l10n.treeOffshootShowAll(history.entries.length),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _OffshootEntryLine extends StatelessWidget {
+  const _OffshootEntryLine({
+    required this.entry,
+    required this.change,
+    required this.previousAt,
+  });
+
+  final TreeOffshootEntry entry;
+  final int? change;
+  final DateTime? previousAt;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final material = MaterialLocalizations.of(context);
+    final date = material.formatShortDate(entry.countedAt.toLocal());
+    final source = entry.fromInspection
+        ? (entry.sectionCode == null
+            ? l10n.treeOffshootFromInspectionNoSection
+            : l10n.treeOffshootFromInspection(entry.sectionCode!))
+        : l10n.treeOffshootFromEdit;
+    final by = entry.countedByName;
+    final change = this.change;
+    final previousAt = this.previousAt;
+    String? changeText;
+    if (change != null && previousAt != null) {
+      final since = material.formatShortDate(previousAt.toLocal());
+      changeText = change > 0
+          ? l10n.treeOffshootChangeUp(change, since)
+          : change < 0
+              ? l10n.treeOffshootChangeDown(-change, since)
+              : l10n.treeOffshootChangeNone(since);
+    }
+    final changeColor = change == null || change == 0
+        ? AppColors.muted
+        : change > 0
+            ? AppColors.green
+            : AppColors.issue;
+    return Semantics(
+      container: true,
+      label: <String>[
+        l10n.treeOffshootsLast(entry.count, date),
+        if (changeText != null) changeText,
+        source,
+        if (by != null) by,
+      ].join(', '),
+      excludeSemantics: true,
+      child: Padding(
+        key: Key('tree-offshoot-entry-${entry.id}'),
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            SizedBox(
+              width: 40,
+              child: Text(
+                '${entry.count}',
+                style: theme.textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Wrap(
+                    spacing: 8,
+                    children: <Widget>[
+                      Text(date, style: theme.textTheme.bodyMedium),
+                      if (changeText != null)
+                        Text(
+                          changeText,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: changeColor,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                    ],
+                  ),
+                  Text(
+                    by == null ? source : '$source · $by',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A tree's offshoot counts over time as a small line with a dot per count,
+/// oldest on the start side.
+class OffshootChart extends StatelessWidget {
+  const OffshootChart({required this.history, super.key});
+
+  final TreeOffshootHistory history;
+
+  @override
+  Widget build(BuildContext context) {
+    final points = history.chronological;
+    final material = MaterialLocalizations.of(context);
+    final theme = Theme.of(context);
+    return Semantics(
+      label: context.l10n.treeOffshootChartSemantics(
+        points.first.count,
+        points.last.count,
+      ),
+      child: Column(
+        key: const Key('tree-offshoot-chart'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          SizedBox(
+            height: 72,
+            child: CustomPaint(
+              painter: _OffshootChartPainter(
+                points: points,
+                textDirection: Directionality.of(context),
+                labelStyle: theme.textTheme.bodySmall ??
+                    const TextStyle(fontSize: 12),
+              ),
+            ),
+          ),
+          Row(
+            children: <Widget>[
+              Text(
+                material.formatShortDate(points.first.countedAt.toLocal()),
+                style: theme.textTheme.bodySmall,
+              ),
+              const Spacer(),
+              Text(
+                material.formatShortDate(points.last.countedAt.toLocal()),
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OffshootChartPainter extends CustomPainter {
+  _OffshootChartPainter({
+    required this.points,
+    required this.textDirection,
+    required this.labelStyle,
+  });
+
+  final List<TreeOffshootEntry> points;
+  final TextDirection textDirection;
+  final TextStyle labelStyle;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (points.isEmpty) return;
+    const top = 16.0;
+    const side = 10.0;
+    final start = points.first.countedAt.millisecondsSinceEpoch.toDouble();
+    final end = points.last.countedAt.millisecondsSinceEpoch.toDouble();
+    final span = end - start;
+    final maxCount =
+        points.map((p) => p.count).reduce((a, b) => a > b ? a : b);
+    final ceiling = maxCount == 0 ? 1 : maxCount;
+    final rtl = textDirection == TextDirection.rtl;
+    Offset at(int index) {
+      final entry = points[index];
+      final t = span == 0
+          ? (points.length == 1 ? 0.5 : index / (points.length - 1))
+          : (entry.countedAt.millisecondsSinceEpoch - start) / span;
+      final x = side + (rtl ? 1 - t : t) * (size.width - side * 2);
+      final y = top + (1 - entry.count / ceiling) * (size.height - top - 4);
+      return Offset(x, y);
+    }
+
+    final baseline = Paint()
+      ..color = AppColors.line
+      ..strokeWidth = 1;
+    canvas.drawLine(
+      Offset(0, size.height - 2),
+      Offset(size.width, size.height - 2),
+      baseline,
+    );
+    final line = Paint()
+      ..color = AppColors.green
+      ..strokeWidth = 2.5
+      ..style = PaintingStyle.stroke;
+    final path = Path()..moveTo(at(0).dx, at(0).dy);
+    for (var i = 1; i < points.length; i++) {
+      path.lineTo(at(i).dx, at(i).dy);
+    }
+    canvas.drawPath(path, line);
+    final dot = Paint()..color = AppColors.green;
+    for (var i = 0; i < points.length; i++) {
+      final point = at(i);
+      canvas.drawCircle(point, 4, dot);
+      final label = TextPainter(
+        text: TextSpan(text: '${points[i].count}', style: labelStyle),
+        textDirection: textDirection,
+      )..layout();
+      label.paint(
+        canvas,
+        Offset(point.dx - label.width / 2, point.dy - label.height - 3),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_OffshootChartPainter oldDelegate) =>
+      !identical(oldDelegate.points, points) ||
+      oldDelegate.textDirection != textDirection;
 }
 
 /// The five grades as palm pictures with their names under them, very weak
@@ -776,8 +1131,11 @@ class _ActiveIssues extends StatelessWidget {
       );
 }
 
-class _TreeIssueHistory extends StatelessWidget {
-  const _TreeIssueHistory({
+/// A tree's resolved and dismissed issues, newest first; on the map's tree
+/// sheet and the tree page a QR code opens.
+class TreeIssueHistory extends StatelessWidget {
+  const TreeIssueHistory({
+    super.key,
     required this.history,
     required this.onOpenIssue,
     required this.onRetry,

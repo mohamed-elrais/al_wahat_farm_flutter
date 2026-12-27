@@ -89,9 +89,14 @@ class _Grades implements TreeRecordRepository {
     required String treeId,
     required int count,
     DateTime? countedAt,
+    String? sessionId,
     String? opId,
-  }) async =>
-      offshoots.add('$treeId $count');
+  }) async {
+    offshoots.add('$treeId $count');
+    offshootSessions.add(sessionId);
+  }
+
+  final List<String?> offshootSessions = <String?>[];
 
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
@@ -825,6 +830,8 @@ void main() {
     await tester.tap(find.byKey(const Key('inspection-save-next')));
     await tester.pumpAndSettle();
     expect(records.offshoots, <String>['${tree.treeId} 2']);
+    // The count names its inspection, like the grade does.
+    expect(records.offshootSessions, <String?>['session']);
     expect(records.grades, isEmpty);
     expect(repository.saved[station]!.every((r) => r.noNewIssueFound), isTrue);
   });

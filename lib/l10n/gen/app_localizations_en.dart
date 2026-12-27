@@ -4332,4 +4332,74 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tasksOverdueBadge => 'Overdue';
+
+  @override
+  String get treeOffshootHistory => 'Offshoot history';
+
+  @override
+  String get treeOffshootHistoryEmpty => 'No counts yet.';
+
+  @override
+  String get treeOffshootHistoryLoadFailed => 'Could not load offshoot history. Retry';
+
+  @override
+  String treeOffshootChangeUp(int change, String date) {
+    return '+$change since $date';
+  }
+
+  @override
+  String treeOffshootChangeDown(int change, String date) {
+    return '−$change since $date';
+  }
+
+  @override
+  String treeOffshootChangeNone(String date) {
+    return 'No change since $date';
+  }
+
+  @override
+  String treeOffshootFromInspection(String section) {
+    return 'Inspection of section $section';
+  }
+
+  @override
+  String get treeOffshootFromInspectionNoSection => 'Inspection';
+
+  @override
+  String get treeOffshootFromEdit => 'Edit form';
+
+  @override
+  String treeOffshootShowAll(int count) {
+    return 'Show all ($count)';
+  }
+
+  @override
+  String treeOffshootChartSemantics(int first, int last) {
+    return 'Offshoot counts over time, from $first to $last';
+  }
+
+  @override
+  String get mapFilterPastIssuesOnly => 'Had an issue before, none open now';
+
+  @override
+  String get issuesHistoryByIssue => 'By issue';
+
+  @override
+  String get issuesHistoryByTree => 'By tree';
+
+  @override
+  String issuesTreePastCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count past issues',
+      one: '1 past issue',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String issuesTreeLastClosed(String type, String date) {
+    return 'Last: $type, closed $date';
+  }
 }

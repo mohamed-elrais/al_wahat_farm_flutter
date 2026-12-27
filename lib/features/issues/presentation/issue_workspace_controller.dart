@@ -140,6 +140,15 @@ class IssueWorkspaceController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// History shown one line per tree instead of per issue.
+  bool historyByTree = false;
+
+  void setHistoryByTree(bool value) {
+    if (historyByTree == value) return;
+    historyByTree = value;
+    notifyListeners();
+  }
+
   void setView(IssueWorkspaceView value) {
     view = value;
     issueStatusFilter = null;

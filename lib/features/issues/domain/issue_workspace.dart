@@ -473,6 +473,43 @@ class IssueSummaryFilter {
 
 enum IssueWorkspaceView { active, history }
 
+/// A tree in the issue history's "By tree" view: its closed issues, newest
+/// closed first.
+class PastIssueTree {
+  PastIssueTree._(this.treeId, this.treeCode, this.issues);
+
+  /// One per tree, in the order of each tree's latest closed issue.
+  static List<PastIssueTree> group(Iterable<TreeIssueSummary> issues) {
+    final byTree = <String, List<TreeIssueSummary>>{};
+    for (final issue in issues) {
+      byTree.putIfAbsent(issue.treeId, () => <TreeIssueSummary>[]).add(issue);
+    }
+    DateTime closed(TreeIssueSummary issue) =>
+        issue.closedAt ?? issue.reportedAt;
+    final trees = <PastIssueTree>[
+      for (final entry in byTree.entries)
+        PastIssueTree._(
+          entry.key,
+          entry.value.first.treeCode,
+          List<TreeIssueSummary>.unmodifiable(
+            entry.value.toList()
+              ..sort((a, b) => closed(b).compareTo(closed(a))),
+          ),
+        ),
+    ]..sort((a, b) => closed(b.last).compareTo(closed(a.last)));
+    return List<PastIssueTree>.unmodifiable(trees);
+  }
+
+  final String treeId;
+  final String treeCode;
+
+  /// Newest closed first.
+  final List<TreeIssueSummary> issues;
+
+  int get count => issues.length;
+  TreeIssueSummary get last => issues.first;
+}
+
 enum IssueAssignmentFilter { all, assigned, unassigned }
 
 enum IssueSource {

@@ -197,6 +197,7 @@ class _AuthenticatedGateState extends State<AuthenticatedGate> {
         inner: treeRecordBase,
         outbox: services.outbox,
         syncEngine: syncEngine,
+        cache: store,
       );
     } else {
       _taskRepository = base;

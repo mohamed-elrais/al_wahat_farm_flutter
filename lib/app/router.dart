@@ -104,6 +104,7 @@ GoRouter createRouter(AppConfig config) {
                           .where((mode) =>
                               mode.name == state.uri.queryParameters['color'])
                           .firstOrNull,
+                  linkPastIssues: state.uri.queryParameters['past'] == '1',
                 ),
                 routes: <RouteBase>[
                   GoRoute(

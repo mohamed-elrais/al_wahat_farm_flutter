@@ -17,7 +17,7 @@ Nothing can be deleted through it.
 | `functions/mcp.js` | Pages Function for `POST /mcp` |
 | `functions/.well-known/oauth-protected-resource/mcp.js` (and `index.js`) | Protected resource metadata (RFC 9728) |
 | `server/mcp.mjs` | Token check, rate limit, audit log, MCP transport |
-| `server/mcp_tools.mjs` | The 52 tools (17 read, 35 write) |
+| `server/mcp_tools.mjs` | The 53 tools (18 read, 35 write) |
 | `server/inspection_route.mjs` | Port of `InspectionRoutePlanner` (route version 3) for `create_section_inspection`; keep it in step with the Dart planner |
 | `server/*.test.mjs` | `npm run test:server` |
 | `web/oauth/consent/` | Consent page (static, supabase-js); `config.js` is written by `tool/build_web.sh` |
@@ -54,7 +54,8 @@ instead.
 ## Tools
 
 Reads: `list_farms` (with your role and the people you can assign),
-`list_sections`, `find_tree`, `get_tree_offshoots`, `get_tree_photos`,
+`list_sections`, `find_tree`, `get_tree_offshoots`,
+`get_tree_offshoot_history`, `get_tree_photos`,
 `list_tree_issues`, `get_tree_issue`, `list_tasks`, `get_task`,
 `list_inventory`, `check_plan_inventory`, `get_operations_calendar`,
 `list_operation_plans`, `get_owner_dashboard`, `list_inspections`,
