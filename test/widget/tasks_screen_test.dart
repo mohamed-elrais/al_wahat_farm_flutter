@@ -212,7 +212,7 @@ void main() {
     expect(find.byKey(const Key('open-review-queue-button')), findsNothing);
   });
 
-  testWidgets('switches views and initially selects today', (tester) async {
+  testWidgets('switches views and opens on every open task', (tester) async {
     final store = InMemoryTaskStore();
     final repository = _manager(store);
     await repository.create(
@@ -245,14 +245,15 @@ void main() {
       now: DateTime(2026, 7, 13),
     );
 
-    expect(find.byKey(const Key('tasks-today-filter')), findsOneWidget);
+    expect(find.byKey(const Key('tasks-status-new')), findsOneWidget);
     expect(find.byKey(const Key('tasks-calendar-grid')), findsNothing);
+    expect(find.text('Today task'), findsOneWidget);
+    expect(find.text('Tomorrow task'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('tasks-calendar-view')));
     await tester.pump();
 
     expect(find.byKey(const Key('tasks-calendar-grid')), findsOneWidget);
-    expect(find.byKey(const Key('tasks-today-filter')), findsNothing);
     final today = tester.widget<Semantics>(
       find.byKey(const Key('tasks-calendar-day-2026-07-13')),
     );
@@ -260,23 +261,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('tasks-list-view')));
     await tester.pump();
-    expect(find.byKey(const Key('tasks-today-filter')), findsOneWidget);
     expect(find.text('Today task'), findsOneWidget);
-    expect(find.text('Tomorrow task'), findsNothing);
-
-    await tester.tap(find.byKey(const Key('tasks-all-filter')));
-    await tester.pump();
-    expect(find.text('Tomorrow task'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('tasks-calendar-view')));
-    await tester.pump();
-    await tester.tap(find.byKey(const Key('tasks-list-view')));
-    await tester.pump();
-    expect(
-      tester
-          .widget<ChoiceChip>(find.byKey(const Key('tasks-all-filter')))
-          .selected,
-      isTrue,
-    );
     expect(find.text('Tomorrow task'), findsOneWidget);
   });
 
@@ -374,6 +359,12 @@ void main() {
       contains('2 tasks'),
     );
 
+    // The status and filter rows sit above the calendar; bring the day
+    // into view first, as a person scrolling the page would.
+    await tester.ensureVisible(
+      find.byKey(const Key('tasks-calendar-day-2026-07-15')),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(
       find.byKey(const Key('tasks-calendar-day-2026-07-15')),
     );

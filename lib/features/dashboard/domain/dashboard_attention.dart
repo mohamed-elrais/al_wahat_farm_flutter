@@ -69,7 +69,8 @@ List<AttentionItem> attentionItems(OwnerDashboard dashboard) {
           count: a.tasksToReview, route: '/tasks/reviews'),
     if (a.overdueTasks > 0)
       AttentionItem(AttentionKind.overdueTasks,
-          count: a.overdueTasks, route: '/tasks?focus=overdue'),
+          count: a.overdueTasks,
+          route: '/tasks?status=new,in_progress&date=overdue'),
     if (notStarted.isNotEmpty)
       AttentionItem(
         AttentionKind.notStarted,
@@ -95,10 +96,11 @@ List<AttentionItem> attentionItems(OwnerDashboard dashboard) {
           count: a.issuesToConfirm, route: issues('status=in_review')),
     if (a.unassignedTasks > 0)
       AttentionItem(AttentionKind.unassignedTasks,
-          count: a.unassignedTasks, route: '/tasks?focus=unassigned'),
+          count: a.unassignedTasks,
+          route: '/tasks?status=new,in_progress&person=none'),
     if (a.stuckTasks > 0)
       AttentionItem(AttentionKind.stuckTasks,
-          count: a.stuckTasks, route: '/tasks?focus=in_progress'),
+          count: a.stuckTasks, route: '/tasks?status=in_progress'),
     if (a.issuesWithoutTask > 0)
       AttentionItem(AttentionKind.issuesWithoutTask,
           count: a.issuesWithoutTask, route: issues('status=open&assigned=no')),

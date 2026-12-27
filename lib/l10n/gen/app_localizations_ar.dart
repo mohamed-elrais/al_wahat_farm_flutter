@@ -4346,4 +4346,95 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get taskWeedStop => 'إيقاف المتابعة';
+
+  @override
+  String get tasksStatusNew => 'جديدة';
+
+  @override
+  String get tasksStatusInProgress => 'قيد التنفيذ';
+
+  @override
+  String get tasksStatusReview => 'بانتظار المراجعة';
+
+  @override
+  String get tasksStatusDone => 'منتهية';
+
+  @override
+  String get tasksStatusCancelled => 'ملغاة';
+
+  @override
+  String tasksStatusChip(String label, int count) {
+    return '$label $count';
+  }
+
+  @override
+  String get tasksFiltersButton => 'تصفية';
+
+  @override
+  String tasksFiltersButtonCount(int count) {
+    return 'تصفية ($count)';
+  }
+
+  @override
+  String get tasksFiltersTitle => 'تصفية المهام';
+
+  @override
+  String get tasksFilterDate => 'التاريخ';
+
+  @override
+  String get tasksDateAny => 'أي تاريخ';
+
+  @override
+  String get tasksDateOverdue => 'متأخرة';
+
+  @override
+  String get tasksDateToday => 'اليوم';
+
+  @override
+  String get tasksDateWeek => 'الأيام السبعة القادمة';
+
+  @override
+  String get tasksDateNone => 'بدون تاريخ';
+
+  @override
+  String get tasksFilterPerson => 'الشخص';
+
+  @override
+  String get tasksPersonAnyone => 'أي شخص';
+
+  @override
+  String get tasksPersonMe => 'أنا';
+
+  @override
+  String get tasksPersonNobody => 'بدون مسؤول';
+
+  @override
+  String get tasksFilterSection => 'القسم';
+
+  @override
+  String get tasksSectionAll => 'كل الأقسام';
+
+  @override
+  String get tasksFilterType => 'النوع';
+
+  @override
+  String get tasksFilterPriority => 'الأولوية';
+
+  @override
+  String get tasksFiltersApply => 'عرض المهام';
+
+  @override
+  String get tasksFiltersReset => 'إعادة ضبط';
+
+  @override
+  String get tasksFilterClearAll => 'مسح الكل';
+
+  @override
+  String get tasksShareLink => 'نسخ الرابط';
+
+  @override
+  String get tasksLinkCopied => 'تم نسخ الرابط';
+
+  @override
+  String get tasksOverdueBadge => 'متأخرة';
 }

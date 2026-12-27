@@ -4241,4 +4241,95 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get taskWeedStop => 'Stop follow-ups';
+
+  @override
+  String get tasksStatusNew => 'New';
+
+  @override
+  String get tasksStatusInProgress => 'In progress';
+
+  @override
+  String get tasksStatusReview => 'Waiting for review';
+
+  @override
+  String get tasksStatusDone => 'Done';
+
+  @override
+  String get tasksStatusCancelled => 'Cancelled';
+
+  @override
+  String tasksStatusChip(String label, int count) {
+    return '$label $count';
+  }
+
+  @override
+  String get tasksFiltersButton => 'Filters';
+
+  @override
+  String tasksFiltersButtonCount(int count) {
+    return 'Filters ($count)';
+  }
+
+  @override
+  String get tasksFiltersTitle => 'Filter tasks';
+
+  @override
+  String get tasksFilterDate => 'Date';
+
+  @override
+  String get tasksDateAny => 'Any date';
+
+  @override
+  String get tasksDateOverdue => 'Overdue';
+
+  @override
+  String get tasksDateToday => 'Today';
+
+  @override
+  String get tasksDateWeek => 'Next 7 days';
+
+  @override
+  String get tasksDateNone => 'No date';
+
+  @override
+  String get tasksFilterPerson => 'Person';
+
+  @override
+  String get tasksPersonAnyone => 'Anyone';
+
+  @override
+  String get tasksPersonMe => 'Me';
+
+  @override
+  String get tasksPersonNobody => 'Nobody assigned';
+
+  @override
+  String get tasksFilterSection => 'Section';
+
+  @override
+  String get tasksSectionAll => 'Every section';
+
+  @override
+  String get tasksFilterType => 'Type';
+
+  @override
+  String get tasksFilterPriority => 'Priority';
+
+  @override
+  String get tasksFiltersApply => 'Show tasks';
+
+  @override
+  String get tasksFiltersReset => 'Reset';
+
+  @override
+  String get tasksFilterClearAll => 'Clear all';
+
+  @override
+  String get tasksShareLink => 'Copy link';
+
+  @override
+  String get tasksLinkCopied => 'Link copied';
+
+  @override
+  String get tasksOverdueBadge => 'Overdue';
 }

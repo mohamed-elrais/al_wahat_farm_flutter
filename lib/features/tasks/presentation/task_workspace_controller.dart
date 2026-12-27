@@ -3,32 +3,11 @@ import 'package:al_wahat_farm_flutter/core/errors/operation_failure.dart';
 import 'package:al_wahat_farm_flutter/core/l10n/l10n.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/data/task_repository.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/domain/farm_task.dart';
+import 'package:al_wahat_farm_flutter/features/tasks/domain/task_filter.dart';
 import 'package:al_wahat_farm_flutter/features/sync/domain/sync_engine.dart';
 import 'package:flutter/widgets.dart';
 
 enum TaskWorkspaceStatus { idle, loading, ready, failure }
-
-/// The task lists the owner dashboard links to (`/tasks?focus=`).
-enum TaskFocus {
-  overdue,
-  review,
-  unassigned,
-  inProgress;
-
-  String get wireValue => switch (this) {
-        overdue => 'overdue',
-        review => 'review',
-        unassigned => 'unassigned',
-        inProgress => 'in_progress',
-      };
-
-  static TaskFocus? tryParse(String? value) {
-    for (final focus in values) {
-      if (focus.wireValue == value) return focus;
-    }
-    return null;
-  }
-}
 
 /// Still to be done by someone: not finished, waiting for review or
 /// cancelled. Matches the dashboard's "open".
@@ -122,9 +101,9 @@ class TaskWorkspaceController extends ChangeNotifier {
     }
   }
 
-  List<FarmTask> tasksForDay(DateTime day) {
+  List<FarmTask> tasksForDay(DateTime day, {Iterable<FarmTask>? tasks}) {
     final target = _dateOnly(day);
-    return _snapshot.tasks
+    return (tasks ?? _snapshot.tasks)
         .where((task) => _effectiveTaskDate(task) == target)
         .toList(growable: false);
   }
@@ -132,9 +111,12 @@ class TaskWorkspaceController extends ChangeNotifier {
   /// Compact date-to-count index used by the Tasks calendar. Scheduled dates
   /// take precedence over due dates through [_effectiveTaskDate], matching
   /// [tasksForDay] exactly.
-  Map<DateTime, int> taskCountsForMonth(DateTime month) {
+  Map<DateTime, int> taskCountsForMonth(
+    DateTime month, {
+    Iterable<FarmTask>? tasks,
+  }) {
     final counts = <DateTime, int>{};
-    for (final task in _snapshot.tasks) {
+    for (final task in tasks ?? _snapshot.tasks) {
       final date = _effectiveTaskDate(task);
       if (date == null ||
           date.year != month.year ||
@@ -146,39 +128,117 @@ class TaskWorkspaceController extends ChangeNotifier {
     return Map<DateTime, int>.unmodifiable(counts);
   }
 
-  /// Tasks for a dashboard link: [focus] narrows to one kind, [personId] to
-  /// one person's open work and today's tasks. Newest date first.
-  List<FarmTask> tasksMatching({
+  /// Tasks that pass [filter]: everything but the status, unless
+  /// [ignoreStatus], and everything but the date, unless [ignoreDate] (the
+  /// calendar picks its own day). [myProfileId] resolves `person=me`;
+  /// [sectionOf] finds a task's section, also through its tree or zone.
+  ///
+  /// Order: when any open status is chosen, overdue first (oldest at the
+  /// top), then today, then upcoming, then undated. A list of closed tasks
+  /// only (Done, Cancelled) shows the newest first.
+  List<FarmTask> tasksFor(
+    TaskFilter filter, {
     required DateTime today,
-    TaskFocus? focus,
-    String? personId,
+    String? myProfileId,
+    String? Function(FarmTask task)? sectionOf,
+    bool ignoreDate = false,
   }) {
     final day = _dateOnly(today);
-    final matches = _snapshot.tasks.where((task) {
-      final date = _effectiveTaskDate(task);
-      final open = isOpenTask(task);
-      final focusMatch = switch (focus) {
-        null => true,
-        TaskFocus.overdue => open && date != null && date.isBefore(day),
-        TaskFocus.review => task.status == TaskStatus.needsEngineerReview,
-        TaskFocus.unassigned => open && task.assigneeIds.isEmpty,
-        TaskFocus.inProgress => task.status == TaskStatus.inProgress,
-      };
-      final personMatch = personId == null ||
-          (task.assigneeIds.contains(personId) &&
-              (open || date == day) &&
-              task.status != TaskStatus.cancelled);
-      return focusMatch && personMatch;
-    }).toList();
+    final matches = _snapshot.tasks
+        .where((task) =>
+            filter.statuses.contains(TaskStatusGroup.of(task.status)) &&
+            _matchesOthers(task, filter,
+                day: day,
+                myProfileId: myProfileId,
+                sectionOf: sectionOf,
+                ignoreDate: ignoreDate))
+        .toList();
+    final closedOnly = filter.statuses.every((group) =>
+        group == TaskStatusGroup.done || group == TaskStatusGroup.cancelled);
     matches.sort((a, b) {
       final left = _effectiveTaskDate(a);
       final right = _effectiveTaskDate(b);
       if (left == null || right == null) {
         return left == null ? (right == null ? 0 : 1) : -1;
       }
-      return right.compareTo(left);
+      return closedOnly ? right.compareTo(left) : left.compareTo(right);
     });
     return List<FarmTask>.unmodifiable(matches);
+  }
+
+  /// How many tasks each status choice holds under the other filters.
+  Map<TaskStatusGroup, int> statusCounts(
+    TaskFilter filter, {
+    required DateTime today,
+    String? myProfileId,
+    String? Function(FarmTask task)? sectionOf,
+    bool ignoreDate = false,
+  }) {
+    final day = _dateOnly(today);
+    final counts = <TaskStatusGroup, int>{
+      for (final group in TaskStatusGroup.values) group: 0,
+    };
+    for (final task in _snapshot.tasks) {
+      if (!_matchesOthers(task, filter,
+          day: day,
+          myProfileId: myProfileId,
+          sectionOf: sectionOf,
+          ignoreDate: ignoreDate)) {
+        continue;
+      }
+      counts.update(TaskStatusGroup.of(task.status), (count) => count + 1);
+    }
+    return Map<TaskStatusGroup, int>.unmodifiable(counts);
+  }
+
+  bool _matchesOthers(
+    FarmTask task,
+    TaskFilter filter, {
+    required DateTime day,
+    required String? myProfileId,
+    required String? Function(FarmTask task)? sectionOf,
+    required bool ignoreDate,
+  }) {
+    final date = _effectiveTaskDate(task);
+    final dateMatch = ignoreDate ||
+        switch (filter.date) {
+          null => true,
+          TaskDateFilter.overdue =>
+            isOpenTask(task) && date != null && date.isBefore(day),
+          TaskDateFilter.today => date == day,
+          TaskDateFilter.week => date != null &&
+              !date.isBefore(day) &&
+              date.isBefore(day.add(const Duration(days: 7))),
+          TaskDateFilter.none => date == null,
+        };
+    if (!dateMatch) return false;
+    final person = filter.person;
+    final personMatch = switch (person) {
+      null => true,
+      TaskFilter.nobody => task.assigneeIds.isEmpty,
+      TaskFilter.me =>
+        myProfileId != null && task.assigneeIds.contains(myProfileId),
+      _ => task.assigneeIds.contains(person),
+    };
+    if (!personMatch) return false;
+    if (filter.sectionId != null &&
+        (sectionOf ?? (task) => task.sectionId)(task) != filter.sectionId) {
+      return false;
+    }
+    if (filter.types.isNotEmpty && !filter.types.contains(task.type)) {
+      return false;
+    }
+    if (filter.priorities.isNotEmpty &&
+        !filter.priorities.contains(task.priority)) {
+      return false;
+    }
+    return true;
+  }
+
+  /// Whether [task] is still open and dated before [today].
+  bool isOverdue(FarmTask task, DateTime today) {
+    final date = _effectiveTaskDate(task);
+    return isOpenTask(task) && date != null && date.isBefore(_dateOnly(today));
   }
 
   FarmTask? taskById(String id) {
