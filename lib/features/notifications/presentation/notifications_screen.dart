@@ -136,8 +136,11 @@ class _NotificationTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final note =
-        item.kind == NotificationKind.taskReturned ? item.text('note') : null;
+    final note = switch (item.kind) {
+      NotificationKind.taskReturned => item.text('note'),
+      NotificationKind.taskCancelled => item.text('reason'),
+      _ => null,
+    };
     return InkWell(
       key: Key('notification-${item.id}'),
       onTap: onTap,
@@ -198,6 +201,8 @@ String notificationLine(AppLocalizations l10n, AppNotification item) {
   return switch (item.kind) {
     NotificationKind.taskAssigned => l10n.notifTaskAssigned(title),
     NotificationKind.taskReturned => l10n.notifTaskReturned(title),
+    NotificationKind.taskCancelled => l10n.notifTaskCancelled(title),
+    NotificationKind.taskRestored => l10n.notifTaskRestored(title),
     NotificationKind.taskNeedsReview => l10n.notifTaskNeedsReview(title),
     NotificationKind.taskReminder => l10n.notifTaskReminder(title),
     NotificationKind.issueReported => l10n.notifIssueReported(
@@ -257,6 +262,8 @@ OptionVisual notificationVisual(AppNotification item) {
   return switch (item.kind) {
     NotificationKind.taskAssigned => task(),
     NotificationKind.taskReturned => task(Icons.undo),
+    NotificationKind.taskCancelled => task(Icons.block),
+    NotificationKind.taskRestored => task(Icons.restore),
     NotificationKind.taskNeedsReview => task(Icons.rate_review),
     NotificationKind.taskReminder => task(Icons.alarm),
     NotificationKind.issueReported => _issueType(item)?.visual ??
