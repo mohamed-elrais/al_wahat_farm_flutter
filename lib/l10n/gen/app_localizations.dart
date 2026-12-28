@@ -7616,6 +7616,180 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Last: {type}, closed {date}'**
   String issuesTreeLastClosed(String type, String date);
+
+  /// No description provided for @speechTestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech check'**
+  String get speechTestTitle;
+
+  /// No description provided for @speechTestIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Checks what this phone hears in Egyptian Arabic before the voice assistant goes live. Pick a word, let the worker hear it, then tap the microphone while they say it. Nothing is saved or sent to the farm.'**
+  String get speechTestIntro;
+
+  /// No description provided for @speechTestRecognitionYes.
+  ///
+  /// In en, this message translates to:
+  /// **'This browser can turn speech into text.'**
+  String get speechTestRecognitionYes;
+
+  /// No description provided for @speechTestRecognitionNo.
+  ///
+  /// In en, this message translates to:
+  /// **'This browser can\'t turn speech into text. Use Chrome on Android.'**
+  String get speechTestRecognitionNo;
+
+  /// No description provided for @speechTestSynthesisNo.
+  ///
+  /// In en, this message translates to:
+  /// **'This browser can\'t speak text.'**
+  String get speechTestSynthesisNo;
+
+  /// No description provided for @speechTestVoicesLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for Arabic voices…'**
+  String get speechTestVoicesLoading;
+
+  /// No description provided for @speechTestNoArabicVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'No Arabic voice on this phone. Install Arabic in Google\'s text-to-speech settings.'**
+  String get speechTestNoArabicVoice;
+
+  /// No description provided for @speechTestArabicVoices.
+  ///
+  /// In en, this message translates to:
+  /// **'Arabic voices: {names}'**
+  String speechTestArabicVoices(String names);
+
+  /// No description provided for @speechTestVoices.
+  ///
+  /// In en, this message translates to:
+  /// **'Arabic voices'**
+  String get speechTestVoices;
+
+  /// No description provided for @speechTestPickWord.
+  ///
+  /// In en, this message translates to:
+  /// **'Word to test'**
+  String get speechTestPickWord;
+
+  /// No description provided for @speechTestFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Free speech'**
+  String get speechTestFree;
+
+  /// No description provided for @speechTestListen.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen'**
+  String get speechTestListen;
+
+  /// No description provided for @speechTestStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop listening'**
+  String get speechTestStop;
+
+  /// No description provided for @speechTestListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening… speak now'**
+  String get speechTestListening;
+
+  /// No description provided for @speechTestTap.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the microphone and speak'**
+  String get speechTestTap;
+
+  /// No description provided for @speechTestSpeakBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Say what was heard out loud'**
+  String get speechTestSpeakBack;
+
+  /// No description provided for @speechTestSayAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Say it again'**
+  String get speechTestSayAgain;
+
+  /// No description provided for @speechTestRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Heard right: {word}'**
+  String speechTestRight(String word);
+
+  /// No description provided for @speechTestWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Not heard as {word}'**
+  String speechTestWrong(String word);
+
+  /// No description provided for @speechTestTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Right {right} of {tries}'**
+  String speechTestTotal(int right, int tries);
+
+  /// No description provided for @speechTestCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy results'**
+  String get speechTestCopy;
+
+  /// No description provided for @speechTestCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Results copied'**
+  String get speechTestCopied;
+
+  /// No description provided for @speechTestReportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech check results'**
+  String get speechTestReportTitle;
+
+  /// No description provided for @speechTestErrorMic.
+  ///
+  /// In en, this message translates to:
+  /// **'The microphone is blocked. Allow it for this app in Chrome\'s site settings.'**
+  String get speechTestErrorMic;
+
+  /// No description provided for @speechTestErrorNoSpeech.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was heard. Try again, closer to the phone.'**
+  String get speechTestErrorNoSpeech;
+
+  /// No description provided for @speechTestErrorNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech needs internet. Check the connection.'**
+  String get speechTestErrorNetwork;
+
+  /// No description provided for @speechTestErrorAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'The microphone couldn\'t be used.'**
+  String get speechTestErrorAudio;
+
+  /// No description provided for @speechTestErrorLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone doesn\'t offer Egyptian Arabic speech.'**
+  String get speechTestErrorLanguage;
+
+  /// No description provided for @speechTestErrorOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech stopped ({code}).'**
+  String speechTestErrorOther(String code);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
