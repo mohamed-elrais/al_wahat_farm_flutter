@@ -34,6 +34,7 @@ import 'package:al_wahat_farm_flutter/features/tasks/presentation/task_create_sc
 import 'package:al_wahat_farm_flutter/features/tasks/presentation/task_detail_screen.dart';
 import 'package:al_wahat_farm_flutter/features/trees/presentation/tree_detail_screen.dart';
 import 'package:al_wahat_farm_flutter/features/trees/presentation/tree_link_screen.dart';
+import 'package:al_wahat_farm_flutter/features/voice/presentation/assistant_screen.dart';
 import 'package:al_wahat_farm_flutter/features/voice/presentation/speech_test_screen.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/app_shell.dart';
 import 'package:flutter/material.dart';
@@ -213,6 +214,10 @@ GoRouter createRouter(AppConfig config) {
                   GoRoute(
                     path: 'speech-test',
                     builder: (_, __) => const SpeechTestScreen(),
+                  ),
+                  GoRoute(
+                    path: 'assistant',
+                    builder: (_, __) => const AssistantScreen(),
                   ),
                   GoRoute(
                     path: 'notifications',
