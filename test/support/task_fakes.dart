@@ -51,6 +51,14 @@ class FakeTaskRepository implements TaskRepository {
   final InMemoryTaskStore store;
   final String viewerProfileId;
   final bool canManage;
+
+  /// The farm's owner: may delete and restore (the engineer only cancels).
+  bool isOwner = false;
+  final Map<String, TaskStatus> _cancelledFrom = <String, TaskStatus>{};
+  int cancelCalls = 0;
+  int deleteCalls = 0;
+  int restoreCalls = 0;
+  String? lastReason;
   Object? listFailure;
   Object? detailFailure;
   Object? addPhotoFailureAfterCommit;
@@ -70,6 +78,7 @@ class FakeTaskRepository implements TaskRepository {
     if (listFailure != null) throw listFailure!;
     final result = store.tasks.values.where((task) {
       if (task.farmId != farmId) return false;
+      if (task.isDeleted && !isOwner) return false;
       if (canManage) return true;
       return _isAssigned(task.id, viewerProfileId) && !task.status.isClosed;
     }).toList(growable: false)
@@ -81,6 +90,12 @@ class FakeTaskRepository implements TaskRepository {
   Future<TaskDetails> loadDetails(String taskId) async {
     if (detailFailure != null) throw detailFailure!;
     final task = store.tasks[taskId];
+    if (task != null && task.isDeleted && !isOwner) {
+      throw const OperationFailure(
+        OperationFailureKind.notFound,
+        'The task or related farm record could not be found.',
+      );
+    }
     if (task == null || (!canManage && !_isAssigned(taskId, viewerProfileId))) {
       throw const OperationFailure(
         OperationFailureKind.authorization,
@@ -383,6 +398,122 @@ class FakeTaskRepository implements TaskRepository {
     return task;
   }
 
+  @override
+  Future<int> cancel(List<String> taskIds, {required String reason}) async {
+    _requireManager();
+    cancelCalls++;
+    lastReason = reason;
+    for (final id in taskIds) {
+      final task = _task(id);
+      if (!task.status.canCancel || task.isDeleted) {
+        throw const OperationFailure(
+          OperationFailureKind.invalidInput,
+          'Only tasks that are not done can be cancelled',
+        );
+      }
+    }
+    for (final id in taskIds) {
+      _cancelOne(id, reason);
+    }
+    return taskIds.length;
+  }
+
+  @override
+  Future<int> delete(List<String> taskIds, {required String reason}) async {
+    if (!isOwner) {
+      throw const OperationFailure(
+        OperationFailureKind.authorization,
+        'Only the owner can delete tasks',
+      );
+    }
+    deleteCalls++;
+    lastReason = reason;
+    for (final id in taskIds) {
+      final task = _task(id);
+      if (task.isDeleted ||
+          !(task.status.canCancel || task.status == TaskStatus.cancelled)) {
+        throw const OperationFailure(
+          OperationFailureKind.invalidInput,
+          'This task cannot be deleted',
+        );
+      }
+    }
+    for (final id in taskIds) {
+      if (_task(id).status != TaskStatus.cancelled) _cancelOne(id, reason);
+      final task = _task(id);
+      store.tasks[id] = _withRemoval(
+        task,
+        status: TaskStatus.cancelled,
+        cancelledByProfileId: task.cancelledByProfileId,
+        cancelledAt: task.cancelledAt,
+        cancellationReason: task.cancellationReason,
+        deletedAt: store.now,
+        deletedByProfileId: viewerProfileId,
+        deletionReason: reason,
+      );
+      store.activity[id]!.add(_activity(
+        taskId: id,
+        action: TaskActivityAction.cancelled,
+        oldStatus: TaskStatus.cancelled,
+        newStatus: TaskStatus.cancelled,
+        note: reason,
+        metadata: const <String, Object?>{'event': 'deleted'},
+      ));
+    }
+    return taskIds.length;
+  }
+
+  @override
+  Future<TaskRestoreResult> restore(String taskId) async {
+    _requireManager();
+    restoreCalls++;
+    final task = _task(taskId);
+    if (task.status != TaskStatus.cancelled) {
+      throw const OperationFailure(
+        OperationFailureKind.invalidInput,
+        'Only a cancelled task can be restored',
+      );
+    }
+    if (!isOwner &&
+        (task.isDeleted || task.cancelledByProfileId != viewerProfileId)) {
+      throw const OperationFailure(
+        OperationFailureKind.authorization,
+        'Only the owner can restore this task',
+      );
+    }
+    final status = _cancelledFrom.remove(taskId) ?? TaskStatus.assigned;
+    store.tasks[taskId] = _withRemoval(task, status: status);
+    store.activity[taskId]!.add(_activity(
+      taskId: taskId,
+      action: TaskActivityAction.commented,
+      oldStatus: TaskStatus.cancelled,
+      newStatus: status,
+      note: 'Task restored',
+      metadata: const <String, Object?>{'event': 'restored'},
+    ));
+    return TaskRestoreResult(status: status);
+  }
+
+  void _cancelOne(String id, String reason) {
+    final task = _task(id);
+    _cancelledFrom[id] = task.status;
+    store.tasks[id] = _withRemoval(
+      task,
+      status: TaskStatus.cancelled,
+      cancelledByProfileId: viewerProfileId,
+      cancelledAt: store.now,
+      cancellationReason: reason,
+    );
+    store.activity[id]!.add(_activity(
+      taskId: id,
+      action: TaskActivityAction.cancelled,
+      oldStatus: task.status,
+      newStatus: TaskStatus.cancelled,
+      note: reason,
+      metadata: const <String, Object?>{'event': 'cancelled'},
+    ));
+  }
+
   TaskActivity _activity({
     required String taskId,
     required TaskActivityAction action,
@@ -478,8 +609,56 @@ FarmTask _copyTask(
       cancelledByProfileId: task.cancelledByProfileId,
       cancelledAt: task.cancelledAt,
       cancellationReason: task.cancellationReason,
+      deletedAt: task.deletedAt,
+      deletedByProfileId: task.deletedByProfileId,
+      deletionReason: task.deletionReason,
       createdAt: task.createdAt,
       updatedAt: updatedAt ?? completedAt ?? task.updatedAt,
+    );
+
+/// [task] with the cancel and delete fields set to exactly these values.
+FarmTask _withRemoval(
+  FarmTask task, {
+  required TaskStatus status,
+  String? cancelledByProfileId,
+  DateTime? cancelledAt,
+  String? cancellationReason,
+  DateTime? deletedAt,
+  String? deletedByProfileId,
+  String? deletionReason,
+}) =>
+    FarmTask(
+      id: task.id,
+      farmId: task.farmId,
+      sectionId: task.sectionId,
+      irrigationZoneId: task.irrigationZoneId,
+      treeId: task.treeId,
+      relatedTreeIssueId: task.relatedTreeIssueId,
+      type: task.type,
+      title: task.title,
+      description: task.description,
+      priority: task.priority,
+      status: status,
+      scheduledFor: task.scheduledFor,
+      plannedStartTime: task.plannedStartTime,
+      plannedDurationMinutes: task.plannedDurationMinutes,
+      dueAt: task.dueAt,
+      instructions: task.instructions,
+      requiresEngineerReview: task.requiresEngineerReview,
+      createdByProfileId: task.createdByProfileId,
+      completedByProfileId: task.completedByProfileId,
+      completedAt: task.completedAt,
+      approvedByProfileId: task.approvedByProfileId,
+      approvedAt: task.approvedAt,
+      cancelledByProfileId: cancelledByProfileId,
+      cancelledAt: cancelledAt,
+      cancellationReason: cancellationReason,
+      deletedAt: deletedAt,
+      deletedByProfileId: deletedByProfileId,
+      deletionReason: deletionReason,
+      createdAt: task.createdAt,
+      updatedAt: task.updatedAt,
+      assigneeIds: task.assigneeIds,
     );
 
 /// Fake `review_task` backend mirroring the RPC's status transitions, activity

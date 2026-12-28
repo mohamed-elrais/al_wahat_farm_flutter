@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:al_wahat_farm_flutter/core/cache/local_cache_store.dart';
+import 'package:al_wahat_farm_flutter/core/errors/operation_failure.dart';
 import 'package:al_wahat_farm_flutter/core/logging/safe_log.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/data/task_repository.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/domain/farm_task.dart';
@@ -53,6 +54,16 @@ class CachingTaskRepository implements TaskRepository {
         jsonEncode(details.toCacheJson()),
       );
       return details;
+    } on OperationFailure catch (error) {
+      // The server answered that the task is gone for this member (deleted
+      // by the owner): forget the stored copy instead of showing it.
+      if (error.kind == OperationFailureKind.notFound) {
+        await _store.remove(detailKeyFor(taskId));
+        rethrow;
+      }
+      final cached = await _readDetail(taskId);
+      if (cached != null) return cached;
+      rethrow;
     } catch (error) {
       final cached = await _readDetail(taskId);
       if (cached != null) return cached;
@@ -134,4 +145,15 @@ class CachingTaskRepository implements TaskRepository {
   @override
   Future<String> addPhoto(TaskEvidenceRegistration registration) =>
       _inner.addPhoto(registration);
+
+  @override
+  Future<int> cancel(List<String> taskIds, {required String reason}) =>
+      _inner.cancel(taskIds, reason: reason);
+
+  @override
+  Future<int> delete(List<String> taskIds, {required String reason}) =>
+      _inner.delete(taskIds, reason: reason);
+
+  @override
+  Future<TaskRestoreResult> restore(String taskId) => _inner.restore(taskId);
 }

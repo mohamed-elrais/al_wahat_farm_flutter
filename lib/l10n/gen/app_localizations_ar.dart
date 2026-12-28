@@ -4439,6 +4439,192 @@ class AppLocalizationsAr extends AppLocalizations {
   String get tasksOverdueBadge => 'متأخرة';
 
   @override
+  String get taskMenuMore => 'إجراءات أخرى';
+
+  @override
+  String get taskCancelAction => 'إلغاء المهمة';
+
+  @override
+  String get taskDeleteAction => 'حذف المهمة';
+
+  @override
+  String get taskRestoreAction => 'استعادة';
+
+  @override
+  String taskCancelTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'إلغاء $count مهام؟',
+      one: 'إلغاء هذه المهمة؟',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String taskDeleteTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'حذف $count مهام؟',
+      one: 'حذف هذه المهمة؟',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get taskCancelExplain => 'سيُبلَّغ المكلفون بها، وتنتقل إلى الملغاة.';
+
+  @override
+  String get taskDeleteExplain => 'تختفي عن الجميع إلا أنت. لا يُمسح شيء، ويمكنك استعادتها من الملغاة.';
+
+  @override
+  String get taskRemovalStartedWarning => 'بدأ أحدهم العمل عليها بالفعل.';
+
+  @override
+  String get taskRemovalInspectionWarning => 'يُلغى فحصها أيضًا، وتبقى المحطات المحفوظة.';
+
+  @override
+  String get taskRemovalPhotosWarning => 'لها صور، وتبقى محفوظة.';
+
+  @override
+  String taskRemovalTold(String names) {
+    return 'سيُبلَّغ: $names';
+  }
+
+  @override
+  String get taskRemovalReason => 'السبب؟';
+
+  @override
+  String get taskReasonMistake => 'أُنشئت بالخطأ';
+
+  @override
+  String get taskReasonDuplicate => 'مكررة';
+
+  @override
+  String get taskReasonNotNeeded => 'لم تعد لازمة';
+
+  @override
+  String get taskReasonOther => 'سبب آخر';
+
+  @override
+  String get taskRemovalNote => 'ملاحظة (اختياري)';
+
+  @override
+  String get taskRemovalNoteRequired => 'اكتب سببًا قصيرًا';
+
+  @override
+  String taskCancelConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'إلغاء $count مهام',
+      one: 'إلغاء المهمة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String taskDeleteConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'حذف $count مهام',
+      one: 'حذف المهمة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get taskRemovalKeep => 'إبقاؤها';
+
+  @override
+  String taskCancelledDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'أُلغيت $count مهام',
+      one: 'أُلغيت المهمة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String taskDeletedDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'حُذفت $count مهام',
+      one: 'حُذفت المهمة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get taskUndo => 'تراجع';
+
+  @override
+  String get taskRestoredDone => 'استُعيدت المهمة';
+
+  @override
+  String taskRestoredIssuesMoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'استُعيدت المهمة. $count من مشكلاتها صارت على مهام أخرى.',
+      one: 'استُعيدت المهمة. مشكلة واحدة منها صارت على مهمة أخرى.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get taskRemovalNeedsInternet => 'يحتاج إلى إنترنت';
+
+  @override
+  String get taskRemovalFailed => 'تعذّر ذلك. حاول مرة أخرى.';
+
+  @override
+  String taskDeletedBy(String name, String time) {
+    return 'حذفها $name · $time';
+  }
+
+  @override
+  String get taskDeletedBanner => 'محذوفة. أنت وحدك ترى هذه المهمة.';
+
+  @override
+  String get taskDeletedBadge => 'محذوفة';
+
+  @override
+  String get activityDeleted => 'تم حذف المهمة';
+
+  @override
+  String get activityRestored => 'تمت استعادة المهمة';
+
+  @override
+  String tasksSelectCount(int count) {
+    return '$count محددة';
+  }
+
+  @override
+  String get tasksSelectCancel => 'إلغاء';
+
+  @override
+  String get tasksSelectDelete => 'حذف';
+
+  @override
+  String get tasksSelectDone => 'تم';
+
+  @override
+  String notifTaskCancelled(String title) {
+    return 'أُلغيت المهمة: $title';
+  }
+
+  @override
+  String notifTaskRestored(String title) {
+    return 'عادت المهمة: $title';
+  }
+
+  @override
   String get treeOffshootHistory => 'سجل الفسائل';
 
   @override

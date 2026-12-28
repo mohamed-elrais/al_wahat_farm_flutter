@@ -57,6 +57,14 @@ enum TaskStatus {
 
   bool get isClosed =>
       this == completed || this == approved || this == cancelled;
+
+  /// Not done yet, so the owner or engineer may cancel it (the server's
+  /// cancel_tasks accepts the same four).
+  bool get canCancel =>
+      this == draft ||
+      this == assigned ||
+      this == inProgress ||
+      this == returned;
 }
 
 enum TaskActivityAction {
@@ -193,6 +201,9 @@ class FarmTask {
     this.cancelledByProfileId,
     this.cancelledAt,
     this.cancellationReason,
+    this.deletedAt,
+    this.deletedByProfileId,
+    this.deletionReason,
     this.assigneeIds = const <String>[],
   });
 
@@ -221,6 +232,12 @@ class FarmTask {
   final String? cancelledByProfileId;
   final DateTime? cancelledAt;
   final String? cancellationReason;
+
+  /// Set when the owner deleted the task (always cancelled too). Only the
+  /// farm's owner can read a deleted task; nothing is erased.
+  final DateTime? deletedAt;
+  final String? deletedByProfileId;
+  final String? deletionReason;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -232,6 +249,8 @@ class FarmTask {
   /// not yet synced (its [id] is still the local temp id). Such tasks are shown
   /// read-only until the queued creation replays and returns the real id.
   bool get isPendingSync => id.startsWith(localTaskIdPrefix);
+
+  bool get isDeleted => deletedAt != null;
 
   /// Only inspections created by the dedicated inspection workflow carry
   /// immutable route metadata and have a matching inspection session.
@@ -269,6 +288,9 @@ class FarmTask {
         cancelledByProfileId: json['cancelled_by_profile_id'] as String?,
         cancelledAt: _optionalDate(json['cancelled_at']),
         cancellationReason: json['cancellation_reason'] as String?,
+        deletedAt: _optionalDate(json['deleted_at']),
+        deletedByProfileId: json['deleted_by_profile_id'] as String?,
+        deletionReason: json['deletion_reason'] as String?,
         createdAt: DateTime.parse(json['created_at']! as String),
         updatedAt: DateTime.parse(json['updated_at']! as String),
         assigneeIds: _assigneeIds(json),
@@ -300,6 +322,9 @@ class FarmTask {
         'cancelled_by_profile_id': cancelledByProfileId,
         'cancelled_at': cancelledAt?.toIso8601String(),
         'cancellation_reason': cancellationReason,
+        'deleted_at': deletedAt?.toIso8601String(),
+        'deleted_by_profile_id': deletedByProfileId,
+        'deletion_reason': deletionReason,
         'created_at': createdAt.toIso8601String(),
         'updated_at': updatedAt.toIso8601String(),
         'assignee_ids': assigneeIds,
@@ -388,6 +413,14 @@ class TaskActivity {
   final String? note;
   final Map<String, Object?> metadata;
   final DateTime createdAt;
+
+  static const deletedEvent = 'deleted';
+  static const restoredEvent = 'restored';
+
+  /// Which kind of line this is when the action alone doesn't say: a delete
+  /// is a cancelled line and a restore a commented line, so app versions
+  /// that don't know these still read the history.
+  String? get event => metadata['event'] as String?;
 
   factory TaskActivity.fromJson(Map<String, Object?> json) => TaskActivity(
         id: json['id']! as String,

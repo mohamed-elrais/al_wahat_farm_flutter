@@ -235,13 +235,13 @@ test('initialize names the server and gives instructions', async () => {
   assert.match(init.instructions, /Nothing can be deleted/);
 });
 
-test('18 read tools and 35 write tools, and none of them deletes', async () => {
+test('18 read tools and 36 write tools, and none of them deletes', async () => {
   const { response } = await mcp({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
   const { tools } = await result(response);
   assert.equal(READ_TOOLS.length, 18);
-  assert.equal(WRITE_TOOLS.length, 35);
-  assert.equal(tools.length, 53);
-  assert.deepEqual(new Set(tools.map((t) => t.name)).size, 53);
+  assert.equal(WRITE_TOOLS.length, 36);
+  assert.equal(tools.length, 54);
+  assert.deepEqual(new Set(tools.map((t) => t.name)).size, 54);
   for (const tool of tools) {
     assert.doesNotMatch(tool.name, /delete|remove|purge/, tool.name);
     const isRead = READ_TOOLS.some((r) => r.name === tool.name);
@@ -252,6 +252,7 @@ test('18 read tools and 35 write tools, and none of them deletes', async () => {
   }
   const risky = tools.filter((t) => t.annotations.destructiveHint).map((t) => t.name).sort();
   assert.deepEqual(risky, [
+    'cancel_tasks',
     'complete_task',
     'create_farm',
     'dismiss_tree_issue',
@@ -270,6 +271,25 @@ test('no tool can call a deleting RPC or replace plan targets', () => {
 });
 
 // --- Tool calls ------------------------------------------------------------
+
+test('cancel_tasks sends the tasks, the reason and the op id', async () => {
+  const supabase = fakeSupabase({ rpc: { cancel_tasks: 2 } });
+  const { response } = await call(
+    'cancel_tasks',
+    { taskIds: [TASK, FARM], reason: 'TEST duplicate', opId: OP },
+    { supabase },
+  );
+  const res = await result(response);
+  assert.equal(res.isError, undefined);
+  assert.deepEqual(JSON.parse(res.content[0].text), {
+    summary: '2 task(s) cancelled.',
+    taskIds: [TASK, FARM],
+    cancelled: 2,
+  });
+  const [rpc] = supabase.rpcCalls('cancel_tasks');
+  assert.equal(rpc.auth, `Bearer ${OAUTH}`);
+  assert.deepEqual(rpc.body, { p_task_ids: [TASK, FARM], p_reason: 'TEST duplicate', p_op_id: OP });
+});
 
 test('get_tree_offshoot_history reads one tree\'s counts, newest first', async () => {
   const rows = [

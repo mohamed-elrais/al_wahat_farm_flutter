@@ -75,6 +75,14 @@ extension TaskActivityActionL10n on TaskActivityAction {
       };
 }
 
+extension TaskActivityL10n on TaskActivity {
+  String localizedLabel(AppLocalizations l10n) => switch (event) {
+        TaskActivity.deletedEvent => l10n.activityDeleted,
+        TaskActivity.restoredEvent => l10n.activityRestored,
+        _ => action.localizedLabel(l10n),
+      };
+}
+
 extension TaskPhotoTypeL10n on TaskPhotoType {
   String localizedLabel(AppLocalizations l10n) => switch (this) {
         TaskPhotoType.before => l10n.photoTypeBefore,

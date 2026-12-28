@@ -4334,6 +4334,192 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tasksOverdueBadge => 'Overdue';
 
   @override
+  String get taskMenuMore => 'More actions';
+
+  @override
+  String get taskCancelAction => 'Cancel task';
+
+  @override
+  String get taskDeleteAction => 'Delete task';
+
+  @override
+  String get taskRestoreAction => 'Restore';
+
+  @override
+  String taskCancelTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Cancel $count tasks?',
+      one: 'Cancel this task?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String taskDeleteTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Delete $count tasks?',
+      one: 'Delete this task?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get taskCancelExplain => 'The people on it are told, and it moves to Cancelled.';
+
+  @override
+  String get taskDeleteExplain => 'It disappears for everyone but you. Nothing is erased, and you can restore it from Cancelled.';
+
+  @override
+  String get taskRemovalStartedWarning => 'Someone has already started this work.';
+
+  @override
+  String get taskRemovalInspectionWarning => 'Its inspection is cancelled too. Saved stations are kept.';
+
+  @override
+  String get taskRemovalPhotosWarning => 'It has photos. They are kept.';
+
+  @override
+  String taskRemovalTold(String names) {
+    return 'Told: $names';
+  }
+
+  @override
+  String get taskRemovalReason => 'Why?';
+
+  @override
+  String get taskReasonMistake => 'Made by mistake';
+
+  @override
+  String get taskReasonDuplicate => 'Duplicate';
+
+  @override
+  String get taskReasonNotNeeded => 'No longer needed';
+
+  @override
+  String get taskReasonOther => 'Other';
+
+  @override
+  String get taskRemovalNote => 'Note (optional)';
+
+  @override
+  String get taskRemovalNoteRequired => 'Write a short reason';
+
+  @override
+  String taskCancelConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Cancel $count tasks',
+      one: 'Cancel task',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String taskDeleteConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Delete $count tasks',
+      one: 'Delete task',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get taskRemovalKeep => 'Keep it';
+
+  @override
+  String taskCancelledDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tasks cancelled',
+      one: 'Task cancelled',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String taskDeletedDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tasks deleted',
+      one: 'Task deleted',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get taskUndo => 'Undo';
+
+  @override
+  String get taskRestoredDone => 'Task restored';
+
+  @override
+  String taskRestoredIssuesMoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Task restored. $count of its issues are now on other tasks.',
+      one: 'Task restored. 1 of its issues is now on another task.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get taskRemovalNeedsInternet => 'Needs internet';
+
+  @override
+  String get taskRemovalFailed => 'Couldn\'t do that. Try again.';
+
+  @override
+  String taskDeletedBy(String name, String time) {
+    return 'Deleted by $name · $time';
+  }
+
+  @override
+  String get taskDeletedBanner => 'Deleted. Only you can see this task.';
+
+  @override
+  String get taskDeletedBadge => 'Deleted';
+
+  @override
+  String get activityDeleted => 'Task deleted';
+
+  @override
+  String get activityRestored => 'Task restored';
+
+  @override
+  String tasksSelectCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get tasksSelectCancel => 'Cancel';
+
+  @override
+  String get tasksSelectDelete => 'Delete';
+
+  @override
+  String get tasksSelectDone => 'Done';
+
+  @override
+  String notifTaskCancelled(String title) {
+    return 'Task cancelled: $title';
+  }
+
+  @override
+  String notifTaskRestored(String title) {
+    return 'Task back on: $title';
+  }
+
+  @override
   String get treeOffshootHistory => 'Offshoot history';
 
   @override

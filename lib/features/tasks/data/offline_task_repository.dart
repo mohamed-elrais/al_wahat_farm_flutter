@@ -98,6 +98,35 @@ class OfflineTaskRepository implements TaskRepository {
   Future<String> addPhoto(TaskEvidenceRegistration registration) =>
       _inner.addPhoto(registration);
 
+  // Cancel, delete and restore are never queued: other people may be
+  // working on the same task, so they need an answer from the server now.
+  @override
+  Future<int> cancel(List<String> taskIds, {required String reason}) {
+    _requireOnline();
+    return _inner.cancel(taskIds, reason: reason);
+  }
+
+  @override
+  Future<int> delete(List<String> taskIds, {required String reason}) {
+    _requireOnline();
+    return _inner.delete(taskIds, reason: reason);
+  }
+
+  @override
+  Future<TaskRestoreResult> restore(String taskId) {
+    _requireOnline();
+    return _inner.restore(taskId);
+  }
+
+  void _requireOnline() {
+    if (!_connectivity.isOnline) {
+      throw const OperationFailure(
+        OperationFailureKind.offline,
+        'This needs an internet connection.',
+      );
+    }
+  }
+
   // The online path deliberately omits [opId] (direct calls stay
   // deploy-independent); the outbox mints its own op id, which the executor
   // sends as `p_op_id` on replay.

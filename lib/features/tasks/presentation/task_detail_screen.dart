@@ -25,6 +25,7 @@ import 'package:al_wahat_farm_flutter/features/tasks/domain/task_draft.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/domain/task_evidence.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/presentation/task_detail_controller.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/presentation/task_photo_viewer.dart';
+import 'package:al_wahat_farm_flutter/features/tasks/presentation/task_removal.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/presentation/task_widgets.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/presentation/task_workspace_controller.dart';
 import 'package:al_wahat_farm_flutter/shared/models/farm_role.dart';
@@ -352,8 +353,30 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
               ),
             ),
             TaskStatusBadge(task.status),
+            _removalMenu(context, controller, details, role),
           ],
         ),
+        if (task.isDeleted) ...<Widget>[
+          const SizedBox(height: 12),
+          WahatCard(
+            key: const Key('task-deleted-banner'),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Icon(Icons.delete_outline, color: AppColors.issue),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(<String>[
+                    context.l10n.taskDeletedBanner,
+                    if (task.deletionReason != null &&
+                        task.deletionReason!.trim().isNotEmpty)
+                      task.deletionReason!.trim(),
+                  ].join('\n')),
+                ),
+              ],
+            ),
+          ),
+        ],
         if (controller.isBusy) ...<Widget>[
           const SizedBox(height: 12),
           const LinearProgressIndicator(),
@@ -583,6 +606,94 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
           members: _members,
           product: product,
         ),
+      ],
+    );
+  }
+
+  String? get _userId =>
+      widget.userId ??
+      OperationalContextScope.maybeOf(context)?.selectedMembership.profileId;
+
+  /// Cancel, Delete and Restore, for the roles allowed; nothing otherwise.
+  Widget _removalMenu(
+    BuildContext context,
+    TaskDetailController controller,
+    TaskDetails details,
+    FarmRole role,
+  ) {
+    final workspace = _workspace;
+    final task = details.task;
+    if (workspace == null) return const SizedBox.shrink();
+    final cancel = canCancelTask(role, task);
+    final delete = canDeleteTask(role, task);
+    final restore = canRestoreTask(role, task, userId: _userId);
+    if (!cancel && !delete && !restore) return const SizedBox.shrink();
+    final told = <String>[
+      for (final assignment in details.assignments)
+        if (assignment.isActive && assignment.assigneeProfileId != _userId)
+          _memberName(context.l10n, _members, assignment.assigneeProfileId),
+    ];
+    Future<void> reload() => controller.load();
+    return PopupMenuButton<String>(
+      key: const Key('task-removal-menu'),
+      tooltip: context.l10n.taskMenuMore,
+      enabled: !controller.isBusy,
+      icon: const Icon(Icons.more_vert),
+      onSelected: (value) {
+        switch (value) {
+          case 'cancel':
+          case 'delete':
+            removeTasksWithUndo(
+              context,
+              workspace: workspace,
+              mode: value == 'delete'
+                  ? TaskRemovalMode.delete
+                  : TaskRemovalMode.cancel,
+              tasks: <FarmTask>[task],
+              toldNames: told,
+              hasPhotos: details.photos.isNotEmpty,
+              onChanged: reload,
+            );
+          case 'restore':
+            restoreTaskWithMessage(
+              context,
+              workspace: workspace,
+              task: task,
+              onChanged: reload,
+            );
+        }
+      },
+      itemBuilder: (context) => <PopupMenuEntry<String>>[
+        if (cancel)
+          PopupMenuItem<String>(
+            key: const Key('task-cancel-item'),
+            value: 'cancel',
+            child: ListTile(
+              leading: const Icon(Icons.block),
+              title: Text(context.l10n.taskCancelAction),
+            ),
+          ),
+        if (restore)
+          PopupMenuItem<String>(
+            key: const Key('task-restore-item'),
+            value: 'restore',
+            child: ListTile(
+              leading: const Icon(Icons.restore),
+              title: Text(context.l10n.taskRestoreAction),
+            ),
+          ),
+        if (delete)
+          PopupMenuItem<String>(
+            key: const Key('task-delete-item'),
+            value: 'delete',
+            child: ListTile(
+              leading: const Icon(Icons.delete_outline, color: AppColors.issue),
+              title: Text(
+                context.l10n.taskDeleteAction,
+                style: const TextStyle(color: AppColors.issue),
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -877,10 +988,13 @@ class _ActivityCard extends StatelessWidget {
                 key: Key('task-activity-${item.id}'),
                 contentPadding: EdgeInsets.zero,
                 leading: OptionBadge(item.action.visual, size: 32),
-                title: Text(item.action.localizedLabel(l10n)),
+                title: Text(item.localizedLabel(l10n)),
                 subtitle: Text(<String>[
                   ..._details(l10n, item, _listSeparator(context)),
-                  if (item.note != null && item.note!.isNotEmpty) item.note!,
+                  if (item.note != null &&
+                      item.note!.isNotEmpty &&
+                      item.event != TaskActivity.restoredEvent)
+                    item.note!,
                   '${_memberName(l10n, members, item.actorProfileId)} · '
                       '${taskDateTimeLabel(item.createdAt)}',
                 ].join('\n')),
@@ -1185,6 +1299,16 @@ class _ResultCard extends StatelessWidget {
                 task.cancellationReason!.trim().isNotEmpty)
               task.cancellationReason!.trim(),
           ].join('\n'),
+        ),
+      if (task.deletedByProfileId != null && task.deletedAt != null)
+        _ResultLine(
+          key: const Key('task-result-deleted'),
+          icon: Icons.delete_outline,
+          color: AppColors.issue,
+          text: l10n.taskDeletedBy(
+            _memberName(l10n, members, task.deletedByProfileId!),
+            taskDateTimeLabel(task.deletedAt!),
+          ),
         ),
       if (!hasPhotos)
         _ResultLine(

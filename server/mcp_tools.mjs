@@ -1,5 +1,5 @@
 // The Claude connector's tools (MCP_CONNECTOR.md): every action the app
-// offers except deletes. 17 read tools and 35 write tools. Each one calls the
+// offers except deletes. 17 read tools and 36 write tools. Each one calls the
 // same Supabase table or RPC the app uses, as the signed-in person, so row
 // level security and the RPCs' role checks decide what is allowed.
 //
@@ -786,6 +786,26 @@ const writeTools = [
         p_op_id: a.opId,
       });
       return written('Task completed.', { taskId: a.taskId });
+    },
+  },
+  {
+    name: 'cancel_tasks',
+    title: 'Cancel tasks',
+    description:
+      'Cancel tasks that are not done yet (owner or agricultural engineer), with a short reason. The people on them are told. Nothing is deleted: the task stays readable and the owner can restore it in the app. Only use this when the person asked to cancel those tasks.',
+    inputSchema: {
+      taskIds: z.array(id()).min(1).max(100),
+      reason: longText(500),
+      opId: opId(),
+    },
+    annotations: RISKY,
+    async run(ctx, a) {
+      const count = await rpc(ctx, 'cancel_tasks', {
+        p_task_ids: a.taskIds,
+        p_reason: a.reason,
+        p_op_id: a.opId,
+      });
+      return written(`${count} task(s) cancelled.`, { taskIds: a.taskIds, cancelled: count });
     },
   },
   {
