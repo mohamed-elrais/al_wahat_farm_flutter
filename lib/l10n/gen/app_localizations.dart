@@ -7862,6 +7862,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{used} of {limit} questions today'**
   String assistantUsage(int used, int limit);
+
+  /// No description provided for @assistantConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, do it'**
+  String get assistantConfirm;
+
+  /// No description provided for @assistantCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get assistantCancel;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

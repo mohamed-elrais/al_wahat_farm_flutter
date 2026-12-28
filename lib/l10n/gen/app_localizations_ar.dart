@@ -4839,4 +4839,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String assistantUsage(int used, int limit) {
     return '$used من $limit سؤال اليوم';
   }
+
+  @override
+  String get assistantConfirm => 'نعم، نفّذ';
+
+  @override
+  String get assistantCancel => 'إلغاء';
 }

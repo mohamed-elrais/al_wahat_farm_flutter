@@ -2212,5 +2212,7 @@
   "assistantNoMic": "Speech isn't available in this browser. Type your question instead.",
   "assistantNoFarm": "Join a farm to use the assistant.",
   "assistantUsage": "{used} of {limit} questions today",
-  "@assistantUsage": {"placeholders": {"used": {"type": "int"}, "limit": {"type": "int"}}}
+  "@assistantUsage": {"placeholders": {"used": {"type": "int"}, "limit": {"type": "int"}}},
+  "assistantConfirm": "Yes, do it",
+  "assistantCancel": "Cancel"
 }

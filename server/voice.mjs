@@ -1,8 +1,10 @@
 // The voice assistant endpoint (VOICE_ASSISTANT.md), served by the Pages
 // Function in functions/api/voice/[[route]].js:
 //
-//   POST /api/voice/ask   {farmId, text, alternatives?, source, history?}
-//                         -> {answer, outcome, reason?, usage?}
+//   POST /api/voice/ask      {farmId, text, alternatives?, source, history?}
+//                            -> {answer, outcome, reason?, usage?, actions?, expiresAt?}
+//   POST /api/voice/confirm  {actionId}  the green button -> {answer, outcome}
+//   POST /api/voice/cancel   {actionId}  the red button   -> {answer, outcome}
 //
 // The phone sends what was heard (or typed) with the person's own Supabase
 // app session token. The server checks the token with Supabase Auth, the
@@ -11,8 +13,10 @@
 // provider-neutral layer (voice/model.mjs) with read-only farm tools that run
 // as the person, so row level security applies. Every request is logged in
 // public.voice_log (voice_finish_request). The AI key is a server secret and
-// never reaches the phone. Day one answers questions only; nothing is
-// changed through this endpoint.
+// never reaches the phone. Questions are answered at once. A change (stock in
+// or out, start or finish a task) is only offered: the answer then has
+// outcome 'confirm' and the offered actions with their photos, and the
+// change is made only by /confirm, the green button (voice/actions.mjs).
 //
 // env: SUPABASE_URL, SUPABASE_ANON_KEY; AI_PROVIDER, AI_MODEL and the
 // provider's key (GEMINI_API_KEY) as in voice/model.mjs; optional
@@ -23,6 +27,7 @@ import { createClient } from '@supabase/supabase-js';
 import { decodeJwt } from 'jose';
 
 import { ToolError } from './mcp_tools.mjs';
+import { cancel, confirm, offer, PROPOSE_TOOL_NAMES } from './voice/actions.mjs';
 import { LINES, systemInstructions } from './voice/instructions.mjs';
 import {
   createModel,
@@ -206,7 +211,19 @@ export async function converse({ model, ctx, system, history, userText, tools })
     for (const call of turn.toolCalls.slice(0, 5)) {
       const tool = byName.get(call.name);
       let result;
-      if (!tool) {
+      if (tool && PROPOSE_TOOL_NAMES.has(tool.name)) {
+        // A change: checked and offered, never made here.
+        try {
+          const proposals = await tool.propose(ctx, call.args ?? {});
+          toolLog.push({ tool: tool.name, args: clipArgs(call.args), ok: true });
+          return { answer: '', outcome: 'confirm', proposals, toolLog, usage };
+        } catch (error) {
+          const message = error instanceof ToolError ? error.message : 'The change could not be checked';
+          if (!(error instanceof ToolError)) console.error('voice propose', tool.name, error);
+          result = { error: message };
+          toolLog.push({ tool: tool.name, args: clipArgs(call.args), ok: false, error: message.slice(0, 300) });
+        }
+      } else if (!tool) {
         result = { error: `No tool named ${call.name}` };
         toolLog.push({ tool: String(call.name).slice(0, 64), args: clipArgs(call.args), ok: false, error: 'unknown tool' });
       } else {
@@ -236,7 +253,7 @@ export async function handleVoiceRequest(request, env, deps = {}) {
   if (!supabaseUrl || !env.SUPABASE_ANON_KEY) return json({ error: 'not_configured' }, 500);
 
   const route = new URL(request.url).pathname.replace(/^\/api\/voice\/?/, '');
-  if (route !== 'ask') return json({ error: 'not_found' }, 404);
+  if (!['ask', 'confirm', 'cancel'].includes(route)) return json({ error: 'not_found' }, 404);
   if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405, { Allow: 'POST' });
 
   let auth;
@@ -254,6 +271,9 @@ export async function handleVoiceRequest(request, env, deps = {}) {
 
   const raw = await request.text();
   if (raw.length > MAX_BODY_BYTES) return json({ error: 'too_large' }, 413);
+  if (route !== 'ask') {
+    return decide(route, raw, { auth, supabaseUrl, env, fetcher, now });
+  }
   let ask;
   try {
     ask = parseAsk(JSON.parse(raw));
@@ -303,6 +323,10 @@ export async function handleVoiceRequest(request, env, deps = {}) {
     env,
     fetch: fetcher,
     now: new Date(now),
+    origin: new URL(request.url).origin,
+    voiceLogId: started.id,
+    // What the recognizer heard, for matching item and task names.
+    heard: [ask.text, ...ask.alternatives],
     role: member.role,
     farm: { id: member.farm.id, name: member.farm.name, timezone: member.farm.timezone },
   };
@@ -346,9 +370,21 @@ export async function handleVoiceRequest(request, env, deps = {}) {
     };
   }
 
+  let offered = null;
+  if (result.outcome === 'confirm') {
+    try {
+      offered = await offer(ctx, result.proposals);
+      result.answer = offered.answer;
+    } catch (error) {
+      console.error('voice offer', error);
+      errorText = String(error?.message ?? error).slice(0, 1000);
+      result = { ...result, answer: LINES.error, outcome: 'error' };
+    }
+  }
+
   const finish = await db.rpc('voice_finish_request', {
     p_id: started.id,
-    p_outcome: result.outcome,
+    p_outcome: result.outcome === 'confirm' ? 'answered' : result.outcome,
     p_answer_text: result.answer,
     p_tool_calls: result.toolLog,
     p_error: errorText,
@@ -361,5 +397,34 @@ export async function handleVoiceRequest(request, env, deps = {}) {
 
   return say(result.answer, result.outcome === 'error' ? 'unavailable' : result.outcome, {
     usage: { used: started.used, limit: started.limit },
+    ...(offered ? { actions: offered.actions, expiresAt: offered.expiresAt } : {}),
   });
+}
+
+// The green and red buttons. The database checks that the action is the
+// person's own, still waiting and not expired; the change itself runs as the
+// person, so the app's own rules apply again.
+async function decide(route, raw, { auth, supabaseUrl, env, fetcher, now }) {
+  let actionId;
+  try {
+    actionId = JSON.parse(raw)?.actionId;
+  } catch {
+    actionId = null;
+  }
+  if (typeof actionId !== 'string' || !GUID.test(actionId)) return json({ error: 'bad_request' }, 400);
+  const ctx = {
+    db: supabaseAs(supabaseUrl, env.SUPABASE_ANON_KEY, auth.token, fetcher),
+    token: auth.token,
+    userId: auth.userId,
+    env,
+    fetch: fetcher,
+    now: new Date(now),
+  };
+  try {
+    const result = route === 'confirm' ? await confirm(ctx, actionId) : await cancel(ctx, actionId);
+    return say(result.answer, result.outcome);
+  } catch (error) {
+    console.error('voice', route, error);
+    return say(LINES.error, 'error');
+  }
 }

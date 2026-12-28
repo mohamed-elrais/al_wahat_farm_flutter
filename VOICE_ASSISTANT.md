@@ -123,3 +123,52 @@ the farm, when they come, are recorded by the farm's own tables as well.
    `npx wrangler@4.149.0 pages secret put GEMINI_API_KEY --project-name al-wahat-farm`.
 3. Deploy the app (from the MacBook, `tool/deploy_web.sh`). Until the key is
    set, the assistant says "المساعد لسه مش جاهز".
+
+## 5. Changes with confirm
+
+A change is never made by what is said. The model calls a `propose_*` tool
+(`server/voice/actions.mjs`); the server checks it and offers it; only the
+big green button makes it.
+
+| Spoken | Tool | Who may (as in the app) | Runs on green |
+|---|---|---|---|
+| صرف، شيل، سحب ٣ كوع | `propose_stock_change` (out) | owner, agricultural engineer | `record_inventory` adjustment −3 |
+| وصل ١٠ ركاب | `propose_stock_change` (in) | owner, agricultural engineer | `record_inventory` addition +10 |
+| بدأت الري | `propose_start_task` | the people assigned (managers too) | `start_task` |
+| خلصت الري | `propose_complete_task` | the people assigned (managers too) | `complete_task` |
+
+Workers can't change stock in the app (`record_inventory_transaction` is for
+the owner and the agricultural engineer), so the assistant tells a worker so.
+The observer owner only looks. No tree problem reports by voice.
+
+How an offer works:
+
+1. The item is matched against inventory names with the model's words, then
+   the recognizer's guesses (`server/voice/matching.mjs`: spelling,
+   diacritics, the farm's plurals like كعاب → كوع, filler words dropped,
+   numbers must match whole, so 11 is not 110). Too many matches: the
+   assistant asks for the size. Not enough stock for a stock-out: it says how
+   many there are.
+2. `voice_offer_actions` (Supabase) saves the offer with a fresh op_id, the
+   exact tool and arguments, and a fixed Arabic summary such as
+   "هسحب ٣ كوع UPVC ١١٠ من المخزن. موافق؟". An item without a photo has its
+   name said twice. Two or three close items are offered as a choice.
+3. The phone says the summary and shows the item's photo (or its category or
+   task picture) full width, the number large, a big green and a big red
+   button, and nothing else to type. With a choice, each item has its photo
+   and its own green button.
+4. Green: `POST /api/voice/confirm` claims the offer (`voice_claim_action`),
+   runs exactly that tool with that op_id as the person, and settles it. A
+   second tap gets the same op_id, so the change happens once. Red:
+   `POST /api/voice/cancel`. No answer in 2 minutes: the offer expires and the
+   phone says "الوقت خلص. قول الطلب تاني.".
+5. If the app refuses the change when it runs (stock moved, task already
+   finished), the phone says why in one line and the offer is marked failed.
+
+The owner's daily summary: owners can ask "إيه اللي اتعمل النهارده؟"; the
+`voice_activity` tool reads `voice_daily_summary` (requests and confirmed
+changes per person). A pushed daily message is not built yet.
+
+Read questions also gained `section_summary` (trees, sick trees, open
+problems and, for owners, total offshoots per section), for questions like
+"ايه اكتر قطاع في فسائل عندنا".

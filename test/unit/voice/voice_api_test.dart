@@ -80,4 +80,48 @@ void main() {
     expect(await kindOf(api(() async => http.Response('not json', 200))),
         OperationFailureKind.unexpected);
   });
+
+  test('an offered change is read, and the buttons post its id', () async {
+    final sent = <http.Request>[];
+    final api = VoiceApi(
+      base: Uri.parse('https://x.test/api/voice/'),
+      accessToken: () async => 't',
+      client: MockClient((request) async {
+        sent.add(request);
+        final body = request.url.path.endsWith('/ask')
+            ? <String, Object?>{
+                'answer': 'هسحب ٣ كوع',
+                'outcome': 'confirm',
+                'expiresAt': '2026-12-28T08:02:00Z',
+                'actions': <Object?>[
+                  <String, Object?>{
+                    'id': 'a1',
+                    'kind': 'stock_out',
+                    'title': 'كوع',
+                    'summary': 'هسحب ٣ كوع',
+                    'quantity': 3,
+                    'photoUrl': 'https://x.test/p.jpg',
+                  },
+                  'not an action',
+                ],
+              }
+            : <String, Object?>{'answer': 'تمام، اتسجل.', 'outcome': 'done'};
+        return http.Response.bytes(utf8.encode(jsonEncode(body)), 200);
+      }),
+    );
+    final offer = await api.ask(farmId: 'f', text: 'شيل ٣ كوع');
+    expect(offer.needsConfirm, isTrue);
+    expect(offer.actions.single.isStock, isTrue);
+    expect(offer.actions.single.quantity, 3);
+    expect(offer.expiresAt, DateTime.utc(2026, 12, 28, 8, 2));
+
+    expect((await api.confirm('a1')).outcome, 'done');
+    await api.cancel('a1');
+    expect(sent.map((r) => r.url.path), <String>[
+      '/api/voice/ask',
+      '/api/voice/confirm',
+      '/api/voice/cancel',
+    ]);
+    expect(jsonDecode(sent[1].body), <String, Object?>{'actionId': 'a1'});
+  });
 }

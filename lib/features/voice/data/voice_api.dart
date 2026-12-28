@@ -20,6 +20,59 @@ class VoiceTurn {
       };
 }
 
+/// A change the assistant offers (stock in or out, start or finish a task).
+/// Nothing happens until the person presses the green button.
+class VoiceAction {
+  const VoiceAction({
+    required this.id,
+    required this.kind,
+    required this.title,
+    required this.summary,
+    this.quantity,
+    this.unit,
+    this.inStock,
+    this.photoUrl,
+    this.categoryCode,
+    this.taskType,
+  });
+
+  final String id;
+
+  /// stock_out, stock_in, start_task or complete_task.
+  final String kind;
+  final String title;
+
+  /// What the phone says, ending with "موافق؟".
+  final String summary;
+  final num? quantity;
+  final String? unit;
+  final num? inStock;
+  final String? photoUrl;
+  final String? categoryCode;
+  final String? taskType;
+
+  bool get isStock => kind == 'stock_out' || kind == 'stock_in';
+
+  static VoiceAction? fromJson(Object? value) {
+    if (value is! Map) return null;
+    final id = value['id'];
+    final kind = value['kind'];
+    if (id is! String || kind is! String) return null;
+    return VoiceAction(
+      id: id,
+      kind: kind,
+      title: value['title'] as String? ?? '',
+      summary: value['summary'] as String? ?? '',
+      quantity: value['quantity'] as num?,
+      unit: value['unit'] as String?,
+      inStock: value['inStock'] as num?,
+      photoUrl: value['photoUrl'] as String?,
+      categoryCode: value['categoryCode'] as String?,
+      taskType: value['taskType'] as String?,
+    );
+  }
+}
+
 /// The assistant's answer: always something to say.
 class VoiceAnswer {
   const VoiceAnswer({
@@ -27,6 +80,8 @@ class VoiceAnswer {
     required this.outcome,
     this.used,
     this.limit,
+    this.actions = const <VoiceAction>[],
+    this.expiresAt,
   });
 
   final String answer;
@@ -38,13 +93,27 @@ class VoiceAnswer {
   final int? used;
   final int? limit;
 
+  /// With outcome `confirm`: the change offered, or 2 to 3 choices when more
+  /// than one item could match.
+  final List<VoiceAction> actions;
+
+  /// When the offer runs out (about 2 minutes).
+  final DateTime? expiresAt;
+
+  bool get needsConfirm => outcome == 'confirm' && actions.isNotEmpty;
+
   factory VoiceAnswer.fromJson(Map<String, Object?> json) {
     final usage = json['usage'];
+    final actions = json['actions'];
     return VoiceAnswer(
       answer: json['answer'] as String? ?? '',
       outcome: json['outcome'] as String? ?? 'error',
       used: usage is Map ? (usage['used'] as num?)?.toInt() : null,
       limit: usage is Map ? (usage['limit'] as num?)?.toInt() : null,
+      actions: actions is List
+          ? actions.map(VoiceAction.fromJson).whereType<VoiceAction>().toList()
+          : const <VoiceAction>[],
+      expiresAt: DateTime.tryParse(json['expiresAt'] as String? ?? ''),
     );
   }
 }
@@ -96,6 +165,24 @@ class VoiceApi {
     bool typed = false,
     List<VoiceTurn> history = const <VoiceTurn>[],
   }) async {
+    return _post('ask', <String, Object?>{
+      'farmId': farmId,
+      'text': text,
+      'alternatives': alternatives,
+      'source': typed ? 'typed' : 'voice',
+      'history': history.map((t) => t.toJson()).toList(),
+    });
+  }
+
+  /// The green button: makes the offered change. Pressing twice is safe.
+  Future<VoiceAnswer> confirm(String actionId) =>
+      _post('confirm', <String, Object?>{'actionId': actionId});
+
+  /// The red button: drops the offer (and the other choices with it).
+  Future<VoiceAnswer> cancel(String actionId) =>
+      _post('cancel', <String, Object?>{'actionId': actionId});
+
+  Future<VoiceAnswer> _post(String route, Map<String, Object?> body) async {
     final token = await _accessToken();
     if (token == null) {
       throw const OperationFailure(
@@ -107,20 +194,14 @@ class VoiceApi {
     try {
       response = await _client
           .post(
-            _base.resolve('ask'),
+            _base.resolve(route),
             headers: <String, String>{
               'Authorization': 'Bearer $token',
               'Content-Type': 'application/json',
             },
-            body: jsonEncode(<String, Object?>{
-              'farmId': farmId,
-              'text': text,
-              'alternatives': alternatives,
-              'source': typed ? 'typed' : 'voice',
-              'history': history.map((t) => t.toJson()).toList(),
-            }),
+            body: jsonEncode(body),
           )
-          .timeout(const Duration(seconds: 45));
+          .timeout(const Duration(seconds: 75));
     } on TimeoutException catch (error) {
       throw OperationFailure(
         OperationFailureKind.offline,
