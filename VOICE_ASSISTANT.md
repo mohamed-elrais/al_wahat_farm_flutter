@@ -132,14 +132,19 @@ big green button makes it.
 
 | Spoken | Tool | Who may (as in the app) | Runs on green |
 |---|---|---|---|
-| صرف، شيل، سحب ٣ كوع | `propose_stock_change` (out) | owner, agricultural engineer | `record_inventory` adjustment −3 |
+| صرف، شيل، سحب ٣ كوع | `propose_stock_change` (out) | owner, agricultural engineer, worker | `voice_record_stock_out` adjustment −3 |
 | وصل ١٠ ركاب | `propose_stock_change` (in) | owner, agricultural engineer | `record_inventory` addition +10 |
 | بدأت الري | `propose_start_task` | the people assigned (managers too) | `start_task` |
 | خلصت الري | `propose_complete_task` | the people assigned (managers too) | `complete_task` |
 
 Workers can't change stock in the app (`record_inventory_transaction` is for
-the owner and the agricultural engineer), so the assistant tells a worker so.
-The observer owner only looks. No tree problem reports by voice.
+the owner and the agricultural engineer). The owner decided (Dec 28) that
+workers may take stock out by voice, with the green button only. So every
+voice stock-out runs `public.voice_record_stock_out(action_id)`: it accepts
+only the caller's own offer that the green button is confirming, only a
+record_inventory stock-out, once per offer (its op_id), never below zero, for
+the owner, the engineer and workers. Adding stock stays with the owner and the
+engineer, and the assistant tells a worker so.
 
 How an offer works:
 
