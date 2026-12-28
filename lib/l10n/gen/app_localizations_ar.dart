@@ -4670,7 +4670,16 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get mapFilterPastIssuesOnly => 'كانت بها مشكلة سابقاً ولا مشكلة مفتوحة الآن';
+  String get mapIssueTimeFilter => 'متى';
+
+  @override
+  String get mapIssueTimeOpenNow => 'مفتوحة الآن';
+
+  @override
+  String get mapIssueTimeClosedNow => 'كانت سابقاً وأُغلقت';
+
+  @override
+  String get mapIssueTimeAnyTime => 'في أي وقت';
 
   @override
   String get issuesHistoryByIssue => 'حسب المشكلة';

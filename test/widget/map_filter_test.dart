@@ -15,6 +15,7 @@ import 'package:al_wahat_farm_flutter/features/trees/data/tree_record_repository
 import 'package:al_wahat_farm_flutter/features/trees/presentation/offshoot_controller.dart';
 import 'package:al_wahat_farm_flutter/app/theme/app_visuals.dart';
 import 'package:al_wahat_farm_flutter/l10n/gen/app_localizations.dart';
+import 'package:al_wahat_farm_flutter/features/map/domain/map_filter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -435,6 +436,65 @@ void main() {
     await tester.tap(find.byKey(const Key('fullscreen-map-filters')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('map-filters-sheet')), findsOneWidget);
+  });
+
+  testWidgets('dwarfism with open now, had before but closed now, or any time',
+      (tester) async {
+    _phone(tester);
+    final map = await tester.runAsync(loadComposedFarmMap);
+    final trees = map!.data.trees;
+    final stillOpen = trees[0];
+    final closed = trees[1];
+    final controller = await _issues(tester, <TreeIssueSummary>[
+      _issue(
+        id: 'dwarf-open',
+        tree: stillOpen,
+        type: TreeIssueType.dwarfism,
+        severity: IssueSeverity.medium,
+      ),
+      _issue(
+        id: 'dwarf-resolved',
+        tree: closed,
+        type: TreeIssueType.dwarfism,
+        severity: IssueSeverity.medium,
+        status: TreeIssueStatus.resolved,
+        activeIssueCount: 0,
+      ),
+    ]);
+    await _pumpMap(tester, map, issues: controller);
+
+    Future<Set<String>?> pick(IssueTime time) async {
+      await tester.tap(find.byKey(const Key('map-filters')));
+      await tester.pumpAndSettle();
+      await _tapChip(tester, Key('map-filter-issue-time-${time.name}'));
+      await tester.tap(find.byKey(const Key('map-filters-apply')));
+      await tester.pumpAndSettle();
+      return _mapPainter(tester).matchingTreeIds;
+    }
+
+    await tester.tap(find.byKey(const Key('map-filters')));
+    await tester.pumpAndSettle();
+    // Open now is the default, with only open and in-review statuses.
+    expect(
+      tester
+          .widget<FilterChip>(
+            find.byKey(const Key('map-filter-issue-time-openNow')),
+          )
+          .selected,
+      isTrue,
+    );
+    expect(find.byKey(const Key('map-filter-status-resolved')), findsNothing);
+    await _tapChip(tester, const Key('map-filter-type-dwarfism'));
+    await tester.tap(find.byKey(const Key('map-filters-apply')));
+    await tester.pumpAndSettle();
+    expect(_mapPainter(tester).matchingTreeIds, <String>{stillOpen.id});
+
+    expect(await pick(IssueTime.closedNow), <String>{closed.id});
+    expect(
+      await pick(IssueTime.anyTime),
+      <String>{stillOpen.id, closed.id},
+    );
+    expect(await pick(IssueTime.openNow), <String>{stillOpen.id});
   });
 
   testWidgets('the owner colours the map by offshoots; no one else can',

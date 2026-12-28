@@ -4565,7 +4565,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get mapFilterPastIssuesOnly => 'Had an issue before, none open now';
+  String get mapIssueTimeFilter => 'When';
+
+  @override
+  String get mapIssueTimeOpenNow => 'Open now';
+
+  @override
+  String get mapIssueTimeClosedNow => 'Had before, closed now';
+
+  @override
+  String get mapIssueTimeAnyTime => 'Any time';
 
   @override
   String get issuesHistoryByIssue => 'By issue';
