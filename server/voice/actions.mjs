@@ -9,6 +9,8 @@
 //
 // Day-one changes: stock in and out (record_inventory) and start and finish
 // a task (start_task, complete_task). No tree problem reports by voice.
+// Taking stock out runs public.voice_record_stock_out, which checks the offer
+// itself and lets workers do it too (only this way, with the green button).
 
 import { handlePhotoRequest } from '../photos.mjs';
 import { READ_TOOLS, ToolError, WRITE_TOOLS } from '../mcp_tools.mjs';
@@ -21,9 +23,12 @@ export const OFFER_SECONDS = 120;
 
 // Who may do what, as in the app (lib/shared/models/farm_role.dart): stock is
 // changed by the owner and the agricultural engineer; tasks are started and
-// finished by the people working them. The observer owner only looks, and
-// the accountant has no field work.
+// finished by the people working them. The owner also lets workers take
+// stock out by voice, with the green button (Dec 28); adding stock stays with
+// the owner and the engineer. The observer owner only looks, and the
+// accountant has no field work.
 const STOCK_ROLES = new Set(['owner', 'agricultural_engineer']);
+const STOCK_OUT_ROLES = new Set(['owner', 'agricultural_engineer', 'worker']);
 const TASK_ROLES = new Set(['owner', 'agricultural_engineer', 'worker']);
 
 // Fixed lines, spoken by the phone.
@@ -164,18 +169,20 @@ export const PROPOSE_TOOLS = [
       required: ['item', 'quantity', 'direction'],
     },
     async propose(ctx, args) {
-      if (!STOCK_ROLES.has(ctx.role)) {
+      const direction = args.direction === 'in' ? 'in' : 'out';
+      if (!(direction === 'in' ? STOCK_ROLES : STOCK_OUT_ROLES).has(ctx.role)) {
         throw new ToolError(
           ctx.role === 'observer_owner'
             ? 'This account can look at the farm but not change it.'
-            : 'Only the owner or the agricultural engineer can change stock in the app.',
+            : ctx.role === 'worker'
+              ? 'Workers can take stock out, but only the owner or the agricultural engineer can add stock.'
+              : 'Only the owner or the agricultural engineer can change stock in the app.',
         );
       }
       const quantity = Number(args.quantity);
       if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 100000) {
         throw new ToolError('Ask how many: the quantity must be a number above zero.');
       }
-      const direction = args.direction === 'in' ? 'in' : 'out';
       const data = await inventory(ctx);
       const { matches, close } = matchItems(data.items, data.categories, [args.item, ...ctx.heard]);
       if (!matches.length) throw new ToolError(`No item in the store matches "${args.item}". Ask for another word.`);
@@ -310,11 +317,25 @@ export async function offer(ctx, proposals) {
 function failureLine(message) {
   const text = String(message ?? '');
   if (/negative|available/i.test(text)) return ACTION_LINES.notEnough;
-  if (/not assigned|only the owner|not allowed|permission|cannot be changed|look at the farm/i.test(text)) {
+  if (/not assigned|only the owner|not allowed|permission|cannot be changed|cannot take|look at the farm/i.test(text)) {
     return ACTION_LINES.notAllowed;
   }
   if (/status|can be started|cannot be completed/i.test(text)) return ACTION_LINES.wrongStatus;
   return ACTION_LINES.failed;
+}
+
+// Stock out by voice goes through voice_record_stock_out, not
+// record_inventory, which the app keeps for managers: it makes exactly the
+// offered (and now claimed) change, once per offer, for the owner, the
+// engineer and workers alike. Adding stock stays on record_inventory.
+function isStockOut(state) {
+  return state.tool === 'record_inventory' && Number(state.args?.quantity) < 0;
+}
+
+async function stockOutByVoice(ctx, actionId) {
+  const { data, error } = await ctx.db.rpc('voice_record_stock_out', { p_action_id: actionId });
+  if (error) throw new ToolError(error.message);
+  return { transactionId: data };
 }
 
 // The green button: claim, run exactly the offered tool with its op_id as the
@@ -340,7 +361,9 @@ export async function confirm(ctx, actionId) {
     errorText = `Tool ${state.tool} is not a voice change`;
   } else {
     try {
-      result = await tool.run(ctx, { ...state.args, opId: state.op_id });
+      result = isStockOut(state)
+        ? await stockOutByVoice(ctx, actionId)
+        : await tool.run(ctx, { ...state.args, opId: state.op_id });
       ok = true;
     } catch (error) {
       errorText = error instanceof ToolError ? error.message : 'Something went wrong on the server';

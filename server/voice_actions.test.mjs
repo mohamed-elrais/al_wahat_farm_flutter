@@ -71,6 +71,7 @@ function fakeSupabase({ role = 'owner', tasks = [], claim, cancelled = 1 } = {})
     if (rpc === 'voice_settle_action') return new Response(null, { status: 204 });
     if (rpc === 'voice_cancel_actions') return Response.json(cancelled);
     if (rpc === 'record_inventory_transaction') return Response.json('tx-1');
+    if (rpc === 'voice_record_stock_out') return Response.json('tx-2');
     if (rpc === 'start_assigned_task' || rpc === 'complete_task') return new Response(null, { status: 204 });
     if (rpc === 'photo_path_access') {
       return Response.json(body.p_paths.map((path) => ({ path, can_view: true, can_write: false })));
@@ -186,10 +187,13 @@ test('when two items could match, both are offered as a choice', async () => {
   assert.equal(json.actions[1].photoUrl, null);
 });
 
-test('not enough stock, a worker and an unknown item are refused through the model', async () => {
+const stockIn = (item, quantity) => ({ toolCalls: [{ id: 'p', name: 'propose_stock_change', args: { item, quantity, direction: 'in' } }] });
+
+test('not enough stock, a worker adding stock and an unknown item are refused through the model', async () => {
   for (const [role, turn, expected] of [
     ['owner', stockOut('ركاب', 5), /Not enough stock: ركاب 63×16 مللي has 2/],
-    ['worker', stockOut('ركاب', 1), /Only the owner or the agricultural engineer/],
+    ['worker', stockIn('ركاب', 1), /Workers can take stock out, but only the owner or the agricultural engineer can add stock/],
+    ['accountant', stockOut('ركاب', 1), /Only the owner or the agricultural engineer/],
     ['observer_owner', stockOut('ركاب', 1), /can look at the farm but not change it/],
     ['owner', stockOut('مضخة', 1), /No item in the store matches/],
   ]) {
@@ -211,16 +215,51 @@ test('the model words fail but a recognizer guess matches the item', async () =>
 
 test('the green button makes exactly the offered change with its op_id', async () => {
   const supabase = fakeSupabase({
-    claim: { status: 'run', tool: 'record_inventory', op_id: OP, args: { itemId: 'i110', transactionType: 'adjustment', quantity: -3, note: 'صرف' } },
+    claim: { status: 'run', tool: 'record_inventory', op_id: OP, args: { itemId: 'i110', transactionType: 'addition', quantity: 3, note: 'وارد' } },
   });
   const { json } = await call('confirm', { actionId: ACTION_1 }, { supabase });
   assert.deepEqual(json, { answer: ACTION_LINES.done, outcome: 'done' });
   assert.deepEqual(supabase.rpc('record_inventory_transaction'), [
-    { p_item_id: 'i110', p_transaction_type: 'adjustment', p_quantity: -3, p_note: 'صرف', p_op_id: OP },
+    { p_item_id: 'i110', p_transaction_type: 'addition', p_quantity: 3, p_note: 'وارد', p_op_id: OP },
   ]);
+  assert.deepEqual(supabase.rpc('voice_record_stock_out'), []);
   const [settle] = supabase.rpc('voice_settle_action');
   assert.equal(settle.p_id, ACTION_1);
   assert.equal(settle.p_ok, true);
+});
+
+test('a worker takes stock out: offered with the green button, made by voice_record_stock_out', async () => {
+  let supabase = fakeSupabase({ role: 'worker' });
+  const model = scriptedModel([stockOut('ركاب', 1)]);
+  const { json } = await call('ask', askBody('صرفت ركاب واحد'), { supabase, model });
+  assert.equal(json.outcome, 'confirm');
+  assert.equal(json.actions[0].title, 'ركاب 63×16 مللي');
+
+  supabase = fakeSupabase({
+    role: 'worker',
+    claim: { status: 'run', tool: 'record_inventory', op_id: OP, args: { itemId: 'i63', transactionType: 'adjustment', quantity: -1, note: 'صرف' } },
+  });
+  const confirmed = await call('confirm', { actionId: ACTION_1 }, { supabase });
+  assert.deepEqual(confirmed.json, { answer: ACTION_LINES.done, outcome: 'done' });
+  assert.deepEqual(supabase.rpc('voice_record_stock_out'), [{ p_action_id: ACTION_1 }]);
+  assert.deepEqual(supabase.rpc('record_inventory_transaction'), []);
+  assert.equal(supabase.rpc('voice_settle_action')[0].p_ok, true);
+
+  // The database refuses (role or stock): the worker hears it plainly.
+  supabase = fakeSupabase({
+    role: 'worker',
+    claim: { status: 'run', tool: 'record_inventory', op_id: OP, args: { itemId: 'i63', quantity: -1 } },
+  });
+  const original = supabase.fetcher;
+  supabase.fetcher = async (input, init) => {
+    const url = new URL(typeof input === 'string' ? input : input.url);
+    if (url.pathname === '/rest/v1/rpc/voice_record_stock_out') {
+      return Response.json({ message: 'Adjustment would make stock negative (available 0)', code: '23514' }, { status: 400 });
+    }
+    return original(input, init);
+  };
+  assert.equal((await call('confirm', { actionId: ACTION_1 }, { supabase })).json.answer, ACTION_LINES.notEnough);
+  assert.equal(supabase.rpc('voice_settle_action')[0].p_ok, false);
 });
 
 test('a second tap, an expired offer and a refused change are said plainly', async () => {
