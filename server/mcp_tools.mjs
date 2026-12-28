@@ -339,6 +339,18 @@ const readTools = [
     },
   },
   {
+    name: 'get_tree_offshoot_history',
+    title: 'Get offshoot count history',
+    description:
+      "Every offshoot count of one tree, newest first: the count, when, who counted, and the inspection it came from (its section and date), or none for a count from the tree's Edit form.",
+    inputSchema: { treeId: id(), limit: limit() },
+    annotations: READ,
+    async run(ctx, a) {
+      const rows = await rpc(ctx, 'get_tree_offshoot_history', { p_tree_id: a.treeId });
+      return { total: rows.length, rows: rows.slice(0, a.limit) };
+    },
+  },
+  {
     name: 'get_tree_photos',
     title: 'List tree photos',
     description:

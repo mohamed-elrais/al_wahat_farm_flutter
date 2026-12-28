@@ -7502,6 +7502,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Task back on: {title}'**
   String notifTaskRestored(String title);
+
+  /// No description provided for @treeOffshootHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Offshoot history'**
+  String get treeOffshootHistory;
+
+  /// No description provided for @treeOffshootHistoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No counts yet.'**
+  String get treeOffshootHistoryEmpty;
+
+  /// No description provided for @treeOffshootHistoryLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load offshoot history. Retry'**
+  String get treeOffshootHistoryLoadFailed;
+
+  /// No description provided for @treeOffshootChangeUp.
+  ///
+  /// In en, this message translates to:
+  /// **'+{change} since {date}'**
+  String treeOffshootChangeUp(int change, String date);
+
+  /// No description provided for @treeOffshootChangeDown.
+  ///
+  /// In en, this message translates to:
+  /// **'−{change} since {date}'**
+  String treeOffshootChangeDown(int change, String date);
+
+  /// No description provided for @treeOffshootChangeNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No change since {date}'**
+  String treeOffshootChangeNone(String date);
+
+  /// No description provided for @treeOffshootFromInspection.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspection of section {section}'**
+  String treeOffshootFromInspection(String section);
+
+  /// No description provided for @treeOffshootFromInspectionNoSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspection'**
+  String get treeOffshootFromInspectionNoSection;
+
+  /// No description provided for @treeOffshootFromEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit form'**
+  String get treeOffshootFromEdit;
+
+  /// No description provided for @treeOffshootShowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all ({count})'**
+  String treeOffshootShowAll(int count);
+
+  /// No description provided for @treeOffshootChartSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Offshoot counts over time, from {first} to {last}'**
+  String treeOffshootChartSemantics(int first, int last);
+
+  /// No description provided for @mapFilterPastIssuesOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Had an issue before, none open now'**
+  String get mapFilterPastIssuesOnly;
+
+  /// No description provided for @issuesHistoryByIssue.
+  ///
+  /// In en, this message translates to:
+  /// **'By issue'**
+  String get issuesHistoryByIssue;
+
+  /// No description provided for @issuesHistoryByTree.
+  ///
+  /// In en, this message translates to:
+  /// **'By tree'**
+  String get issuesHistoryByTree;
+
+  /// No description provided for @issuesTreePastCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 past issue} other{{count} past issues}}'**
+  String issuesTreePastCount(int count);
+
+  /// No description provided for @issuesTreeLastClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Last: {type}, closed {date}'**
+  String issuesTreeLastClosed(String type, String date);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

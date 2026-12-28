@@ -1294,6 +1294,7 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
             treeId: treeId,
             count: offshoots,
             countedAt: now,
+            sessionId: details.session.id,
           );
           offshootCounts?.show(treeId, offshoots, now);
         } catch (_) {}

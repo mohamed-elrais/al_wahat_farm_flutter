@@ -1,4 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
+
+import 'package:al_wahat_farm_flutter/core/cache/local_cache_store.dart';
+import 'package:al_wahat_farm_flutter/core/logging/safe_log.dart';
 
 import 'package:al_wahat_farm_flutter/core/errors/operation_failure.dart';
 import 'package:al_wahat_farm_flutter/features/farm/domain/farm_hierarchy.dart';
@@ -13,7 +17,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 export 'package:al_wahat_farm_flutter/features/trees/domain/offshoot_summary.dart'
-    show TreeOffshootCount;
+    show TreeOffshootCount, TreeOffshootEntry, TreeOffshootHistory;
 
 /// A tree's grade and the owner's offshoot counts (TREES_AND_WALK_PLAN.md),
 /// and its health set by hand (TREE_EDIT_PLAN.md).
@@ -37,16 +41,20 @@ abstract interface class TreeRecordRepository {
     String? opId,
   });
 
-  /// Owner only.
+  /// Owner only. [sessionId] when counted during an inspection.
   Future<void> setOffshoots({
     required String treeId,
     required int count,
     DateTime? countedAt,
+    String? sessionId,
     String? opId,
   });
 
   /// Owner only; null when never counted.
   Future<TreeOffshootCount?> latestOffshoots(String treeId);
+
+  /// Owner and observer owner: every count for the tree, newest first.
+  Future<TreeOffshootHistory> offshootHistory(String treeId);
 
   /// Owner only: the latest count of every counted active tree, by tree id.
   Future<Map<String, TreeOffshootCount>> farmOffshoots(String farmId);
@@ -94,6 +102,7 @@ class SupabaseTreeRecordRepository implements TreeRecordRepository {
     required String treeId,
     required int count,
     DateTime? countedAt,
+    String? sessionId,
     String? opId,
   }) =>
       _guard(() =>
@@ -102,7 +111,23 @@ class SupabaseTreeRecordRepository implements TreeRecordRepository {
             'p_count': count,
             'p_counted_at': countedAt?.toUtc().toIso8601String(),
             'p_op_id': opId,
+            // Sent only when there is one, so a count from the Edit form
+            // still saves against a database without the parameter.
+            if (sessionId != null) 'p_session_id': sessionId,
           }));
+
+  @override
+  Future<TreeOffshootHistory> offshootHistory(String treeId) =>
+      _guard(() async {
+        final rows = await _client.rpc<List<dynamic>>(
+          'get_tree_offshoot_history',
+          params: <String, Object?>{'p_tree_id': treeId},
+        );
+        return TreeOffshootHistory(<TreeOffshootEntry>[
+          for (final row in rows.cast<Map<String, dynamic>>())
+            TreeOffshootEntry.fromJson(row),
+        ]);
+      });
 
   @override
   Future<TreeOffshootCount?> latestOffshoots(String treeId) => _guard(() async {
@@ -168,18 +193,23 @@ class OfflineTreeRecordRepository implements TreeRecordRepository {
     required TreeRecordRepository inner,
     required OutboxStore outbox,
     required SyncEngine syncEngine,
+    LocalCacheStore? cache,
     Uuid uuid = const Uuid(),
     DateTime Function()? clock,
   })  : _inner = inner,
         _outbox = outbox,
         _syncEngine = syncEngine,
+        _cache = cache,
         _uuid = uuid,
         _clock = clock ?? DateTime.now;
 
   final TreeRecordRepository _inner;
   final OutboxStore _outbox;
   final SyncEngine _syncEngine;
+  final LocalCacheStore? _cache;
   final Uuid _uuid;
+
+  static const historyCachePrefix = '${privateCachePrefix}offshoot_history:';
   final DateTime Function() _clock;
 
   Future<void> _queue(PendingMutationKind kind, Map<String, Object?> payload,
@@ -235,6 +265,7 @@ class OfflineTreeRecordRepository implements TreeRecordRepository {
     required String treeId,
     required int count,
     DateTime? countedAt,
+    String? sessionId,
     String? opId,
   }) =>
       _queue(
@@ -243,6 +274,7 @@ class OfflineTreeRecordRepository implements TreeRecordRepository {
           'treeId': treeId,
           'count': count,
           'countedAt': (countedAt ?? _clock()).toUtc().toIso8601String(),
+          if (sessionId != null) 'sessionId': sessionId,
         },
         opId,
       );
@@ -250,6 +282,45 @@ class OfflineTreeRecordRepository implements TreeRecordRepository {
   @override
   Future<TreeOffshootCount?> latestOffshoots(String treeId) =>
       _inner.latestOffshoots(treeId);
+
+  /// From the server, kept on the phone so it opens offline too.
+  @override
+  Future<TreeOffshootHistory> offshootHistory(String treeId) async {
+    final cache = _cache;
+    final key = '$historyCachePrefix$treeId';
+    try {
+      final history = await _inner.offshootHistory(treeId);
+      if (cache != null) {
+        try {
+          await cache.write(
+            key,
+            jsonEncode(<Object?>[
+              for (final entry in history.entries) entry.toJson(),
+            ]),
+          );
+        } catch (_) {
+          // Caching is best effort.
+        }
+      }
+      return history;
+    } catch (_) {
+      final raw = cache == null ? null : await cache.read(key);
+      if (raw == null) rethrow;
+      try {
+        return TreeOffshootHistory(<TreeOffshootEntry>[
+          for (final item in jsonDecode(raw) as List<Object?>)
+            TreeOffshootEntry.fromJson(Map<String, Object?>.from(item! as Map)),
+        ]);
+      } catch (error) {
+        SafeLog.event(
+          'offshoot_history_cache_dropped',
+          data: <String, Object?>{'error': error.runtimeType},
+        );
+        await cache!.remove(key);
+        rethrow;
+      }
+    }
+  }
 
   @override
   Future<Map<String, TreeOffshootCount>> farmOffshoots(String farmId) =>
@@ -279,6 +350,7 @@ class TreeRecordMutationExecutor implements MutationExecutor {
           treeId: payload['treeId']! as String,
           count: (payload['count']! as num).toInt(),
           countedAt: at('countedAt'),
+          sessionId: payload['sessionId'] as String?,
           opId: mutation.opId,
         ),
       PendingMutationKind.setTreeHealth => _repository.setHealth(

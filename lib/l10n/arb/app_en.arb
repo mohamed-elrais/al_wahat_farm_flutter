@@ -2138,5 +2138,29 @@
         "type": "String"
       }
     }
-  }
+  },
+  "treeOffshootHistory": "Offshoot history",
+  "treeOffshootHistoryEmpty": "No counts yet.",
+  "treeOffshootHistoryLoadFailed": "Could not load offshoot history. Retry",
+  "treeOffshootChangeUp": "+{change} since {date}",
+  "@treeOffshootChangeUp": {"placeholders": {"change": {"type": "int"}, "date": {"type": "String"}}},
+  "treeOffshootChangeDown": "−{change} since {date}",
+  "@treeOffshootChangeDown": {"placeholders": {"change": {"type": "int"}, "date": {"type": "String"}}},
+  "treeOffshootChangeNone": "No change since {date}",
+  "@treeOffshootChangeNone": {"placeholders": {"date": {"type": "String"}}},
+  "treeOffshootFromInspection": "Inspection of section {section}",
+  "@treeOffshootFromInspection": {"placeholders": {"section": {"type": "String"}}},
+  "treeOffshootFromInspectionNoSection": "Inspection",
+  "treeOffshootFromEdit": "Edit form",
+  "treeOffshootShowAll": "Show all ({count})",
+  "@treeOffshootShowAll": {"placeholders": {"count": {"type": "int"}}},
+  "treeOffshootChartSemantics": "Offshoot counts over time, from {first} to {last}",
+  "@treeOffshootChartSemantics": {"placeholders": {"first": {"type": "int"}, "last": {"type": "int"}}},
+  "mapFilterPastIssuesOnly": "Had an issue before, none open now",
+  "issuesHistoryByIssue": "By issue",
+  "issuesHistoryByTree": "By tree",
+  "issuesTreePastCount": "{count, plural, =1{1 past issue} other{{count} past issues}}",
+  "@issuesTreePastCount": {"placeholders": {"count": {"type": "int"}}},
+  "issuesTreeLastClosed": "Last: {type}, closed {date}",
+  "@issuesTreeLastClosed": {"placeholders": {"type": {"type": "String"}, "date": {"type": "String"}}}
 }

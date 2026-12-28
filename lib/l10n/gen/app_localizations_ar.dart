@@ -4623,4 +4623,76 @@ class AppLocalizationsAr extends AppLocalizations {
   String notifTaskRestored(String title) {
     return 'عادت المهمة: $title';
   }
+
+  @override
+  String get treeOffshootHistory => 'سجل الفسائل';
+
+  @override
+  String get treeOffshootHistoryEmpty => 'لا توجد أعداد بعد.';
+
+  @override
+  String get treeOffshootHistoryLoadFailed => 'تعذر تحميل سجل الفسائل. إعادة المحاولة';
+
+  @override
+  String treeOffshootChangeUp(int change, String date) {
+    return '+$change منذ $date';
+  }
+
+  @override
+  String treeOffshootChangeDown(int change, String date) {
+    return '−$change منذ $date';
+  }
+
+  @override
+  String treeOffshootChangeNone(String date) {
+    return 'بلا تغيير منذ $date';
+  }
+
+  @override
+  String treeOffshootFromInspection(String section) {
+    return 'فحص القطاع $section';
+  }
+
+  @override
+  String get treeOffshootFromInspectionNoSection => 'فحص';
+
+  @override
+  String get treeOffshootFromEdit => 'نموذج التعديل';
+
+  @override
+  String treeOffshootShowAll(int count) {
+    return 'عرض الكل ($count)';
+  }
+
+  @override
+  String treeOffshootChartSemantics(int first, int last) {
+    return 'أعداد الفسائل عبر الزمن، من $first إلى $last';
+  }
+
+  @override
+  String get mapFilterPastIssuesOnly => 'كانت بها مشكلة سابقاً ولا مشكلة مفتوحة الآن';
+
+  @override
+  String get issuesHistoryByIssue => 'حسب المشكلة';
+
+  @override
+  String get issuesHistoryByTree => 'حسب الشجرة';
+
+  @override
+  String issuesTreePastCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مشكلة سابقة',
+      few: '$count مشكلات سابقة',
+      two: 'مشكلتان سابقتان',
+      one: 'مشكلة سابقة واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String issuesTreeLastClosed(String type, String date) {
+    return 'الأخيرة: $type، أُغلقت $date';
+  }
 }

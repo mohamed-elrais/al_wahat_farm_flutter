@@ -235,13 +235,13 @@ test('initialize names the server and gives instructions', async () => {
   assert.match(init.instructions, /Nothing can be deleted/);
 });
 
-test('17 read tools and 36 write tools, and none of them deletes', async () => {
+test('18 read tools and 36 write tools, and none of them deletes', async () => {
   const { response } = await mcp({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
   const { tools } = await result(response);
-  assert.equal(READ_TOOLS.length, 17);
+  assert.equal(READ_TOOLS.length, 18);
   assert.equal(WRITE_TOOLS.length, 36);
-  assert.equal(tools.length, 53);
-  assert.deepEqual(new Set(tools.map((t) => t.name)).size, 53);
+  assert.equal(tools.length, 54);
+  assert.deepEqual(new Set(tools.map((t) => t.name)).size, 54);
   for (const tool of tools) {
     assert.doesNotMatch(tool.name, /delete|remove|purge/, tool.name);
     const isRead = READ_TOOLS.some((r) => r.name === tool.name);
@@ -289,6 +289,21 @@ test('cancel_tasks sends the tasks, the reason and the op id', async () => {
   const [rpc] = supabase.rpcCalls('cancel_tasks');
   assert.equal(rpc.auth, `Bearer ${OAUTH}`);
   assert.deepEqual(rpc.body, { p_task_ids: [TASK, FARM], p_reason: 'TEST duplicate', p_op_id: OP });
+});
+
+test('get_tree_offshoot_history reads one tree\'s counts, newest first', async () => {
+  const rows = [
+    { id: 'b', offshoot_count: 6, counted_at: '2026-12-27T09:00:00Z', inspection_section_code: 'B' },
+    { id: 'a', offshoot_count: 4, counted_at: '2026-12-03T09:00:00Z', inspection_section_code: null },
+  ];
+  const supabase = fakeSupabase({ rpc: { get_tree_offshoot_history: rows } });
+  const { response } = await call('get_tree_offshoot_history', { treeId: FARM, limit: 1 }, { supabase });
+  const res = await result(response);
+  assert.equal(res.isError, undefined);
+  assert.deepEqual(JSON.parse(res.content[0].text), { total: 2, rows: [rows[0]] });
+  const [rpc] = supabase.rpcCalls('get_tree_offshoot_history');
+  assert.equal(rpc.auth, `Bearer ${OAUTH}`);
+  assert.deepEqual(rpc.body, { p_tree_id: FARM });
 });
 
 test('create_farm_task calls the RPC as the user and logs the call', async () => {

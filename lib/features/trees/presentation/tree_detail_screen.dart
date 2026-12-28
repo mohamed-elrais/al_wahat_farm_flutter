@@ -3,6 +3,8 @@ import 'package:al_wahat_farm_flutter/core/widgets/paper_background.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/wahat_card.dart';
 import 'package:al_wahat_farm_flutter/features/auth/presentation/authenticated_gate.dart';
 import 'package:al_wahat_farm_flutter/features/farm/presentation/farm_hierarchy_gate.dart';
+import 'package:al_wahat_farm_flutter/features/issues/domain/issue_workspace.dart';
+import 'package:al_wahat_farm_flutter/features/issues/presentation/issue_workspace_controller.dart';
 import 'package:al_wahat_farm_flutter/features/trees/domain/tree_identity.dart';
 import 'package:al_wahat_farm_flutter/features/trees/presentation/tree_detail_sheet.dart';
 import 'package:flutter/material.dart';
@@ -39,6 +41,15 @@ class TreeDetailScreen extends StatelessWidget {
             ),
           ),
           WahatCard(child: TreeDetailContent(tree: tree)),
+          if (IssueWorkspaceScope.maybeOf(context)
+              case final issues?) ...<Widget>[
+            const SizedBox(height: 12),
+            WahatCard(
+              child: _PastIssues(
+                load: () => issues.listTreeHistory(tree.id),
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           if (canManageTasks)
             FilledButton.icon(
@@ -60,6 +71,29 @@ class TreeDetailScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The tree's resolved and dismissed issues, like the map's tree sheet
+/// shows, so a scanned tree shows its past problems too.
+class _PastIssues extends StatefulWidget {
+  const _PastIssues({required this.load});
+
+  final Future<List<TreeIssueOccurrence>> Function() load;
+
+  @override
+  State<_PastIssues> createState() => _PastIssuesState();
+}
+
+class _PastIssuesState extends State<_PastIssues> {
+  late Future<List<TreeIssueOccurrence>> _history = widget.load();
+
+  @override
+  Widget build(BuildContext context) => TreeIssueHistory(
+        key: const Key('tree-detail-issue-history'),
+        history: _history,
+        onOpenIssue: (issueId) => context.go('/issues/$issueId'),
+        onRetry: () => setState(() => _history = widget.load()),
+      );
 }
 
 class _TreeUnavailableScreen extends StatelessWidget {

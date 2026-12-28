@@ -44,6 +44,7 @@ class FarmMapScreen extends StatefulWidget {
     this.mapFuture,
     this.focus,
     this.linkColorBy,
+    this.linkPastIssues = false,
     this.plantingPitRepository,
     this.location = const DeviceLocationService(),
     this.treePhotos,
@@ -65,6 +66,10 @@ class FarmMapScreen extends StatefulWidget {
   /// Opens in this colour (`/map?issues=1` or `/map?color=offshoots`, from
   /// the dashboard), without changing the colour remembered on the device.
   final MapColorBy? linkColorBy;
+
+  /// Opens filtered to trees that had an issue before and have none open
+  /// now (`/map?past=1`).
+  final bool linkPastIssues;
 
   @override
   State<FarmMapScreen> createState() => _FarmMapScreenState();
@@ -125,6 +130,9 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
     super.initState();
     _pendingFocus = widget.focus;
     if (widget.linkColorBy case final mode?) _useLinkColor(mode);
+    if (widget.linkPastIssues) {
+      _filter = _filter.copyWith(pastIssuesOnly: true);
+    }
     _map = widget.mapFuture ??
         const MapAssetRepository().load().then(ProjectedFarmMap.new);
   }
@@ -139,6 +147,9 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
     if (widget.linkColorBy case final mode?
         when mode != oldWidget.linkColorBy) {
       _useLinkColor(mode);
+    }
+    if (widget.linkPastIssues && !oldWidget.linkPastIssues) {
+      _filter = _filter.copyWith(pastIssuesOnly: true);
     }
   }
 
@@ -525,6 +536,10 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
         loadOffshoots: records == null || !isLive || !seesOffshoots
             ? null
             : () => records.latestOffshoots(tree.id),
+        // Kept on the phone after it loads once, so it opens offline too.
+        loadOffshootHistory: records == null || !seesOffshoots
+            ? null
+            : () => records.offshootHistory(tree.id),
         onEdit: records == null || !isLive || !canManageTasks
             ? null
             : (edit) async {
@@ -593,6 +608,14 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
           ? OffshootScope.maybeOf(context)?.numbers
           : null;
 
+  /// The issues [filter] matches against: every loaded one when it asks
+  /// for closed issues, else the active ones.
+  List<TreeIssueSummary> _issuePool(
+    MapFilter filter,
+    List<TreeIssueSummary> all,
+  ) =>
+      filter.readsClosedIssues ? all : _activeIssues(all);
+
   /// Open and in-review issues; the loaded list also holds history.
   List<TreeIssueSummary> _activeIssues(List<TreeIssueSummary> all) {
     if (!identical(all, _lastAllIssues)) {
@@ -606,13 +629,13 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
   /// What the filter keeps, worked out again only when something it reads
   /// changes: new sets make the web map redraw all its tiles.
   _MapMatches _matches(ProjectedFarmMap map, List<TreeIssueSummary> all) {
-    final active = _activeIssues(all);
+    final pool = _issuePool(_filter, all);
     final byIssues = _shownColorBy == MapColorBy.issues;
-    final key = (map, active, _filter, byIssues);
+    final key = (map, pool, _filter, byIssues);
     if (key == _lastMatchesKey) return _lastMatches!;
-    final issues = _filter.matchingIssues(active);
+    final issues = _filter.matchingIssues(pool);
     final matches = (
-      trees: _filter.matchingTrees(map.data.trees, active),
+      trees: _filter.matchingTrees(map.data.trees, pool),
       markers: byIssues ? _issueMarkers(issues) : null,
       issues: issues,
     );
@@ -658,10 +681,8 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
     required ProjectedFarmMap map,
     required Size viewport,
   }) async {
-    final issues = _activeIssues(
-      IssueWorkspaceScope.maybeOf(context)?.allIssues ??
-          const <TreeIssueSummary>[],
-    );
+    final all = IssueWorkspaceScope.maybeOf(context)?.allIssues ??
+        const <TreeIssueSummary>[];
     final result = await showModalBottomSheet<MapFilter>(
       context: presentationContext ?? context,
       useRootNavigator: true,
@@ -673,7 +694,7 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
             .map((section) => section.id)
             .toList(growable: false),
         trees: map.data.trees,
-        issues: issues,
+        issues: all,
       ),
     );
     if (result == null || !mounted) return;
@@ -682,7 +703,7 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
       _selectedTree = null;
       _selectedPlantingPit = null;
     });
-    _fitFilter(map, result, issues, viewport);
+    _fitFilter(map, result, _issuePool(result, all), viewport);
   }
 
   /// Fits the trees the filter keeps, else its sections, else the farm.
@@ -1336,7 +1357,7 @@ class _MapFilterSheet extends StatefulWidget {
   final List<String> sections;
   final List<FarmTree> trees;
 
-  /// Active issues, for the live count.
+  /// Every loaded issue, closed ones too, for the live count.
   final List<TreeIssueSummary> issues;
 
   @override
@@ -1357,7 +1378,10 @@ class _MapFilterSheetState extends State<_MapFilterSheet> {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final filter = _filter;
-    final trees = filter.matchingTrees(widget.trees, widget.issues)?.length ??
+    final pool = filter.readsClosedIssues
+        ? widget.issues
+        : widget.issues.where((issue) => issue.isActive).toList();
+    final trees = filter.matchingTrees(widget.trees, pool)?.length ??
         widget.trees.where((tree) => filter.inSections(tree.section)).length;
     Widget heading(String text) => Padding(
           padding: const EdgeInsets.only(top: 12, bottom: 6),
@@ -1509,10 +1533,7 @@ class _MapFilterSheetState extends State<_MapFilterSheet> {
                         ]),
                         heading(l10n.mapIssueStatusFilter),
                         chips(const Key('map-filter-statuses'), <Widget>[
-                          for (final status in <TreeIssueStatus>[
-                            TreeIssueStatus.open,
-                            TreeIssueStatus.inReview,
-                          ])
+                          for (final status in TreeIssueStatus.values)
                             chip(
                               key: Key('map-filter-status-${status.name}'),
                               selected: filter.statuses.contains(status),
@@ -1524,6 +1545,14 @@ class _MapFilterSheetState extends State<_MapFilterSheet> {
                             ),
                         ]),
                         const SizedBox(height: 4),
+                        SwitchListTile.adaptive(
+                          key: const Key('map-filter-past-issues'),
+                          contentPadding: EdgeInsets.zero,
+                          value: filter.pastIssuesOnly,
+                          title: Text(l10n.mapFilterPastIssuesOnly),
+                          onChanged: (value) =>
+                              _change(filter.copyWith(pastIssuesOnly: value)),
+                        ),
                         SwitchListTile.adaptive(
                           key: const Key('map-filter-hide-others'),
                           contentPadding: EdgeInsets.zero,
@@ -2639,6 +2668,13 @@ class _FilterBar extends StatelessWidget {
           filter.statuses,
           (status) => status.localizedLabel(l10n),
           filter.copyWith(statuses: const <TreeIssueStatus>{}),
+        ),
+      if (filter.pastIssuesOnly)
+        chip(
+          key: const Key('map-filter-chip-past-issues'),
+          label: l10n.mapFilterPastIssuesOnly,
+          onPressed: openFilters,
+          onDeleted: () => change(filter.copyWith(pastIssuesOnly: false)),
         ),
       if (filter.filtersTrees)
         TextButton(

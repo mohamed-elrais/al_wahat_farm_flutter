@@ -1,3 +1,4 @@
+import 'package:al_wahat_farm_flutter/core/cache/local_cache_store.dart';
 import 'package:al_wahat_farm_flutter/core/connectivity/connectivity_service.dart';
 import 'package:al_wahat_farm_flutter/features/farm/domain/farm_hierarchy.dart';
 import 'package:al_wahat_farm_flutter/features/sync/data/outbox_store.dart';
@@ -36,9 +37,11 @@ class _Recorder implements TreeRecordRepository {
     required String treeId,
     required int count,
     DateTime? countedAt,
+    String? sessionId,
     String? opId,
   }) async =>
-      calls.add('offshoots $treeId $count $opId');
+      calls.add('offshoots $treeId $count $opId'
+          '${sessionId == null ? '' : ' $sessionId'}');
 
   @override
   Future<TreeOffshootCount?> latestOffshoots(String treeId) async => null;
@@ -46,6 +49,15 @@ class _Recorder implements TreeRecordRepository {
   @override
   Future<Map<String, TreeOffshootCount>> farmOffshoots(String farmId) async =>
       const <String, TreeOffshootCount>{};
+
+  TreeOffshootHistory? history;
+
+  @override
+  Future<TreeOffshootHistory> offshootHistory(String treeId) async {
+    final value = history;
+    if (value == null) throw StateError('offline');
+    return value;
+  }
 }
 
 class _NoExecutor implements MutationExecutor {
@@ -130,7 +142,11 @@ void main() {
       grade: TreeGrade.weak,
       sessionId: 'session',
     );
-    await repository.setOffshoots(treeId: 'tree', count: 3);
+    await repository.setOffshoots(
+      treeId: 'tree',
+      count: 3,
+      sessionId: 'session',
+    );
     await repository.setHealth(
       treeId: 'tree',
       health: TreeHealthStatus.needsMonitoring,
@@ -156,10 +172,76 @@ void main() {
     }
     expect(server.calls, <String>[
       'grade tree weak session 2026-10-21T09:00:00.000Z ${queued[0].opId}',
-      'offshoots tree 3 ${queued[1].opId}',
+      'offshoots tree 3 ${queued[1].opId} session',
       'health tree needs_monitoring 2026-10-21T09:00:00.000Z '
           '${queued[2].opId}',
     ]);
+    engine.dispose();
+    connectivity.dispose();
+  });
+
+  test('offshoot history lists counts newest first with each change', () {
+    final history = TreeOffshootHistory(<TreeOffshootEntry>[
+      TreeOffshootEntry(
+          id: 'a', count: 2, countedAt: DateTime.utc(2026, 10, 21)),
+      TreeOffshootEntry(
+        id: 'c',
+        count: 6,
+        countedAt: DateTime.utc(2026, 12, 27),
+        sessionId: 'session',
+        sectionCode: 'B',
+      ),
+      TreeOffshootEntry(
+          id: 'b', count: 4, countedAt: DateTime.utc(2026, 12, 3)),
+    ]);
+    expect(history.entries.map((e) => e.id), <String>['c', 'b', 'a']);
+    expect(history.latest!.count, 6);
+    expect(history.previous!.count, 4);
+    expect(history.changeAt(0), 2);
+    expect(history.changeAt(1), 2);
+    expect(history.changeAt(2), isNull);
+    expect(history.chronological.map((e) => e.count), <int>[2, 4, 6]);
+    expect(history.entries.first.fromInspection, isTrue);
+    final json = history.entries.first.toJson();
+    final back = TreeOffshootEntry.fromJson(json);
+    expect(back.sectionCode, 'B');
+    expect(back.countedAt, DateTime.utc(2026, 12, 27));
+  });
+
+  test('offshoot history is kept on the phone and opens offline', () async {
+    final outbox = InMemoryOutboxStore();
+    final connectivity = ConnectivityController(_OfflineConnectivity());
+    await connectivity.start();
+    final engine = SyncEngine(
+      outbox: outbox,
+      executor: _NoExecutor(),
+      connectivity: connectivity,
+    );
+    final server = _Recorder()
+      ..history = TreeOffshootHistory(<TreeOffshootEntry>[
+        TreeOffshootEntry(
+          id: 'a',
+          count: 3,
+          countedAt: DateTime.utc(2026, 12, 3),
+          countedByName: 'Owner',
+        ),
+      ]);
+    final cache = InMemoryCacheStore();
+    final repository = OfflineTreeRecordRepository(
+      inner: server,
+      outbox: outbox,
+      syncEngine: engine,
+      cache: cache,
+    );
+    expect((await repository.offshootHistory('tree')).latest!.count, 3);
+    server.history = null; // now offline
+    final cached = await repository.offshootHistory('tree');
+    expect(cached.latest!.count, 3);
+    expect(cached.latest!.countedByName, 'Owner');
+    await expectLater(
+      repository.offshootHistory('other-tree'),
+      throwsStateError,
+    );
     engine.dispose();
     connectivity.dispose();
   });
