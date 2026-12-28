@@ -1,5 +1,5 @@
 // The Claude connector's tools (MCP_CONNECTOR.md): every action the app
-// offers except deletes. 17 read tools and 36 write tools. Each one calls the
+// offers except deletes. 18 read tools and 37 write tools. Each one calls the
 // same Supabase table or RPC the app uses, as the signed-in person, so row
 // level security and the RPCs' role checks decide what is allowed.
 //
@@ -191,8 +191,10 @@ function written(summary, extra = {}) {
 
 // Puts a photo in the app's photo storage (R2, same rules as the app's
 // uploads through /api/photos) and returns its storage path. The file name
-// comes from the opId, so a retry rewrites the same file.
-async function uploadPhoto(ctx, { farmId, taskId, photo, opId: op }) {
+// comes from the opId, so a retry rewrites the same file. Task and issue
+// photos go under the task's folder; item photos under `inventory`, the only
+// folder the database accepts for them (private.is_valid_inventory_image_path).
+async function uploadPhoto(ctx, { farmId, taskId, folder = taskId, photo, opId: op }) {
   let bytes;
   try {
     const raw = atob(photo.base64.replace(/^data:[^,]*,/, '').replace(/\s+/g, ''));
@@ -203,7 +205,7 @@ async function uploadPhoto(ctx, { farmId, taskId, photo, opId: op }) {
   const extension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[
     photo.contentType
   ];
-  const path = `${ctx.userId}/${farmId}/${taskId}/mcp-${op}.${extension}`;
+  const path = `${ctx.userId}/${farmId}/${folder}/mcp-${op}.${extension}`;
   const origin = new URL(ctx.env.MCP_PUBLIC_URL).origin;
   const response = await handlePhotoRequest(
     new Request(`${origin}/api/photos/object/${path}`, {
@@ -481,7 +483,7 @@ const readTools = [
       let items = ctx.db
         .from('inventory_items')
         .select(
-          'id, category_id, name, description, unit, quantity, minimum_stock, attributes, is_active, updated_at',
+          'id, category_id, name, description, unit, quantity, minimum_stock, attributes, image_path, is_active, updated_at',
         )
         .eq('farm_id', a.farmId)
         .order('name', { ascending: true });
@@ -1507,7 +1509,8 @@ const writeTools = [
   {
     name: 'create_inventory_item',
     title: 'Create an inventory item',
-    description: 'Add an inventory item with its unit and starting quantity.',
+    description:
+      'Add an inventory item with its unit and starting quantity. Add a photo only when you have the image itself.',
     inputSchema: {
       farmId: id(),
       categoryId: id(),
@@ -1517,10 +1520,20 @@ const writeTools = [
       minimumStock: z.number().min(0).optional(),
       attributes: z.record(z.string(), z.unknown()).optional(),
       initialQuantity: z.number().min(0).default(0),
+      photo: photoInput().optional(),
       opId: opId(),
     },
     annotations: WRITE,
     async run(ctx, a) {
+      // As the app does: the photo is stored first, then saved with the item.
+      const imagePath = a.photo
+        ? await uploadPhoto(ctx, {
+            farmId: a.farmId,
+            folder: 'inventory',
+            photo: a.photo,
+            opId: a.opId,
+          })
+        : null;
       const itemId = await rpc(ctx, 'create_inventory_item', {
         p_farm_id: a.farmId,
         p_category_id: a.categoryId,
@@ -1530,10 +1543,13 @@ const writeTools = [
         p_minimum_stock: orNull(a.minimumStock),
         p_attributes: a.attributes ?? {},
         p_initial_quantity: a.initialQuantity,
-        p_image_path: null,
+        p_image_path: imagePath,
         p_op_id: a.opId,
       });
-      return written(`Created item "${a.name}".`, { itemId });
+      return written(`Created item "${a.name}"${imagePath ? ' with its photo' : ''}.`, {
+        itemId,
+        ...(imagePath ? { imagePath } : {}),
+      });
     },
   },
   {
@@ -1569,6 +1585,51 @@ const writeTools = [
         p_is_active: orNull(a.isActive),
       });
       return written('Item updated.', { itemId: a.itemId });
+    },
+  },
+  {
+    name: 'set_inventory_item_photo',
+    title: "Set an inventory item's photo",
+    description:
+      "Set or replace an inventory item's photo, as the app's item form does. Works only when you have the image itself as data. The old photo file is kept.",
+    inputSchema: {
+      itemId: id(),
+      photo: photoInput(),
+      opId: opId(),
+    },
+    annotations: WRITE,
+    async run(ctx, a) {
+      const item = check(
+        await ctx.db
+          .from('inventory_items')
+          .select('id, farm_id, name')
+          .eq('id', a.itemId)
+          .maybeSingle(),
+      );
+      if (!item) throw new ToolError('Inventory item not found');
+      const path = await uploadPhoto(ctx, {
+        farmId: item.farm_id,
+        folder: 'inventory',
+        photo: a.photo,
+        opId: a.opId,
+      });
+      // Same path for the same opId, so a retry sets the same photo again.
+      // Every parameter, as update_inventory_item above sends them; only the
+      // photo changes.
+      await rpc(ctx, 'update_inventory_item', {
+        p_item_id: a.itemId,
+        p_name: null,
+        p_category_id: null,
+        p_description: null,
+        p_clear_description: false,
+        p_minimum_stock: null,
+        p_clear_minimum_stock: false,
+        p_attributes: null,
+        p_image_path: path,
+        p_clear_image: false,
+        p_is_active: null,
+      });
+      return written(`Photo set on "${item.name}".`, { itemId: a.itemId, imagePath: path });
     },
   },
   {

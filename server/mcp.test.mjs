@@ -235,13 +235,13 @@ test('initialize names the server and gives instructions', async () => {
   assert.match(init.instructions, /Nothing can be deleted/);
 });
 
-test('18 read tools and 36 write tools, and none of them deletes', async () => {
+test('18 read tools and 37 write tools, and none of them deletes', async () => {
   const { response } = await mcp({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
   const { tools } = await result(response);
   assert.equal(READ_TOOLS.length, 18);
-  assert.equal(WRITE_TOOLS.length, 36);
-  assert.equal(tools.length, 54);
-  assert.deepEqual(new Set(tools.map((t) => t.name)).size, 54);
+  assert.equal(WRITE_TOOLS.length, 37);
+  assert.equal(tools.length, 55);
+  assert.deepEqual(new Set(tools.map((t) => t.name)).size, 55);
   for (const tool of tools) {
     assert.doesNotMatch(tool.name, /delete|remove|purge/, tool.name);
     const isRead = READ_TOOLS.some((r) => r.name === tool.name);
@@ -516,4 +516,160 @@ test('a photo that is not an image is refused and nothing is registered', async 
   );
   assert.equal(res.isError, true);
   assert.equal(supabase.rpcCalls('add_task_photo').length, 0);
+});
+
+// --- Inventory photos ------------------------------------------------------
+
+const ITEM = '66666666-6666-4666-8666-666666666666';
+const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString('base64');
+
+test('set_inventory_item_photo stores the image in your inventory folder, then sets it', async () => {
+  const supabase = fakeSupabase({
+    tables: { inventory_items: [{ id: ITEM, farm_id: FARM, name: 'TEST elbow 16 mm' }] },
+  });
+  const environment = env();
+  const res = await result(
+    (
+      await call(
+        'set_inventory_item_photo',
+        { itemId: ITEM, photo: { base64: JPEG, contentType: 'image/jpeg' }, opId: OP },
+        { supabase, environment },
+      )
+    ).response,
+  );
+  assert.equal(res.isError, undefined, res.content[0].text);
+  // The only folder the database accepts for item photos.
+  const path = `${ME}/${FARM}/inventory/mcp-${OP}.jpg`;
+  assert.ok(environment.PHOTOS.objects.has(path));
+  assert.equal(environment.PHOTOS.objects.get(path).type, 'image/jpeg');
+  const [rpc] = supabase.rpcCalls('update_inventory_item');
+  assert.deepEqual(rpc.body, {
+    p_item_id: ITEM,
+    p_name: null,
+    p_category_id: null,
+    p_description: null,
+    p_clear_description: false,
+    p_minimum_stock: null,
+    p_clear_minimum_stock: false,
+    p_attributes: null,
+    p_image_path: path,
+    p_clear_image: false,
+    p_is_active: null,
+  });
+  assert.deepEqual(JSON.parse(res.content[0].text).imagePath, path);
+});
+
+test('set_inventory_item_photo: an unknown item stores nothing', async () => {
+  const supabase = fakeSupabase();
+  const environment = env();
+  const res = await result(
+    (
+      await call(
+        'set_inventory_item_photo',
+        { itemId: ITEM, photo: { base64: JPEG, contentType: 'image/jpeg' }, opId: OP },
+        { supabase, environment },
+      )
+    ).response,
+  );
+  assert.equal(res.isError, true);
+  assert.match(res.content[0].text, /Inventory item not found/);
+  assert.equal(environment.PHOTOS.objects.size, 0);
+  assert.equal(supabase.rpcCalls('update_inventory_item').length, 0);
+});
+
+test('set_inventory_item_photo refuses a file that is not an image', async () => {
+  const supabase = fakeSupabase({
+    tables: { inventory_items: [{ id: ITEM, farm_id: FARM, name: 'TEST elbow' }] },
+  });
+  const res = await result(
+    (
+      await call(
+        'set_inventory_item_photo',
+        {
+          itemId: ITEM,
+          photo: { base64: Buffer.from('not an image').toString('base64'), contentType: 'image/png' },
+          opId: OP,
+        },
+        { supabase },
+      )
+    ).response,
+  );
+  assert.equal(res.isError, true);
+  assert.equal(supabase.rpcCalls('update_inventory_item').length, 0);
+});
+
+test("set_inventory_item_photo passes the database's refusal on as it is", async () => {
+  const supabase = fakeSupabase({
+    rpc: {
+      update_inventory_item: new Error(
+        'Only the owner or agricultural engineer can manage inventory',
+      ),
+    },
+    tables: { inventory_items: [{ id: ITEM, farm_id: FARM, name: 'TEST elbow' }] },
+  });
+  const res = await result(
+    (
+      await call(
+        'set_inventory_item_photo',
+        { itemId: ITEM, photo: { base64: JPEG, contentType: 'image/jpeg' }, opId: OP },
+        { supabase },
+      )
+    ).response,
+  );
+  assert.equal(res.isError, true);
+  assert.match(res.content[0].text, /Only the owner or agricultural engineer/);
+});
+
+test('create_inventory_item with a photo saves the item with its picture', async () => {
+  const CATEGORY = '77777777-7777-4777-8777-777777777777';
+  const supabase = fakeSupabase({ rpc: { create_inventory_item: ITEM } });
+  const environment = env();
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a]).toString('base64');
+  const res = await result(
+    (
+      await call(
+        'create_inventory_item',
+        {
+          farmId: FARM,
+          categoryId: CATEGORY,
+          name: 'TEST tee 16 mm',
+          unit: 'piece',
+          initialQuantity: 12,
+          photo: { base64: png, contentType: 'image/png' },
+          opId: OP,
+        },
+        { supabase, environment },
+      )
+    ).response,
+  );
+  assert.equal(res.isError, undefined, res.content[0].text);
+  const path = `${ME}/${FARM}/inventory/mcp-${OP}.png`;
+  assert.ok(environment.PHOTOS.objects.has(path));
+  const [rpc] = supabase.rpcCalls('create_inventory_item');
+  assert.equal(rpc.body.p_image_path, path);
+  assert.equal(rpc.body.p_initial_quantity, 12);
+  assert.equal(rpc.body.p_op_id, OP);
+});
+
+test('create_inventory_item without a photo stores nothing', async () => {
+  const supabase = fakeSupabase({ rpc: { create_inventory_item: ITEM } });
+  const environment = env();
+  const res = await result(
+    (
+      await call(
+        'create_inventory_item',
+        {
+          farmId: FARM,
+          categoryId: '77777777-7777-4777-8777-777777777777',
+          name: 'TEST valve',
+          unit: 'piece',
+          opId: OP,
+        },
+        { supabase, environment },
+      )
+    ).response,
+  );
+  assert.equal(res.isError, undefined, res.content[0].text);
+  assert.equal(environment.PHOTOS.objects.size, 0);
+  assert.equal(supabase.rpcCalls('create_inventory_item')[0].body.p_image_path, null);
 });

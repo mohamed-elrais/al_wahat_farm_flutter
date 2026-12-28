@@ -17,7 +17,7 @@ Nothing can be deleted through it.
 | `functions/mcp.js` | Pages Function for `POST /mcp` |
 | `functions/.well-known/oauth-protected-resource/mcp.js` (and `index.js`) | Protected resource metadata (RFC 9728) |
 | `server/mcp.mjs` | Token check, rate limit, audit log, MCP transport |
-| `server/mcp_tools.mjs` | The 54 tools (18 read, 36 write) |
+| `server/mcp_tools.mjs` | The 55 tools (18 read, 37 write) |
 | `server/inspection_route.mjs` | Port of `InspectionRoutePlanner` (route version 3) for `create_section_inspection`; keep it in step with the Dart planner |
 | `server/*.test.mjs` | `npm run test:server` |
 | `web/oauth/consent/` | Consent page (static, supabase-js); `config.js` is written by `tool/build_web.sh` |
@@ -75,7 +75,8 @@ Writes (each takes an `opId`, passed as `p_op_id` where the RPC takes one):
 - Operation plans: `create_operation_plan`, `update_operation_plan`*,
   `generate_tasks_now`*
 - Inventory: `create_inventory_category`, `update_inventory_category`,
-  `create_inventory_item`, `update_inventory_item`, `record_inventory`
+  `create_inventory_item` (with an optional photo), `update_inventory_item`,
+  `set_inventory_item_photo`, `record_inventory`
 - Planting pits: `create_planting_pit`, `set_planting_pit_status`
 - Farm: `create_farm`*
 - Account: `set_language`, `mark_notifications_read`
@@ -90,7 +91,11 @@ subscriptions.
 
 Photos: the photo tools take the image as base64 and store it through the same
 rules as `/api/photos` (`{user}/{farm}/{task}/mcp-{opId}.jpg`), so they work
-only when Claude has the image as data.
+only when Claude has the image as data. Inventory item photos go to
+`{user}/{farm}/inventory/mcp-{opId}.jpg`, the only form the database accepts
+for them (`private.is_valid_inventory_image_path`), and are saved with
+`update_inventory_item`'s `p_image_path`, as the app's item form does. Setting a
+new photo keeps the old file, since the connector never deletes.
 
 ## Safety
 
