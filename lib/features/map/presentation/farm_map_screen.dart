@@ -44,7 +44,7 @@ class FarmMapScreen extends StatefulWidget {
     this.mapFuture,
     this.focus,
     this.linkColorBy,
-    this.linkPastIssues = false,
+    this.linkIssueTime = IssueTime.openNow,
     this.plantingPitRepository,
     this.location = const DeviceLocationService(),
     this.treePhotos,
@@ -67,9 +67,9 @@ class FarmMapScreen extends StatefulWidget {
   /// the dashboard), without changing the colour remembered on the device.
   final MapColorBy? linkColorBy;
 
-  /// Opens filtered to trees that had an issue before and have none open
-  /// now (`/map?past=1`).
-  final bool linkPastIssues;
+  /// Opens with the issue filters on closed issues (`/map?past=1`) or on
+  /// any time (`/map?past=any`).
+  final IssueTime linkIssueTime;
 
   @override
   State<FarmMapScreen> createState() => _FarmMapScreenState();
@@ -130,8 +130,8 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
     super.initState();
     _pendingFocus = widget.focus;
     if (widget.linkColorBy case final mode?) _useLinkColor(mode);
-    if (widget.linkPastIssues) {
-      _filter = _filter.copyWith(pastIssuesOnly: true);
+    if (widget.linkIssueTime != IssueTime.openNow) {
+      _filter = _filter.copyWith(issueTime: widget.linkIssueTime);
     }
     _map = widget.mapFuture ??
         const MapAssetRepository().load().then(ProjectedFarmMap.new);
@@ -148,8 +148,9 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
         when mode != oldWidget.linkColorBy) {
       _useLinkColor(mode);
     }
-    if (widget.linkPastIssues && !oldWidget.linkPastIssues) {
-      _filter = _filter.copyWith(pastIssuesOnly: true);
+    if (widget.linkIssueTime != oldWidget.linkIssueTime &&
+        widget.linkIssueTime != IssueTime.openNow) {
+      _filter = _filter.copyWith(issueTime: widget.linkIssueTime);
     }
   }
 
@@ -1531,9 +1532,26 @@ class _MapFilterSheetState extends State<_MapFilterSheet> {
                               )),
                             ),
                         ]),
+                        heading(l10n.mapIssueTimeFilter),
+                        chips(const Key('map-filter-issue-time'), <Widget>[
+                          for (final time in IssueTime.values)
+                            chip(
+                              key: Key('map-filter-issue-time-${time.name}'),
+                              selected: filter.issueTime == time,
+                              label: Text(_issueTimeLabel(l10n, time)),
+                              // A status that doesn't fit the new time is
+                              // dropped, so the two never contradict.
+                              onTap: () => _change(filter.copyWith(
+                                issueTime: time,
+                                statuses: filter.statuses
+                                    .where(time.statuses.contains)
+                                    .toSet(),
+                              )),
+                            ),
+                        ]),
                         heading(l10n.mapIssueStatusFilter),
                         chips(const Key('map-filter-statuses'), <Widget>[
-                          for (final status in TreeIssueStatus.values)
+                          for (final status in filter.issueTime.statuses)
                             chip(
                               key: Key('map-filter-status-${status.name}'),
                               selected: filter.statuses.contains(status),
@@ -1545,14 +1563,6 @@ class _MapFilterSheetState extends State<_MapFilterSheet> {
                             ),
                         ]),
                         const SizedBox(height: 4),
-                        SwitchListTile.adaptive(
-                          key: const Key('map-filter-past-issues'),
-                          contentPadding: EdgeInsets.zero,
-                          value: filter.pastIssuesOnly,
-                          title: Text(l10n.mapFilterPastIssuesOnly),
-                          onChanged: (value) =>
-                              _change(filter.copyWith(pastIssuesOnly: value)),
-                        ),
                         SwitchListTile.adaptive(
                           key: const Key('map-filter-hide-others'),
                           contentPadding: EdgeInsets.zero,
@@ -2669,12 +2679,17 @@ class _FilterBar extends StatelessWidget {
           (status) => status.localizedLabel(l10n),
           filter.copyWith(statuses: const <TreeIssueStatus>{}),
         ),
-      if (filter.pastIssuesOnly)
+      if (filter.issueTime != IssueTime.openNow)
         chip(
-          key: const Key('map-filter-chip-past-issues'),
-          label: l10n.mapFilterPastIssuesOnly,
+          key: const Key('map-filter-chip-issue-time'),
+          label: _issueTimeLabel(l10n, filter.issueTime),
           onPressed: openFilters,
-          onDeleted: () => change(filter.copyWith(pastIssuesOnly: false)),
+          onDeleted: () => change(filter.copyWith(
+            issueTime: IssueTime.openNow,
+            statuses: filter.statuses
+                .where(IssueTime.openNow.statuses.contains)
+                .toSet(),
+          )),
         ),
       if (filter.filtersTrees)
         TextButton(
@@ -3689,3 +3704,10 @@ class _MapError extends StatelessWidget {
         ),
       );
 }
+
+/// The map filters' words for when an issue counts.
+String _issueTimeLabel(AppLocalizations l10n, IssueTime time) => switch (time) {
+      IssueTime.openNow => l10n.mapIssueTimeOpenNow,
+      IssueTime.closedNow => l10n.mapIssueTimeClosedNow,
+      IssueTime.anyTime => l10n.mapIssueTimeAnyTime,
+    };

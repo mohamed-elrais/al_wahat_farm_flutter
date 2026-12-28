@@ -6,6 +6,39 @@ import '../../issues/domain/tree_issue.dart';
 import '../../issues/domain/tree_issue_draft.dart';
 import 'farm_map_data.dart';
 
+/// When a tree's issues count for the map's issue filters (2026-12-28):
+/// open now, had before but none open now, or any time.
+enum IssueTime {
+  /// Open or in review now (the map's default).
+  openNow,
+
+  /// Resolved or dismissed, and none of the same kind open now.
+  closedNow,
+
+  /// Open now or closed, any time.
+  anyTime;
+
+  /// The value of the `past` link parameter: `/map?past=1` or `past=any`.
+  static IssueTime fromLink(String? value) => switch (value) {
+        '1' || 'closed' => closedNow,
+        'any' => anyTime,
+        _ => openNow,
+      };
+
+  /// The statuses that can be picked with it.
+  List<TreeIssueStatus> get statuses => switch (this) {
+        openNow => const <TreeIssueStatus>[
+            TreeIssueStatus.open,
+            TreeIssueStatus.inReview,
+          ],
+        closedNow => const <TreeIssueStatus>[
+            TreeIssueStatus.resolved,
+            TreeIssueStatus.dismissed,
+          ],
+        anyTime => TreeIssueStatus.values,
+      };
+}
+
 /// Which trees the farm map shows (MAP_FILTERS_PLAN.md). An empty set means
 /// any. [sections] choose where: other sections recede and their trees go.
 /// The rest choose which trees: trees that don't match are faded, or hidden
@@ -20,7 +53,7 @@ class MapFilter {
     this.issueTypes = const <TreeIssueType>{},
     this.severities = const <IssueSeverity>{},
     this.statuses = const <TreeIssueStatus>{},
-    this.pastIssuesOnly = false,
+    this.issueTime = IssueTime.openNow,
     this.hideOthers = false,
   });
 
@@ -39,9 +72,10 @@ class MapFilter {
   final Set<IssueSeverity> severities;
   final Set<TreeIssueStatus> statuses;
 
-  /// Only trees that had an issue before (resolved or dismissed) and have
-  /// none open now (offshoot and tree issue history plan, 2026-12-27).
-  final bool pastIssuesOnly;
+  /// Which issues count: open now (default), had before but none open now,
+  /// or any time. Works with the chosen issue types, severities, statuses
+  /// and sections.
+  final IssueTime issueTime;
   final bool hideOthers;
 
   /// The one chosen section, or null for none or several.
@@ -52,14 +86,11 @@ class MapFilter {
       issueTypes.isNotEmpty ||
       severities.isNotEmpty ||
       statuses.isNotEmpty ||
-      pastIssuesOnly;
+      issueTime != IssueTime.openNow;
 
   /// Whether closed issues (resolved, dismissed) count, so the map must
   /// match against every loaded issue, not only active ones.
-  bool get readsClosedIssues =>
-      pastIssuesOnly ||
-      statuses.contains(TreeIssueStatus.resolved) ||
-      statuses.contains(TreeIssueStatus.dismissed);
+  bool get readsClosedIssues => issueTime != IssueTime.openNow;
 
   /// Whether anything but the sections narrows the trees.
   bool get filtersTrees =>
@@ -76,25 +107,34 @@ class MapFilter {
         issueTypes.isNotEmpty,
         severities.isNotEmpty,
         statuses.isNotEmpty,
-        pastIssuesOnly,
+        issueTime != IssueTime.openNow,
       ].where((on) => on).length;
 
   bool inSections(String section) =>
       sections.isEmpty || sections.contains(section);
 
+  /// Whether [issue] is of the chosen sections, types and severities,
+  /// whatever its status.
+  bool _ofKind(TreeIssueSummary issue) =>
+      inSections(issue.sectionCode) &&
+      (issueTypes.isEmpty || issueTypes.contains(issue.type)) &&
+      (severities.isEmpty || severities.contains(issue.severity));
+
+  bool _inTime(TreeIssueSummary issue) => switch (issueTime) {
+        IssueTime.openNow => issue.isActive,
+        IssueTime.closedNow => !issue.isActive,
+        IssueTime.anyTime => true,
+      };
+
   /// The issues that count: in the chosen sections, of the chosen types,
-  /// severities and statuses. With no status chosen that is the active
-  /// ones, or the closed ones for [pastIssuesOnly].
+  /// severities and statuses, and open or closed as [issueTime] says.
   List<TreeIssueSummary> matchingIssues(
           Iterable<TreeIssueSummary> issues) =>
       issues
           .where((issue) =>
-              inSections(issue.sectionCode) &&
-              (issueTypes.isEmpty || issueTypes.contains(issue.type)) &&
-              (severities.isEmpty || severities.contains(issue.severity)) &&
-              (statuses.isNotEmpty
-                  ? statuses.contains(issue.status)
-                  : issue.isActive != pastIssuesOnly))
+              _ofKind(issue) &&
+              _inTime(issue) &&
+              (statuses.isEmpty || statuses.contains(issue.status)))
           .toList(growable: false);
 
   /// The ids of the trees in the chosen sections that match, or null when
@@ -107,11 +147,12 @@ class MapFilter {
     final withIssue = filtersIssues
         ? matchingIssues(issues).map((issue) => issue.treeId).toSet()
         : const <String>{};
-    // A tree with an open issue now hasn't left its problem behind.
-    final openNow = pastIssuesOnly
+    // "Had before but closed now": a tree with one of the same kind open
+    // now hasn't left that problem behind.
+    final openNow = issueTime == IssueTime.closedNow
         ? <String>{
             for (final issue in issues)
-              if (issue.isActive) issue.treeId,
+              if (issue.isActive && _ofKind(issue)) issue.treeId,
           }
         : const <String>{};
     return <String>{
@@ -134,7 +175,7 @@ class MapFilter {
     Set<TreeIssueType>? issueTypes,
     Set<IssueSeverity>? severities,
     Set<TreeIssueStatus>? statuses,
-    bool? pastIssuesOnly,
+    IssueTime? issueTime,
     bool? hideOthers,
   }) =>
       MapFilter(
@@ -145,7 +186,7 @@ class MapFilter {
         issueTypes: issueTypes ?? this.issueTypes,
         severities: severities ?? this.severities,
         statuses: statuses ?? this.statuses,
-        pastIssuesOnly: pastIssuesOnly ?? this.pastIssuesOnly,
+        issueTime: issueTime ?? this.issueTime,
         hideOthers: hideOthers ?? this.hideOthers,
       );
 
@@ -159,7 +200,7 @@ class MapFilter {
       setEquals(other.issueTypes, issueTypes) &&
       setEquals(other.severities, severities) &&
       setEquals(other.statuses, statuses) &&
-      other.pastIssuesOnly == pastIssuesOnly &&
+      other.issueTime == issueTime &&
       other.hideOthers == hideOthers;
 
   @override
@@ -171,7 +212,7 @@ class MapFilter {
         Object.hashAllUnordered(issueTypes),
         Object.hashAllUnordered(severities),
         Object.hashAllUnordered(statuses),
-        pastIssuesOnly,
+        issueTime,
         hideOthers,
       );
 }

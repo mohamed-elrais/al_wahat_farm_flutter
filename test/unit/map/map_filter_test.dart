@@ -123,65 +123,105 @@ void main() {
     expect(MapFilter.none.copyWith(hideOthers: true), isNot(MapFilter.none));
   });
 
-  test('past issues: trees that had an issue and have none open now', () {
-    final resolvedOnly = _issue(
-      weak,
-      TreeIssueType.dripperProblem,
-      status: TreeIssueStatus.resolved,
-    );
-    final resolvedButOpenAgain = _issue(
+  test('issue time: open now, had before but closed now, any time', () {
+    // The farm's case on Dec 28: every dwarfism issue is still open.
+    final dwarfOpen = _issue(weak, TreeIssueType.dwarfism);
+    final weedResolved = _issue(
       weevil,
       TreeIssueType.harmfulWeed,
       status: TreeIssueStatus.resolved,
     );
-    final openNow = _issue(weevil, TreeIssueType.palmWeevil);
-    final dismissed = _issue(
+    final weevilOpen = _issue(weevil, TreeIssueType.palmWeevil);
+    final otherDismissed = _issue(
       good,
       TreeIssueType.other,
       status: TreeIssueStatus.dismissed,
     );
     final all = <TreeIssueSummary>[
-      resolvedOnly,
-      resolvedButOpenAgain,
-      openNow,
-      dismissed,
+      dwarfOpen,
+      weedResolved,
+      weevilOpen,
+      otherDismissed,
     ];
-    const past = MapFilter(pastIssuesOnly: true);
-    expect(past.readsClosedIssues, isTrue);
-    expect(past.filtersTrees, isTrue);
-    expect(past.count, 1);
-    expect(past.matchingTrees(trees, all), <String>{weak.id, good.id});
+    MapFilter of(IssueTime time, [TreeIssueType? type]) => MapFilter(
+          issueTime: time,
+          issueTypes:
+              type == null ? const <TreeIssueType>{} : <TreeIssueType>{type},
+        );
+
+    // Dwarfism: open now and any time find the tree, closed now doesn't.
     expect(
-      past.matchingIssues(all),
-      <TreeIssueSummary>[resolvedOnly, resolvedButOpenAgain, dismissed],
+      of(IssueTime.openNow, TreeIssueType.dwarfism).matchingTrees(trees, all),
+      <String>{weak.id},
     );
-    // Narrowed to resolved: the dismissed one no longer counts.
-    final resolved = past.copyWith(
-      statuses: <TreeIssueStatus>{TreeIssueStatus.resolved},
+    expect(
+      of(IssueTime.anyTime, TreeIssueType.dwarfism).matchingTrees(trees, all),
+      <String>{weak.id},
     );
-    expect(resolved.matchingTrees(trees, all), <String>{weak.id});
-    // Without it, an empty status still means active issues only.
-    const withIssues = MapFilter(withIssues: true);
-    expect(withIssues.readsClosedIssues, isFalse);
-    expect(withIssues.matchingTrees(trees, all), <String>{weevil.id});
-    expect(past, const MapFilter(pastIssuesOnly: true));
-    expect(past == MapFilter.none, isFalse);
+    expect(
+      of(IssueTime.closedNow, TreeIssueType.dwarfism).matchingTrees(trees, all),
+      isEmpty,
+    );
+
+    // Closed now is per kind: the weevil tree had its weed resolved, and
+    // its open weevil doesn't stop it matching weeds.
+    expect(
+      of(IssueTime.closedNow, TreeIssueType.harmfulWeed)
+          .matchingTrees(trees, all),
+      <String>{weevil.id},
+    );
+    // With no type, any open issue keeps the tree out.
+    expect(
+      of(IssueTime.closedNow).matchingTrees(trees, all),
+      <String>{good.id},
+    );
+    // Any time with no type: every tree that ever had an issue.
+    expect(
+      of(IssueTime.anyTime).matchingTrees(trees, all),
+      <String>{weak.id, weevil.id, good.id},
+    );
+
+    expect(of(IssueTime.openNow).readsClosedIssues, isFalse);
+    expect(of(IssueTime.closedNow).readsClosedIssues, isTrue);
+    expect(of(IssueTime.anyTime).filtersTrees, isTrue);
+    expect(of(IssueTime.anyTime).count, 1);
+    expect(MapFilter.none.filtersTrees, isFalse);
+    expect(
+        of(IssueTime.anyTime), const MapFilter(issueTime: IssueTime.anyTime));
+    expect(of(IssueTime.anyTime) == of(IssueTime.closedNow), isFalse);
   });
 
-  test('a resolved status chip reads closed issues', () {
-    const filter = MapFilter(
-      statuses: <TreeIssueStatus>{TreeIssueStatus.resolved},
-    );
-    expect(filter.readsClosedIssues, isTrue);
+  test('a status narrows within the time', () {
     final resolved = _issue(
       good,
       TreeIssueType.other,
       status: TreeIssueStatus.resolved,
     );
+    final dismissed = _issue(
+      weak,
+      TreeIssueType.other,
+      status: TreeIssueStatus.dismissed,
+    );
+    const filter = MapFilter(
+      issueTime: IssueTime.closedNow,
+      statuses: <TreeIssueStatus>{TreeIssueStatus.resolved},
+    );
     expect(
-      filter.matchingTrees(trees, <TreeIssueSummary>[resolved]),
+      filter.matchingTrees(trees, <TreeIssueSummary>[resolved, dismissed]),
       <String>{good.id},
     );
+    expect(IssueTime.openNow.statuses, <TreeIssueStatus>[
+      TreeIssueStatus.open,
+      TreeIssueStatus.inReview,
+    ]);
+    expect(IssueTime.anyTime.statuses, TreeIssueStatus.values);
+  });
+
+  test('links: past=1 is closed now, past=any is any time', () {
+    expect(IssueTime.fromLink('1'), IssueTime.closedNow);
+    expect(IssueTime.fromLink('any'), IssueTime.anyTime);
+    expect(IssueTime.fromLink(null), IssueTime.openNow);
+    expect(IssueTime.fromLink('nonsense'), IssueTime.openNow);
   });
 
   test('history by tree lists each tree once, latest closed first', () {

@@ -7569,11 +7569,29 @@ abstract class AppLocalizations {
   /// **'Offshoot counts over time, from {first} to {last}'**
   String treeOffshootChartSemantics(int first, int last);
 
-  /// No description provided for @mapFilterPastIssuesOnly.
+  /// No description provided for @mapIssueTimeFilter.
   ///
   /// In en, this message translates to:
-  /// **'Had an issue before, none open now'**
-  String get mapFilterPastIssuesOnly;
+  /// **'When'**
+  String get mapIssueTimeFilter;
+
+  /// No description provided for @mapIssueTimeOpenNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Open now'**
+  String get mapIssueTimeOpenNow;
+
+  /// No description provided for @mapIssueTimeClosedNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Had before, closed now'**
+  String get mapIssueTimeClosedNow;
+
+  /// No description provided for @mapIssueTimeAnyTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Any time'**
+  String get mapIssueTimeAnyTime;
 
   /// No description provided for @issuesHistoryByIssue.
   ///
