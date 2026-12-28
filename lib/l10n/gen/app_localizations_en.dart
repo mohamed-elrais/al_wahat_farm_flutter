@@ -4597,4 +4597,101 @@ class AppLocalizationsEn extends AppLocalizations {
   String issuesTreeLastClosed(String type, String date) {
     return 'Last: $type, closed $date';
   }
+
+  @override
+  String get speechTestTitle => 'Speech check';
+
+  @override
+  String get speechTestIntro => 'Checks what this phone hears in Egyptian Arabic before the voice assistant goes live. Pick a word, let the worker hear it, then tap the microphone while they say it. Nothing is saved or sent to the farm.';
+
+  @override
+  String get speechTestRecognitionYes => 'This browser can turn speech into text.';
+
+  @override
+  String get speechTestRecognitionNo => 'This browser can\'t turn speech into text. Use Chrome on Android.';
+
+  @override
+  String get speechTestSynthesisNo => 'This browser can\'t speak text.';
+
+  @override
+  String get speechTestVoicesLoading => 'Looking for Arabic voices…';
+
+  @override
+  String get speechTestNoArabicVoice => 'No Arabic voice on this phone. Install Arabic in Google\'s text-to-speech settings.';
+
+  @override
+  String speechTestArabicVoices(String names) {
+    return 'Arabic voices: $names';
+  }
+
+  @override
+  String get speechTestVoices => 'Arabic voices';
+
+  @override
+  String get speechTestPickWord => 'Word to test';
+
+  @override
+  String get speechTestFree => 'Free speech';
+
+  @override
+  String get speechTestListen => 'Listen';
+
+  @override
+  String get speechTestStop => 'Stop listening';
+
+  @override
+  String get speechTestListening => 'Listening… speak now';
+
+  @override
+  String get speechTestTap => 'Tap the microphone and speak';
+
+  @override
+  String get speechTestSpeakBack => 'Say what was heard out loud';
+
+  @override
+  String get speechTestSayAgain => 'Say it again';
+
+  @override
+  String speechTestRight(String word) {
+    return 'Heard right: $word';
+  }
+
+  @override
+  String speechTestWrong(String word) {
+    return 'Not heard as $word';
+  }
+
+  @override
+  String speechTestTotal(int right, int tries) {
+    return 'Right $right of $tries';
+  }
+
+  @override
+  String get speechTestCopy => 'Copy results';
+
+  @override
+  String get speechTestCopied => 'Results copied';
+
+  @override
+  String get speechTestReportTitle => 'Speech check results';
+
+  @override
+  String get speechTestErrorMic => 'The microphone is blocked. Allow it for this app in Chrome\'s site settings.';
+
+  @override
+  String get speechTestErrorNoSpeech => 'Nothing was heard. Try again, closer to the phone.';
+
+  @override
+  String get speechTestErrorNetwork => 'Speech needs internet. Check the connection.';
+
+  @override
+  String get speechTestErrorAudio => 'The microphone couldn\'t be used.';
+
+  @override
+  String get speechTestErrorLanguage => 'This phone doesn\'t offer Egyptian Arabic speech.';
+
+  @override
+  String speechTestErrorOther(String code) {
+    return 'Speech stopped ($code).';
+  }
 }

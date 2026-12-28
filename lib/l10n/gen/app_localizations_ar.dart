@@ -4704,4 +4704,101 @@ class AppLocalizationsAr extends AppLocalizations {
   String issuesTreeLastClosed(String type, String date) {
     return 'الأخيرة: $type، أُغلقت $date';
   }
+
+  @override
+  String get speechTestTitle => 'اختبار الصوت';
+
+  @override
+  String get speechTestIntro => 'يختبر ما يسمعه هذا الهاتف باللهجة المصرية قبل تشغيل المساعد الصوتي. اختر كلمة ودع العامل يسمعها، ثم اضغط الميكروفون وهو يقولها. لا يُحفظ شيء ولا يُرسل إلى المزرعة.';
+
+  @override
+  String get speechTestRecognitionYes => 'هذا المتصفح يحوّل الكلام إلى نص.';
+
+  @override
+  String get speechTestRecognitionNo => 'هذا المتصفح لا يحوّل الكلام إلى نص. استخدم Chrome على أندرويد.';
+
+  @override
+  String get speechTestSynthesisNo => 'هذا المتصفح لا ينطق النص.';
+
+  @override
+  String get speechTestVoicesLoading => 'جارٍ البحث عن أصوات عربية…';
+
+  @override
+  String get speechTestNoArabicVoice => 'لا يوجد صوت عربي على هذا الهاتف. ثبّت العربية من إعدادات تحويل النص إلى كلام من Google.';
+
+  @override
+  String speechTestArabicVoices(String names) {
+    return 'الأصوات العربية: $names';
+  }
+
+  @override
+  String get speechTestVoices => 'الأصوات العربية';
+
+  @override
+  String get speechTestPickWord => 'الكلمة المطلوب اختبارها';
+
+  @override
+  String get speechTestFree => 'كلام حر';
+
+  @override
+  String get speechTestListen => 'استمع';
+
+  @override
+  String get speechTestStop => 'إيقاف الاستماع';
+
+  @override
+  String get speechTestListening => 'جارٍ الاستماع… تكلم الآن';
+
+  @override
+  String get speechTestTap => 'اضغط الميكروفون وتكلم';
+
+  @override
+  String get speechTestSpeakBack => 'انطق ما تم سماعه بصوت عالٍ';
+
+  @override
+  String get speechTestSayAgain => 'انطقها مرة أخرى';
+
+  @override
+  String speechTestRight(String word) {
+    return 'سُمعت صحيحة: $word';
+  }
+
+  @override
+  String speechTestWrong(String word) {
+    return 'لم تُسمع كـ $word';
+  }
+
+  @override
+  String speechTestTotal(int right, int tries) {
+    return 'صحيح $right من $tries';
+  }
+
+  @override
+  String get speechTestCopy => 'نسخ النتائج';
+
+  @override
+  String get speechTestCopied => 'تم نسخ النتائج';
+
+  @override
+  String get speechTestReportTitle => 'نتائج اختبار الصوت';
+
+  @override
+  String get speechTestErrorMic => 'الميكروفون محظور. اسمح به لهذا التطبيق من إعدادات الموقع في Chrome.';
+
+  @override
+  String get speechTestErrorNoSpeech => 'لم يُسمع شيء. حاول مرة أخرى بالقرب من الهاتف.';
+
+  @override
+  String get speechTestErrorNetwork => 'الكلام يحتاج إلى إنترنت. تحقق من الاتصال.';
+
+  @override
+  String get speechTestErrorAudio => 'تعذّر استخدام الميكروفون.';
+
+  @override
+  String get speechTestErrorLanguage => 'هذا الهاتف لا يدعم التعرّف على اللهجة المصرية.';
+
+  @override
+  String speechTestErrorOther(String code) {
+    return 'توقف الكلام ($code).';
+  }
 }
