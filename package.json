@@ -8,7 +8,8 @@
   },
   "scripts": {
     "test:server": "node --test server/*.test.mjs",
-    "check:mcp-bundle": "esbuild functions/mcp.js --bundle --format=esm --platform=browser --conditions=worker,browser --outfile=/tmp/al-wahat-mcp-bundle.js --log-level=warning"
+    "check:mcp-bundle": "esbuild functions/mcp.js --bundle --format=esm --platform=browser --conditions=worker,browser --outfile=/tmp/al-wahat-mcp-bundle.js --log-level=warning",
+    "check:voice-bundle": "esbuild \"functions/api/voice/[[route]].js\" --bundle --format=esm --platform=browser --conditions=worker,browser --outfile=/tmp/al-wahat-voice-bundle.js --log-level=warning"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.3",

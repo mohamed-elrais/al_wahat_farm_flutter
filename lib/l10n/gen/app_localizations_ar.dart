@@ -4801,4 +4801,42 @@ class AppLocalizationsAr extends AppLocalizations {
   String speechTestErrorOther(String code) {
     return 'توقف الكلام ($code).';
   }
+
+  @override
+  String get assistantTitle => 'المساعد الصوتي';
+
+  @override
+  String get assistantMoreTile => 'المساعد الصوتي';
+
+  @override
+  String get assistantTapToTalk => 'اضغط واسأل';
+
+  @override
+  String get assistantListening => 'جارٍ الاستماع…';
+
+  @override
+  String get assistantThinking => 'جارٍ التفكير…';
+
+  @override
+  String get assistantSpeaking => 'جارٍ الكلام…';
+
+  @override
+  String get assistantStopSpeaking => 'إيقاف الكلام';
+
+  @override
+  String get assistantTypeHint => 'اكتب سؤالك';
+
+  @override
+  String get assistantSend => 'إرسال';
+
+  @override
+  String get assistantNoMic => 'الكلام غير متاح في هذا المتصفح. اكتب سؤالك بدلًا من ذلك.';
+
+  @override
+  String get assistantNoFarm => 'انضم إلى مزرعة لاستخدام المساعد.';
+
+  @override
+  String assistantUsage(int used, int limit) {
+    return '$used من $limit سؤال اليوم';
+  }
 }

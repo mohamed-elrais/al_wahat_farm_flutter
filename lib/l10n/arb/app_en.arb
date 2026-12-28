@@ -2199,5 +2199,18 @@
   "speechTestErrorAudio": "The microphone couldn't be used.",
   "speechTestErrorLanguage": "This phone doesn't offer Egyptian Arabic speech.",
   "speechTestErrorOther": "Speech stopped ({code}).",
-  "@speechTestErrorOther": {"placeholders": {"code": {"type": "String"}}}
+  "@speechTestErrorOther": {"placeholders": {"code": {"type": "String"}}},
+  "assistantTitle": "Voice assistant",
+  "assistantMoreTile": "Voice assistant",
+  "assistantTapToTalk": "Tap and ask",
+  "assistantListening": "Listening…",
+  "assistantThinking": "Thinking…",
+  "assistantSpeaking": "Speaking…",
+  "assistantStopSpeaking": "Stop speaking",
+  "assistantTypeHint": "Type a question",
+  "assistantSend": "Send",
+  "assistantNoMic": "Speech isn't available in this browser. Type your question instead.",
+  "assistantNoFarm": "Join a farm to use the assistant.",
+  "assistantUsage": "{used} of {limit} questions today",
+  "@assistantUsage": {"placeholders": {"used": {"type": "int"}, "limit": {"type": "int"}}}
 }

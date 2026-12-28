@@ -7790,6 +7790,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Speech stopped ({code}).'**
   String speechTestErrorOther(String code);
+
+  /// No description provided for @assistantTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice assistant'**
+  String get assistantTitle;
+
+  /// No description provided for @assistantMoreTile.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice assistant'**
+  String get assistantMoreTile;
+
+  /// No description provided for @assistantTapToTalk.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap and ask'**
+  String get assistantTapToTalk;
+
+  /// No description provided for @assistantListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening…'**
+  String get assistantListening;
+
+  /// No description provided for @assistantThinking.
+  ///
+  /// In en, this message translates to:
+  /// **'Thinking…'**
+  String get assistantThinking;
+
+  /// No description provided for @assistantSpeaking.
+  ///
+  /// In en, this message translates to:
+  /// **'Speaking…'**
+  String get assistantSpeaking;
+
+  /// No description provided for @assistantStopSpeaking.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop speaking'**
+  String get assistantStopSpeaking;
+
+  /// No description provided for @assistantTypeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a question'**
+  String get assistantTypeHint;
+
+  /// No description provided for @assistantSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get assistantSend;
+
+  /// No description provided for @assistantNoMic.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech isn\'t available in this browser. Type your question instead.'**
+  String get assistantNoMic;
+
+  /// No description provided for @assistantNoFarm.
+  ///
+  /// In en, this message translates to:
+  /// **'Join a farm to use the assistant.'**
+  String get assistantNoFarm;
+
+  /// No description provided for @assistantUsage.
+  ///
+  /// In en, this message translates to:
+  /// **'{used} of {limit} questions today'**
+  String assistantUsage(int used, int limit);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

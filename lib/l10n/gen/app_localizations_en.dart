@@ -4694,4 +4694,42 @@ class AppLocalizationsEn extends AppLocalizations {
   String speechTestErrorOther(String code) {
     return 'Speech stopped ($code).';
   }
+
+  @override
+  String get assistantTitle => 'Voice assistant';
+
+  @override
+  String get assistantMoreTile => 'Voice assistant';
+
+  @override
+  String get assistantTapToTalk => 'Tap and ask';
+
+  @override
+  String get assistantListening => 'Listening…';
+
+  @override
+  String get assistantThinking => 'Thinking…';
+
+  @override
+  String get assistantSpeaking => 'Speaking…';
+
+  @override
+  String get assistantStopSpeaking => 'Stop speaking';
+
+  @override
+  String get assistantTypeHint => 'Type a question';
+
+  @override
+  String get assistantSend => 'Send';
+
+  @override
+  String get assistantNoMic => 'Speech isn\'t available in this browser. Type your question instead.';
+
+  @override
+  String get assistantNoFarm => 'Join a farm to use the assistant.';
+
+  @override
+  String assistantUsage(int used, int limit) {
+    return '$used of $limit questions today';
+  }
 }

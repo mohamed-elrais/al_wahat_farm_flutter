@@ -1864,5 +1864,18 @@
   "speechTestErrorAudio": "تعذّر استخدام الميكروفون.",
   "speechTestErrorLanguage": "هذا الهاتف لا يدعم التعرّف على اللهجة المصرية.",
   "speechTestErrorOther": "توقف الكلام ({code}).",
-  "@speechTestErrorOther": {"placeholders": {"code": {"type": "String"}}}
+  "@speechTestErrorOther": {"placeholders": {"code": {"type": "String"}}},
+  "assistantTitle": "المساعد الصوتي",
+  "assistantMoreTile": "المساعد الصوتي",
+  "assistantTapToTalk": "اضغط واسأل",
+  "assistantListening": "جارٍ الاستماع…",
+  "assistantThinking": "جارٍ التفكير…",
+  "assistantSpeaking": "جارٍ الكلام…",
+  "assistantStopSpeaking": "إيقاف الكلام",
+  "assistantTypeHint": "اكتب سؤالك",
+  "assistantSend": "إرسال",
+  "assistantNoMic": "الكلام غير متاح في هذا المتصفح. اكتب سؤالك بدلًا من ذلك.",
+  "assistantNoFarm": "انضم إلى مزرعة لاستخدام المساعد.",
+  "assistantUsage": "{used} من {limit} سؤال اليوم",
+  "@assistantUsage": {"placeholders": {"used": {"type": "int"}, "limit": {"type": "int"}}}
 }

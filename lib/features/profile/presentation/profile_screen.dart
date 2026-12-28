@@ -76,6 +76,16 @@ class ProfileScreen extends StatelessWidget {
                     const Divider(height: 32),
                   ],
                   const InstallAppTile(),
+                  if (membership != null)
+                    ListTile(
+                      key: const Key('assistant-entry-tile'),
+                      contentPadding: EdgeInsets.zero,
+                      leading:
+                          const Icon(Icons.mic_none, color: AppColors.green),
+                      title: Text(l10n.assistantMoreTile),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => context.go('/more/assistant'),
+                    ),
                   ListTile(
                     key: const Key('icons-guide-tile'),
                     contentPadding: EdgeInsets.zero,

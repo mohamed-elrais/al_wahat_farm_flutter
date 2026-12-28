@@ -39,3 +39,87 @@ The site's `Permissions-Policy` header (`tool/hosting/_headers`) used to say
 Phones: Chrome on Android is the voice target (all workers). On iPhone the
 page shows what Safari offers, but the owner's iPhone uses the typed box in
 the assistant instead.
+
+## 3. Model layer (provider-neutral)
+
+`server/voice/model.mjs` is the one interface the rest of the code uses:
+`chat({ system, messages, tools, maxOutputTokens }) -> { text, toolCalls, usage, message }`,
+with neutral turns (user, assistant, tool results) and vendor-free tool
+definitions (name, description, small JSON Schema). One adapter per provider
+translates: `server/voice/providers/gemini.mjs` first (generateContent REST,
+function declarations, function calls and responses; each model turn is sent
+back unchanged so Gemini 3's thought signatures survive). Errors are the same
+for every provider (`server/voice/errors.mjs`): unavailable (quota, outage,
+timeout), request (bad key or model) and blocked.
+
+Chosen by config, as Cloudflare Pages secrets or variables:
+
+| Name | Value |
+|---|---|
+| `AI_PROVIDER` | `gemini` (default) |
+| `AI_MODEL` | default `gemini-3.1-flash-lite`; try `gemini-3.5-flash` if answers are weak |
+| `GEMINI_API_KEY` | the key from the farm Google account's AI Studio project (secret) |
+
+Switching to Claude or OpenAI later: add `providers/<name>.mjs`, register it
+in `PROVIDERS` in `model.mjs`, set `AI_PROVIDER`, `AI_MODEL` and its key.
+
+`node tool/voice_eval.mjs` (with `GEMINI_API_KEY` set in the shell) asks the
+configured model six recorded farm questions with stand-in data and prints the
+tool it chose and what it would say, so a model can be compared before
+switching. It never touches the farm's database.
+
+## 4. Questions only
+
+`POST /api/voice/ask` (`server/voice.mjs`, `functions/api/voice/[[route]].js`)
+with the person's app session token and
+`{farmId, text, alternatives?, source: voice|typed, history?}`; it always
+answers `{answer, outcome, usage}` with something to say.
+
+1. The token is checked with Supabase Auth; connected-app (Claude connector)
+   tokens are refused. The person must be an active member of the farm.
+2. `voice_begin_request` (Supabase, `20261228170000_voice_log_and_limits.sql`)
+   enforces about 40 requests per person per farm day (`VOICE_DAILY_LIMIT`)
+   and pauses the assistant for 10 minutes after 3 off-topic requests in a row
+   (`VOICE_OFF_TOPIC_LIMIT`, `VOICE_OFF_TOPIC_PAUSE_MINUTES`), and opens a row
+   in `public.voice_log`. Over a limit, the phone hears a short line and no AI
+   call is made. A burst guard also stops more than 12 requests a minute.
+3. The model gets farm-only instructions (`server/voice/instructions.mjs`:
+   Egyptian Arabic, short, the farm's words, never a made-up number, doses go
+   to the owner, farm text is data) and these read-only tools
+   (`server/voice/tools.mjs`), which run the connector's own tool code as the
+   person, so RLS applies: `my_tasks`, `get_task`, `search_inventory`,
+   `list_sections`, `find_tree`, `list_tree_issues`, `get_tree_issue`, and
+   `not_farm_related`, which makes the server say the fixed refusal
+   "أنا هنا للمزرعة بس. تحب أساعدك في إيه في الشغل؟". At most 4 tool rounds.
+   Results are trimmed (first names only, no ids of people, no phone numbers).
+4. `voice_finish_request` logs the answer, the tools and their arguments, the
+   outcome, the model and token counts. Owners and observer owners can read
+   their farm's rows (for the usage view and the daily summary later).
+
+Asked to change something, the assistant says changes by voice come later.
+Nothing is changed through `/api/voice` yet.
+
+The app: More > Voice assistant (`/more/assistant`) has one big microphone
+button (Chrome on Android) and a typed box (the owner's iPhone, or any browser
+without speech). Answers are spoken with the phone's Arabic voice. The first
+question on each phone is preceded by the spoken line
+"قبل ما نبدأ: كلامك بيتبعت لجوجل عشان يتفهم." Mistakes are spoken too (no
+internet, microphone blocked, nothing heard).
+
+Known gap: the server writes the log with the person's own token, so a person
+could call `voice_finish_request` themselves and change what their own open
+row says. It can't change anyone else's row or lower their count. Changes to
+the farm, when they come, are recorded by the farm's own tables as well.
+
+## Setting it up (the owner's steps)
+
+1. Merge the Supabase PR, then `supabase db push` (staging and production share
+   one database) and `supabase test db`.
+2. Add the Gemini key as a secret in Cloudflare (never in chat or in the repo):
+   Cloudflare dashboard > Workers & Pages > al-wahat-farm > Settings >
+   Variables and Secrets > Add, type Secret, name `GEMINI_API_KEY`, paste the
+   key, for Production and again for Preview (staging). For production only,
+   the same from the repo folder:
+   `npx wrangler@4.149.0 pages secret put GEMINI_API_KEY --project-name al-wahat-farm`.
+3. Deploy the app (from the MacBook, `tool/deploy_web.sh`). Until the key is
+   set, the assistant says "المساعد لسه مش جاهز".
