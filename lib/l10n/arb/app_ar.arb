@@ -1877,5 +1877,7 @@
   "assistantNoMic": "الكلام غير متاح في هذا المتصفح. اكتب سؤالك بدلًا من ذلك.",
   "assistantNoFarm": "انضم إلى مزرعة لاستخدام المساعد.",
   "assistantUsage": "{used} من {limit} سؤال اليوم",
-  "@assistantUsage": {"placeholders": {"used": {"type": "int"}, "limit": {"type": "int"}}}
+  "@assistantUsage": {"placeholders": {"used": {"type": "int"}, "limit": {"type": "int"}}},
+  "assistantConfirm": "نعم، نفّذ",
+  "assistantCancel": "إلغاء"
 }

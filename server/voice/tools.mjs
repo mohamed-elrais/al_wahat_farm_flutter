@@ -6,10 +6,15 @@
 // person may see. Results are trimmed to what a spoken answer needs: no
 // phone numbers, emails or ids of people, and first names only.
 //
-// Day one is questions only: every tool here reads. The changes with a
-// confirm (stock in and out, start and finish a task) come in the next step.
+// The tools here read. Changes (stock in and out, start and finish a task)
+// are the propose_* tools in ./actions.mjs: they only offer a change, which
+// the person makes with the green button.
 
 import { READ_TOOLS, ToolError } from '../mcp_tools.mjs';
+import { PROPOSE_TOOLS } from './actions.mjs';
+import { matchItems, normalizeArabic, searchTokens } from './matching.mjs';
+
+export { normalizeArabic, searchTokens };
 
 const connector = Object.fromEntries(READ_TOOLS.map((tool) => [tool.name, tool]));
 
@@ -20,29 +25,6 @@ export const OFF_TOPIC_TOOL = 'not_farm_related';
 const MAX_ROWS = 15;
 
 // --- Text helpers ----------------------------------------------------------
-
-// Arabic made comparable (as lib/core/speech/speech_service.dart): no
-// diacritics or tatweel, one alef, ة as ه, ى as ي, Arabic-Indic digits as 0-9.
-export function normalizeArabic(text) {
-  return String(text ?? '')
-    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
-    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
-    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
-    .replace(/[\u0622\u0623\u0625\u0671]/g, '\u0627')
-    .replace(/\u0629/g, '\u0647')
-    .replace(/\u0649/g, '\u064A')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
-}
-
-// Search words: normalized, without the article ال and very short words.
-export function searchTokens(query) {
-  return normalizeArabic(query)
-    .split(' ')
-    .map((word) => (word.length > 3 && word.startsWith('ال') ? word.slice(2) : word))
-    .filter((word) => word.length >= 2);
-}
 
 const firstName = (name) => (typeof name === 'string' ? name.trim().split(/\s+/)[0] || null : null);
 const clip = (text, max) =>
@@ -86,6 +68,29 @@ async function memberNames(ctx) {
     );
   }
   return ctx.cache.members;
+}
+
+// Every active tree's section and health, page by page (the API returns at
+// most 1000 rows at a time).
+async function activeTrees(ctx) {
+  ctx.cache ??= {};
+  if (!ctx.cache.trees) {
+    const rows = [];
+    for (let from = 0; from < 20000; from += 1000) {
+      const { data, error } = await ctx.db
+        .from('trees')
+        .select('id, section_id, health_status')
+        .eq('farm_id', ctx.farm.id)
+        .eq('is_active', true)
+        .order('id', { ascending: true })
+        .range(from, from + 999);
+      if (error) throw new ToolError(error.message || 'Trees could not be read');
+      rows.push(...data);
+      if (data.length < 1000) break;
+    }
+    ctx.cache.trees = rows;
+  }
+  return ctx.cache.trees;
 }
 
 const isManager = (ctx) => MANAGER_ROLES.has(ctx.role);
@@ -200,42 +205,29 @@ export const VOICE_TOOLS = [
         recentTransactions: 0,
       });
       const categories = new Map(data.categories.map((c) => [c.id, c.name]));
-      const tokens = searchTokens(args.query);
-      const scored = [];
-      for (const item of data.items) {
-        const low = item.minimum_stock != null && Number(item.quantity) <= Number(item.minimum_stock);
-        if (args.lowStockOnly && !low) continue;
-        const haystack = normalizeArabic(
-          [
-            item.name,
-            item.description,
-            categories.get(item.category_id),
-            ...Object.entries(item.attributes ?? {}).flat().map(String),
-          ].join(' '),
-        );
-        const hits = tokens.filter((t) => haystack.includes(t)).length;
-        if (tokens.length && hits === 0) continue;
-        scored.push({
-          score: tokens.length ? hits / tokens.length : 1,
-          row: {
-            itemId: item.id,
-            name: item.name,
-            category: categories.get(item.category_id),
-            quantity: Number(item.quantity),
-            unit: item.unit,
-            minimumStock: item.minimum_stock == null ? undefined : Number(item.minimum_stock),
-            lowStock: low || undefined,
-          },
-        });
+      const low = (item) => item.minimum_stock != null && Number(item.quantity) <= Number(item.minimum_stock);
+      const pool = args.lowStockOnly ? data.items.filter(low) : data.items;
+      const row = (item) => ({
+        itemId: item.id,
+        name: item.name,
+        category: categories.get(item.category_id),
+        quantity: Number(item.quantity),
+        unit: item.unit,
+        minimumStock: item.minimum_stock == null ? undefined : Number(item.minimum_stock),
+        lowStock: low(item) || undefined,
+      });
+      const hasQuery = typeof args.query === 'string' && searchTokens(args.query).length > 0;
+      if (!hasQuery) {
+        return { searchedFor: null, matched: pool.length, items: pool.slice(0, MAX_ROWS).map(row) };
       }
-      scored.sort((a, b) => b.score - a.score || a.row.name.localeCompare(b.row.name, 'ar'));
-      const best = scored[0]?.score ?? 0;
-      const matches = scored.filter((s) => s.score === best || s.score >= 0.5).map((s) => s.row);
+      // The model's words first, then what the recognizer heard.
+      const found = matchItems(pool, data.categories, [args.query, ...(ctx.heard ?? [])], { max: MAX_ROWS });
       return {
-        searchedFor: args.query ?? null,
-        matched: matches.length,
-        items: matches.slice(0, MAX_ROWS),
-        note: matches.length ? undefined : 'No item matched. Try another word.',
+        searchedFor: args.query,
+        matchedOn: found.phrase ?? undefined,
+        matched: found.close,
+        items: found.matches.map((m) => row(m.item)),
+        note: found.matches.length ? undefined : 'No item matched. Say so and ask for another word.',
       };
     },
   },
@@ -251,6 +243,60 @@ export const VOICE_TOOLS = [
         areaM2: s.area_m2 ?? undefined,
         irrigationZones: (s.irrigation_zones ?? []).filter((z) => z.is_active).length,
       }));
+    },
+  },
+  {
+    name: 'section_summary',
+    description:
+      "Every section side by side: how many trees, how many are not healthy, open tree problems and, for owners, the total offshoots (فسائل) from each tree's latest count. Use it for which section has the most or least of something (أكتر قطاع فيه فسائل), or a total for one section.",
+    parameters: {
+      type: 'object',
+      properties: { sectionCode: { type: 'string', description: 'Only this section' } },
+    },
+    async run(ctx, args) {
+      const all = (await sections(ctx)).filter((s) => s.is_active);
+      const trees = await activeTrees(ctx);
+      let offshoots = null;
+      try {
+        const { data, error } = await ctx.db.rpc('get_tree_offshoots', { p_farm_id: ctx.farm.id });
+        if (error) throw error;
+        offshoots = new Map((data ?? []).map((row) => [row.tree_id, Number(row.offshoot_count) || 0]));
+      } catch {
+        offshoots = null; // Only owners see offshoots.
+      }
+      const issues = await connector.list_tree_issues.run(ctx, {
+        farmId: ctx.farm.id,
+        managerView: isManager(ctx),
+        status: 'open',
+        onlyUnclaimed: false,
+        limit: 200,
+      });
+      const allIssues = issues.rows;
+      let rows = all.map((section) => {
+        const inSection = trees.filter((t) => t.section_id === section.id);
+        const counted = offshoots ? inSection.filter((t) => offshoots.has(t.id)) : [];
+        return {
+          code: section.code,
+          name: section.name,
+          trees: inSection.length,
+          notHealthy: inSection.filter((t) => t.health_status && t.health_status !== 'healthy').length,
+          openProblems: allIssues.filter((i) => i.section_id === section.id).length,
+          offshoots: offshoots ? counted.reduce((sum, t) => sum + offshoots.get(t.id), 0) : undefined,
+          treesWithOffshootCount: offshoots ? counted.length : undefined,
+        };
+      });
+      if (args.sectionCode) {
+        const wanted = normalizeArabic(args.sectionCode);
+        rows = rows.filter((r) => normalizeArabic(r.code) === wanted || normalizeArabic(r.name) === wanted);
+        if (!rows.length) throw new ToolError(`No section ${args.sectionCode}`);
+      }
+      return {
+        sections: rows,
+        note: [
+          offshoots ? 'offshoots: total of the latest count of each tree; a section with treesWithOffshootCount 0 has not been counted yet.' : 'Offshoot counts are for owners only.',
+          issues.total > 200 ? 'More than 200 open problems: problem counts cover the newest 200.' : null,
+        ].filter(Boolean).join(' '),
+      };
     },
   },
   {
@@ -394,10 +440,41 @@ export const VOICE_TOOLS = [
   },
 ];
 
+// Owners only: the day's voice activity per person (requests and the
+// changes confirmed with the green button), from public.voice_daily_summary.
+export const OWNER_TOOLS = [
+  {
+    name: 'voice_activity',
+    description:
+      "What each person did through the voice assistant on a day (today unless said): how many questions, and every change they confirmed, like stock taken out or tasks started or finished. For the owner's daily summary (ملخص النهارده).",
+    parameters: { type: 'object', properties: { day: DAY } },
+    async run(ctx, args) {
+      const offset = { today: 0, tomorrow: 1, yesterday: -1 }[args.day] ?? 0;
+      const { data, error } = await ctx.db.rpc('voice_daily_summary', {
+        p_farm_id: ctx.farm.id,
+        p_day: farmDate(ctx.farm.timezone, offset, ctx.now),
+      });
+      if (error) throw new ToolError(error.message || 'The summary could not be read');
+      return {
+        day: data.day,
+        people: (data.people ?? []).map((p) => ({ ...p, name: firstName(p.name) })),
+      };
+    },
+  },
+];
+
+const OWNER_ROLES = new Set(['owner', 'observer_owner']);
+
 // The tools a person gets, decided by the server from their role (never by
-// the model). Day one: the same read tools for every role.
-export function toolsFor() {
-  return VOICE_TOOLS;
+// the model). Every role gets the read tools and the change tools (which
+// refuse, with the reason, what the role may not do); owners also get the
+// daily summary.
+export function toolsFor(role) {
+  return [
+    ...VOICE_TOOLS,
+    ...PROPOSE_TOOLS,
+    ...(OWNER_ROLES.has(role) ? OWNER_TOOLS : []),
+  ];
 }
 
 // The definitions the model sees.

@@ -7,6 +7,8 @@ import 'package:al_wahat_farm_flutter/features/auth/presentation/authenticated_g
 import 'package:al_wahat_farm_flutter/features/voice/data/voice_api.dart';
 import 'package:al_wahat_farm_flutter/features/voice/presentation/assistant_screen.dart';
 import 'package:al_wahat_farm_flutter/shared/models/farm_role.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -172,5 +174,139 @@ void main() {
     await tester.pumpAndSettle();
     expect(speech.spoken.last, AssistantLines.offline);
     expect(find.text(AssistantLines.offline), findsOneWidget);
+  });
+
+  group('changes wait for the green button', () {
+    const elbow = VoiceAction(
+      id: 'action-1',
+      kind: 'stock_out',
+      title: 'كوع UPVC لحام 110 مللي',
+      summary: 'هسحب ٣ كوع UPVC لحام 110 مللي من المخزن. موافق؟',
+      quantity: 3,
+      unit: 'piece',
+      inStock: 12,
+      categoryCode: 'pipe_joint',
+    );
+    const elbow90 = VoiceAction(
+      id: 'action-2',
+      kind: 'stock_out',
+      title: 'كوع UPVC لحام 90 مللي',
+      summary: 'هسحب ٣ كوع ٩٠',
+      quantity: 3,
+      categoryCode: 'pipe_joint',
+    );
+
+    Future<VoiceAnswer> Function({
+      required String farmId,
+      required String text,
+      List<String> alternatives,
+      bool typed,
+      List<VoiceTurn> history,
+    }) offering(List<VoiceAction> actions, String answer) => ({
+          required String farmId,
+          required String text,
+          List<String> alternatives = const <String>[],
+          bool typed = false,
+          List<VoiceTurn> history = const <VoiceTurn>[],
+        }) async =>
+            VoiceAnswer(answer: answer, outcome: 'confirm', actions: actions);
+
+    Future<void> askTyped(WidgetTester tester, String text) async {
+      await tester.enterText(find.byKey(const Key('assistant-typed')), text);
+      await tester.tap(find.byKey(const Key('assistant-send')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('one offer: summary spoken, number shown, green confirms once',
+        (tester) async {
+      _tall(tester);
+      SharedPreferences.setMockInitialValues(
+          <String, Object>{googleNoticeKey: true});
+      final speech = FakeSpeechService(
+          support: const SpeechSupport(recognition: false, synthesis: true));
+      final decided = <String>[];
+      final gate = Completer<void>();
+      await tester.pumpWidget(_app(AssistantScreen(
+        speech: speech,
+        ask: offering(<VoiceAction>[elbow], elbow.summary),
+        decide: (id, {required bool confirm}) async {
+          decided.add('$id:$confirm');
+          await gate.future;
+          return const VoiceAnswer(answer: 'تمام، اتسجل.', outcome: 'done');
+        },
+      )));
+      await askTyped(tester, 'شيل ٣ كوع ١١٠');
+
+      expect(speech.spoken.last, elbow.summary);
+      expect(find.byKey(const Key('assistant-confirm-panel')), findsOneWidget);
+      expect(find.text('−٣'), findsOneWidget);
+      // While the change waits, there is no way to ask something else.
+      expect(find.byKey(const Key('assistant-typed')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('assistant-confirm-action-1')));
+      await tester.pump();
+      // A second tap while it runs does nothing.
+      await tester.tap(find.byKey(const Key('assistant-confirm-action-1')),
+          warnIfMissed: false);
+      await tester.pump();
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(decided, <String>['action-1:true']);
+      expect(speech.spoken.last, 'تمام، اتسجل.');
+      expect(find.byKey(const Key('assistant-confirm-panel')), findsNothing);
+      expect(find.byKey(const Key('assistant-typed')), findsOneWidget);
+    });
+
+    testWidgets('two matching items: a green button each, red cancels both',
+        (tester) async {
+      _tall(tester);
+      SharedPreferences.setMockInitialValues(
+          <String, Object>{googleNoticeKey: true});
+      final speech = FakeSpeechService(
+          support: const SpeechSupport(recognition: false, synthesis: true));
+      final decided = <String>[];
+      await tester.pumpWidget(_app(AssistantScreen(
+        speech: speech,
+        ask: offering(<VoiceAction>[elbow, elbow90],
+            'لقيت أكتر من صنف. اختار الصورة الصح، أو دوس الأحمر.'),
+        decide: (id, {required bool confirm}) async {
+          decided.add('$id:$confirm');
+          return const VoiceAnswer(
+              answer: 'تمام، لغيته.', outcome: 'cancelled');
+        },
+      )));
+      await askTyped(tester, 'شيل ٣ كعاب');
+
+      expect(
+          find.byKey(const Key('assistant-confirm-action-1')), findsOneWidget);
+      expect(
+          find.byKey(const Key('assistant-confirm-action-2')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('assistant-cancel')));
+      await tester.pumpAndSettle();
+      expect(decided, <String>['action-1:false']);
+      expect(speech.spoken.last, 'تمام، لغيته.');
+    });
+
+    testWidgets('an offer nobody answers expires and says so', (tester) async {
+      _tall(tester);
+      SharedPreferences.setMockInitialValues(
+          <String, Object>{googleNoticeKey: true});
+      final speech = FakeSpeechService(
+          support: const SpeechSupport(recognition: false, synthesis: true));
+      await tester.pumpWidget(_app(AssistantScreen(
+        speech: speech,
+        ask: offering(<VoiceAction>[elbow], elbow.summary),
+        decide: (id, {required bool confirm}) async =>
+            fail('nothing should be decided'),
+      )));
+      await askTyped(tester, 'شيل ٣ كوع');
+      expect(find.byKey(const Key('assistant-confirm-panel')), findsOneWidget);
+
+      await tester.pump(offerFallback + const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('assistant-confirm-panel')), findsNothing);
+      expect(speech.spoken.last, AssistantLines.expired);
+    });
   });
 }

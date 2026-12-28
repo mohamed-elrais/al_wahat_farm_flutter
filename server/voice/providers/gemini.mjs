@@ -17,7 +17,9 @@ import { ModelBlockedError, ModelRequestError, ModelUnavailableError } from '../
 export const GEMINI_DEFAULT_MODEL = 'gemini-3.1-flash-lite';
 export const GEMINI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta';
 
-const DEFAULT_TIMEOUT_MS = 25_000;
+// One model call; a question can take a few calls (tool rounds). A 25 s limit
+// ran out once on Dec 28 (voice_log), so allow 30 s.
+const DEFAULT_TIMEOUT_MS = 30_000;
 // Local ids for calls the API sent without one; never sent back to Gemini.
 const LOCAL_ID = 'local:';
 const BLOCKED_FINISH = new Set([

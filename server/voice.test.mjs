@@ -12,7 +12,7 @@ import {
 } from './voice.mjs';
 import { LINES, systemInstructions } from './voice/instructions.mjs';
 import { ModelUnavailableError } from './voice/model.mjs';
-import { farmDate, normalizeArabic, searchTokens, VOICE_TOOLS } from './voice/tools.mjs';
+import { farmDate, normalizeArabic, searchTokens, toolsFor } from './voice/tools.mjs';
 
 const SUPABASE = 'https://ref.supabase.co';
 const ME = '11111111-1111-4111-8111-111111111111';
@@ -147,6 +147,7 @@ test('refuses requests without a valid app session', async () => {
   assert.equal((await ask(QUESTION, { token: OAUTH })).response.status, 403);
   assert.equal((await ask(QUESTION, { method: 'GET' })).response.status, 405);
   assert.equal((await ask(QUESTION, { path: '/api/voice/other' })).response.status, 404);
+  assert.equal((await ask({ actionId: 'x' }, { path: '/api/voice/confirm' })).response.status, 400);
   assert.equal((await ask({ farmId: 'x', text: 'hi' })).response.status, 400);
 });
 
@@ -204,7 +205,8 @@ test('a stock question runs the inventory tool as the person and is logged', asy
   assert.match(first.system, /Today is 2026-12-28/);
   assert.equal(first.messages.length, 3);
   assert.equal(first.messages[2].text, 'كم كوع عندنا\n(Other guesses of what was said: كام كوع عندنا | x)');
-  assert.deepEqual(first.tools.map((t) => t.name), VOICE_TOOLS.map((t) => t.name));
+  assert.deepEqual(first.tools.map((t) => t.name), toolsFor('worker').map((t) => t.name));
+  assert.ok(!first.tools.some((t) => t.name === 'voice_activity'));
 
   // The tool result the model saw: the elbow only, trimmed.
   const toolTurn = model.requests[1].messages.at(-1);

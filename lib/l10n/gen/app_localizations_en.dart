@@ -4732,4 +4732,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String assistantUsage(int used, int limit) {
     return '$used of $limit questions today';
   }
+
+  @override
+  String get assistantConfirm => 'Yes, do it';
+
+  @override
+  String get assistantCancel => 'Cancel';
 }
