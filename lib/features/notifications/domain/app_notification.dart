@@ -17,6 +17,10 @@ enum NotificationKind {
   taskCancelled,
   taskRestored,
 
+  /// The owner's daily voice assistant summary; `details` lists each person
+  /// and the changes they confirmed with the green button.
+  voiceSummary,
+
   /// A kind added on the server after this app version was built.
   unknown;
 
@@ -36,6 +40,7 @@ enum NotificationKind {
         'sections_not_checked' => sectionsNotChecked,
         'task_cancelled' => taskCancelled,
         'task_restored' => taskRestored,
+        'voice_summary' => voiceSummary,
         _ => unknown,
       };
 
@@ -55,6 +60,7 @@ enum NotificationKind {
         sectionsNotChecked => 'sections_not_checked',
         taskCancelled => 'task_cancelled',
         taskRestored => 'task_restored',
+        voiceSummary => 'voice_summary',
         unknown => 'unknown',
       };
 }

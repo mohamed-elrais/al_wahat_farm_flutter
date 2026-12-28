@@ -147,4 +147,22 @@ void main() {
       'Not inspected in 14 days: Sections C, D',
     );
   });
+
+  test('the voice summary reads in both languages and opens nothing', () {
+    final summary = notification('v', NotificationKind.voiceSummary,
+        data: const <String, Object?>{
+          'changes': 1,
+          'requests': 2,
+          'people': 1,
+          'details': 'TESTWorker: 2 طلب، 1 تغيير\n- سحب ٣ كوع TEST من المخزن.',
+        });
+    expect(NotificationKind.fromJson('voice_summary'),
+        NotificationKind.voiceSummary);
+    expect(NotificationKind.voiceSummary.wireValue, 'voice_summary');
+    expect(notificationLine(AppLocalizationsEn(), summary),
+        'Voice assistant today: 1 changes · 2 requests');
+    expect(notificationLine(AppLocalizationsAr(), summary),
+        'المساعد الصوتي النهارده: 1 تغيير · 2 طلب');
+    expect(summary.route, isNull);
+  });
 }

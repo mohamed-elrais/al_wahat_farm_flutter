@@ -4738,4 +4738,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantCancel => 'Cancel';
+
+  @override
+  String notifVoiceSummary(String changes, String requests) {
+    return 'Voice assistant today: $changes changes · $requests requests';
+  }
 }

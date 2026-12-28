@@ -4845,4 +4845,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get assistantCancel => 'إلغاء';
+
+  @override
+  String notifVoiceSummary(String changes, String requests) {
+    return 'المساعد الصوتي النهارده: $changes تغيير · $requests طلب';
+  }
 }

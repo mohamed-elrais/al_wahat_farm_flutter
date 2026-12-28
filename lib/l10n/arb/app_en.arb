@@ -2214,5 +2214,7 @@
   "assistantUsage": "{used} of {limit} questions today",
   "@assistantUsage": {"placeholders": {"used": {"type": "int"}, "limit": {"type": "int"}}},
   "assistantConfirm": "Yes, do it",
-  "assistantCancel": "Cancel"
+  "assistantCancel": "Cancel",
+  "notifVoiceSummary": "Voice assistant today: {changes} changes · {requests} requests",
+  "@notifVoiceSummary": {"description": "Owner's daily voice assistant summary line in the bell; the per-person details show under it.", "placeholders": {"changes": {"type": "String"}, "requests": {"type": "String"}}}
 }
