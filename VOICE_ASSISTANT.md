@@ -177,3 +177,20 @@ changes per person). A pushed daily message is not built yet.
 Read questions also gained `section_summary` (trees, sick trees, open
 problems and, for owners, total offshoots per section), for questions like
 "ايه اكتر قطاع في فسائل عندنا".
+
+## 6. The owner's daily summary (notification)
+
+The owner decided (Dec 28) that the day's voice summary comes as a normal
+farm-app notification. At 20:00 Cairo an hourly database job
+(`private.run_voice_summary`, Supabase migration
+`20261228200000_voice_daily_notification.sql`) writes one `voice_summary`
+notification for each active owner of a farm where anyone used the assistant
+that day. It is built from `voice_log` and `voice_pending_actions` only (a
+plain list, no model call): per person, the number of requests and each
+change they confirmed with the green button, for example
+"سحب ٣ كوع UPVC 110 من المخزن". It shows in the bell, with the list under the
+line, and goes out as a web push like every other notification.
+
+20:00, not 21:00, because quiet hours (21:00-06:00) would hold a 21:00 push
+until the morning. The hour is one constant in `private.run_voice_summary`.
+On iPhone, pushes only arrive when the app is added to the home screen.

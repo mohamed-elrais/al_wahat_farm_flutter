@@ -7874,6 +7874,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cancel'**
   String get assistantCancel;
+
+  /// Owner's daily voice assistant summary line in the bell; the per-person details show under it.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice assistant today: {changes} changes · {requests} requests'**
+  String notifVoiceSummary(String changes, String requests);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

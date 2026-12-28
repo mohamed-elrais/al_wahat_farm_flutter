@@ -139,6 +139,7 @@ class _NotificationTile extends StatelessWidget {
     final note = switch (item.kind) {
       NotificationKind.taskReturned => item.text('note'),
       NotificationKind.taskCancelled => item.text('reason'),
+      NotificationKind.voiceSummary => item.text('details'),
       _ => null,
     };
     return InkWell(
@@ -244,6 +245,10 @@ String notificationLine(AppLocalizations l10n, AppNotification item) {
       ),
     NotificationKind.sectionsNotChecked =>
       l10n.notifSectionsNotChecked(item.text('codes') ?? ''),
+    NotificationKind.voiceSummary => l10n.notifVoiceSummary(
+        item.text('changes') ?? '0',
+        item.text('requests') ?? '0',
+      ),
     NotificationKind.unknown => l10n.notifUnknown,
   };
 }
@@ -283,6 +288,8 @@ OptionVisual notificationVisual(AppNotification item) {
     NotificationKind.issuesUnhandled => AttentionKind.urgentIssues.visual,
     NotificationKind.lineProblem => TreeIssueType.insufficientIrrigation.visual,
     NotificationKind.sectionsNotChecked => TaskType.treeInspection.visual,
+    NotificationKind.voiceSummary =>
+      const OptionVisual(Icons.record_voice_over_outlined, AppColors.green),
     NotificationKind.unknown =>
       const OptionVisual(Icons.notifications_none, AppColors.green),
   };
