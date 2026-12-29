@@ -5,6 +5,11 @@
 //                            -> {answer, outcome, reason?, usage?, actions?, expiresAt?}
 //   POST /api/voice/confirm  {actionId}  the green button -> {answer, outcome}
 //   POST /api/voice/cancel   {actionId}  the red button   -> {answer, outcome}
+//   POST /api/voice/live/start {farmId}  live trial: a one-session token
+//                            -> {outcome: 'live', voiceLogId, session, ...} or a spoken line
+//   POST /api/voice/live/tool  {farmId, voiceLogId, name, args, heard?}
+//                            -> {result, actions?, expiresAt?} (one tool the live model called)
+//   POST /api/voice/live/end   {voiceLogId, transcript, tools, error?} -> {ok}
 //
 // The phone sends what was heard (or typed) with the person's own Supabase
 // app session token. The server checks the token with Supabase Auth, the
@@ -34,6 +39,7 @@ import {
   ModelBlockedError,
   ModelUnavailableError,
 } from './voice/model.mjs';
+import { createLive, liveInstructions, liveSettings } from './voice/live.mjs';
 import { farmDate, OFF_TOPIC_TOOL, toolDefinitions, toolsFor } from './voice/tools.mjs';
 
 export const MAX_TOOL_ROUNDS = 4;
@@ -253,7 +259,7 @@ export async function handleVoiceRequest(request, env, deps = {}) {
   if (!supabaseUrl || !env.SUPABASE_ANON_KEY) return json({ error: 'not_configured' }, 500);
 
   const route = new URL(request.url).pathname.replace(/^\/api\/voice\/?/, '');
-  if (!['ask', 'confirm', 'cancel'].includes(route)) return json({ error: 'not_found' }, 404);
+  if (!['ask', 'confirm', 'cancel', ...LIVE_ROUTES].includes(route)) return json({ error: 'not_found' }, 404);
   if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405, { Allow: 'POST' });
 
   let auth;
@@ -271,6 +277,9 @@ export async function handleVoiceRequest(request, env, deps = {}) {
 
   const raw = await request.text();
   if (raw.length > MAX_BODY_BYTES) return json({ error: 'too_large' }, 413);
+  if (LIVE_ROUTES.includes(route)) {
+    return liveRequest(route, raw, { request, auth, supabaseUrl, env, fetcher, now, deps });
+  }
   if (route !== 'ask') {
     return decide(route, raw, { auth, supabaseUrl, env, fetcher, now });
   }
@@ -426,5 +435,200 @@ async function decide(route, raw, { auth, supabaseUrl, env, fetcher, now }) {
   } catch (error) {
     console.error('voice', route, error);
     return say(LINES.error, 'error');
+  }
+}
+
+// --- Live trial (VOICE_ASSISTANT.md, "7. Live trial") ------------------------
+//
+// The phone streams the person's voice to the AI provider and plays its
+// voice back (web/live_client.js). The server mints a token for one session
+// (live/start, which counts as one request toward the daily limit and opens
+// the session's voice_log row), runs each farm tool the model calls as the
+// person (live/tool; a change is only offered, as in /ask, and made by the
+// green button) and closes the row with the transcript (live/end).
+
+export const LIVE_ROUTES = ['live/start', 'live/tool', 'live/end'];
+export const LIVE_HEARD_TEXT = '[جلسة مباشرة]';
+const MAX_LIVE_LOG = 2000;
+const MAX_LIVE_TOOL_LOG = 40;
+
+function liveTurns(value) {
+  return (Array.isArray(value) ? value : [])
+    .filter(
+      (turn) =>
+        turn &&
+        (turn.role === 'user' || turn.role === 'assistant') &&
+        typeof turn.text === 'string' &&
+        turn.text.trim(),
+    )
+    .map((turn) => `${turn.role === 'user' ? 'U' : 'A'}: ${turn.text.trim().slice(0, 500)}`)
+    .join('\n')
+    .slice(0, MAX_LIVE_LOG);
+}
+
+async function liveRequest(route, raw, { request, auth, supabaseUrl, env, fetcher, now, deps }) {
+  let body;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    body = null;
+  }
+  if (!body || typeof body !== 'object') return json({ error: 'bad_request' }, 400);
+  const voiceLogId = typeof body.voiceLogId === 'string' ? body.voiceLogId.toLowerCase() : '';
+  if (route !== 'live/start' && !GUID.test(voiceLogId)) return json({ error: 'bad_request' }, 400);
+  const db = supabaseAs(supabaseUrl, env.SUPABASE_ANON_KEY, auth.token, fetcher);
+
+  if (route === 'live/end') {
+    // The phone's report of the session; the row is the caller's own (the
+    // database checks), and the tools listed were run through live/tool.
+    const tools = (Array.isArray(body.tools) ? body.tools : [])
+      .filter((t) => t && typeof t.tool === 'string')
+      .slice(0, MAX_LIVE_TOOL_LOG)
+      .map((t) => ({ tool: t.tool.slice(0, 64), ok: t.ok !== false, reportedBy: 'phone' }));
+    const settings = liveSettings(env);
+    const error = typeof body.error === 'string' && body.error.trim() ? body.error.trim().slice(0, 200) : null;
+    const finish = await db.rpc('voice_finish_request', {
+      p_id: voiceLogId,
+      p_outcome: error ? 'error' : 'answered',
+      p_answer_text: liveTurns(body.transcript) || null,
+      p_tool_calls: tools,
+      p_error: error,
+      p_provider: settings.provider,
+      p_model: settings.model,
+      p_input_tokens: null,
+      p_output_tokens: null,
+    });
+    if (finish.error) console.error('voice live end', finish.error.message);
+    return json({ ok: !finish.error });
+  }
+
+  const farmId = typeof body.farmId === 'string' ? body.farmId.toLowerCase() : '';
+  if (!GUID.test(farmId)) return json({ error: 'bad_request' }, 400);
+  let member;
+  try {
+    member = await membership(db, auth.userId, farmId);
+  } catch (error) {
+    console.error('voice membership', error);
+    return say(LINES.error, 'error', { reason: 'membership' });
+  }
+  if (!member) return json({ error: 'forbidden' }, 403);
+  const farm = { id: member.farm.id, name: member.farm.name, timezone: member.farm.timezone };
+
+  if (route === 'live/start') {
+    const live = (deps.createLive ?? createLive)(env, { fetch: fetcher });
+    if (!live) return say(LINES.notSetUp, 'not_set_up');
+    const limits = voiceLimits(env);
+    const begin = await db.rpc('voice_begin_request', {
+      p_farm_id: farmId,
+      p_source: 'voice',
+      p_heard_text: LIVE_HEARD_TEXT,
+      p_alternatives: [],
+      p_daily_limit: limits.daily,
+      p_off_topic_limit: limits.offTopic,
+      p_off_topic_pause_minutes: limits.pauseMinutes,
+    });
+    if (begin.error) {
+      console.error('voice live begin', begin.error.message);
+      return say(LINES.error, 'error', { reason: 'begin' });
+    }
+    const started = begin.data;
+    if (!started?.allowed) {
+      return started?.reason === 'daily_limit'
+        ? say(LINES.dailyLimit, 'limited', { reason: 'daily_limit', usage: { used: started.used, limit: started.limit } })
+        : say(LINES.paused, 'limited', { reason: 'off_topic_pause', until: started?.until });
+    }
+    const today = new Date(now);
+    const system = liveInstructions({
+      farmName: member.farm.name,
+      today: farmDate(member.farm.timezone, 0, today),
+      timezone: member.farm.timezone || 'Africa/Cairo',
+      personName: (member.profile?.full_name ?? '').trim().split(/\s+/)[0] || null,
+      role: member.role,
+    });
+    try {
+      const session = await live.startSession({
+        system,
+        tools: toolDefinitions(toolsFor(member.role)),
+        maxSeconds: live.maxSeconds,
+        now: today,
+      });
+      return json({
+        answer: '',
+        outcome: 'live',
+        voiceLogId: started.id,
+        provider: live.provider,
+        model: live.model,
+        maxSeconds: live.maxSeconds,
+        session,
+        usage: { used: started.used, limit: started.limit },
+      });
+    } catch (error) {
+      if (!(error instanceof ModelUnavailableError)) console.error('voice live start', error);
+      const finish = await db.rpc('voice_finish_request', {
+        p_id: started.id,
+        p_outcome: 'error',
+        p_answer_text: null,
+        p_tool_calls: [],
+        p_error: `${error?.name ?? 'Error'}: ${error?.message ?? ''}`.slice(0, 1000),
+        p_provider: live.provider,
+        p_model: live.model,
+        p_input_tokens: null,
+        p_output_tokens: null,
+      });
+      if (finish.error) console.error('voice live finish', finish.error.message);
+      return say(error instanceof ModelUnavailableError ? LINES.unavailable : LINES.error, 'unavailable');
+    }
+  }
+
+  // live/tool: one tool the live model called, run as the person.
+  const name = typeof body.name === 'string' ? body.name.slice(0, 64) : '';
+  const args = body.args && typeof body.args === 'object' && !Array.isArray(body.args) ? body.args : {};
+  const heard = (Array.isArray(body.heard) ? body.heard : [])
+    .filter((text) => typeof text === 'string' && text.trim())
+    .slice(-3)
+    .map((text) => text.trim().slice(0, MAX_TEXT));
+  if (name === OFF_TOPIC_TOOL) return json({ result: { say: LINES.offTopic } });
+  const tool = toolsFor(member.role).find((t) => t.name === name);
+  if (!tool) return json({ result: { error: `No tool named ${name}` } });
+  const ctx = {
+    db,
+    token: auth.token,
+    userId: auth.userId,
+    env,
+    fetch: fetcher,
+    now: new Date(now),
+    origin: new URL(request.url).origin,
+    voiceLogId,
+    heard,
+    role: member.role,
+    farm,
+  };
+  if (PROPOSE_TOOL_NAMES.has(tool.name)) {
+    let proposals;
+    try {
+      proposals = await tool.propose(ctx, args);
+    } catch (error) {
+      if (!(error instanceof ToolError)) console.error('voice live propose', tool.name, error);
+      return json({ result: { error: error instanceof ToolError ? error.message : 'The change could not be checked' } });
+    }
+    try {
+      const offered = await offer(ctx, proposals);
+      return json({
+        result: { status: 'waiting_for_green_button', say: offered.answer },
+        answer: offered.answer,
+        outcome: 'confirm',
+        actions: offered.actions,
+        expiresAt: offered.expiresAt,
+      });
+    } catch (error) {
+      console.error('voice live offer', error);
+      return json({ result: { error: 'The change could not be offered. Ask them to try again.' } });
+    }
+  }
+  try {
+    return json({ result: await tool.run(ctx, args) });
+  } catch (error) {
+    if (!(error instanceof ToolError)) console.error('voice live tool', tool.name, error);
+    return json({ result: { error: error instanceof ToolError ? error.message : 'The farm data could not be read' } });
   }
 }

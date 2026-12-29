@@ -218,6 +218,13 @@ GoRouter createRouter(AppConfig config) {
                   GoRoute(
                     path: 'assistant',
                     builder: (_, __) => const AssistantScreen(),
+                    routes: <RouteBase>[
+                      // The live trial (VOICE_ASSISTANT.md, "7. Live trial").
+                      GoRoute(
+                        path: 'live',
+                        builder: (_, __) => const LiveAssistantScreen(),
+                      ),
+                    ],
                   ),
                   GoRoute(
                     path: 'notifications',

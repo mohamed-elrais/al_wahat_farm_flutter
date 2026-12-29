@@ -124,4 +124,40 @@ void main() {
     ]);
     expect(jsonDecode(sent[1].body), <String, Object?>{'actionId': 'a1'});
   });
+
+  test('a live session request gives the browser what it needs', () async {
+    late http.Request sent;
+    final api = VoiceApi(
+      base: Uri.parse('https://staging.example.test/api/voice/'),
+      accessToken: () async => 'token-1',
+      client: MockClient((request) async {
+        sent = request;
+        return http.Response.bytes(
+          utf8.encode(jsonEncode(<String, Object?>{
+            'answer': '',
+            'outcome': 'live',
+            'voiceLogId': 'log-1',
+            'provider': 'gemini',
+            'maxSeconds': 300,
+            'session': <String, Object?>{'url': 'wss://x', 'token': 'TEST'},
+          })),
+          200,
+          headers: <String, String>{'content-type': 'application/json'},
+        );
+      }),
+    );
+
+    final start = await api.startLive('farm-1');
+    expect(sent.url.toString(),
+        'https://staging.example.test/api/voice/live/start');
+    expect(jsonDecode(sent.body), <String, Object?>{'farmId': 'farm-1'});
+    expect(start.isLive, isTrue);
+    final config = start.clientConfig('farm-1');
+    expect(config['toolUrl'],
+        'https://staging.example.test/api/voice/live/tool');
+    expect(config['endUrl'], 'https://staging.example.test/api/voice/live/end');
+    expect(config['accessToken'], 'token-1');
+    expect(config['voiceLogId'], 'log-1');
+    expect(config['provider'], 'gemini');
+  });
 }

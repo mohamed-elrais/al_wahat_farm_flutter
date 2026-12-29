@@ -194,3 +194,55 @@ line, and goes out as a web push like every other notification.
 20:00, not 21:00, because quiet hours (21:00-06:00) would hold a 21:00 push
 until the morning. The hour is one constant in `private.run_voice_summary`.
 On iPhone, pushes only arrive when the app is added to the home screen.
+
+## 7. Live trial (spoken conversation)
+
+The owner found the record-then-reply assistant slow (Dec 29) and chose to try
+a live, spoken conversation on Gemini's free tier. The research is in the
+Claude Doc "بحث: أفضل أداة صوت مباشر مجانية لمساعد Al Wahat Farm". The pick is
+**Gemini Live 1** (`gemini-live-1`, stable, free on the Gemini API free tier,
+Egyptian Arabic `ar-EG` listed, function calling). It sits beside the
+questions-only assistant, not in its place: More > Voice assistant has a new
+button (sound waves icon) that opens `/more/assistant/live`, shown only where
+the browser can do it.
+
+How a session works:
+
+1. One tap: `POST /api/voice/live/start {farmId}` checks the login and the
+   farm, counts one request toward the daily limit (`voice_begin_request`,
+   heard text `[جلسة مباشرة]`), then asks Google for an **ephemeral token**
+   (`POST v1beta/auth_tokens` with the server's `GEMINI_API_KEY`): one use,
+   one minute to open, the session's length plus 30 s to live, locked to the
+   model, the farm-only instructions (`server/voice/live.mjs`
+   `liveInstructions`), the person's tools, audio answers in `ar-EG` and
+   transcripts of both sides. The key never reaches the phone. No new key,
+   billing or sign-up is needed.
+2. `web/live_client.js` (`window.awfLive`, called through `lib/core/live/`)
+   opens the WebSocket to Gemini with the token, streams the microphone as
+   16 kHz PCM and plays Gemini's 24 kHz voice. By default the microphone is
+   not sent while the phone is talking (half duplex), so the loudspeaker
+   can't interrupt the answer outdoors (`bargeIn` in the session config).
+3. When Gemini calls a farm tool, the phone posts it to
+   `POST /api/voice/live/tool` with the person's own login; the same tools as
+   `/ask` run as the person. A `propose_*` change is only offered
+   (`voice_offer_actions` on the session's log row) and the screen shows the
+   same big green and red buttons. The result of the button is sent back to
+   Gemini as an "[التطبيق]" line, so it says it in its own voice.
+4. The session ends after 5 minutes (`VOICE_LIVE_MAX_SECONDS`), on the red
+   end button or when the connection drops. `POST /api/voice/live/end` closes
+   the log row with the transcript (`U:`/`A:` lines) and the tools the phone
+   reports having called (`reportedBy: phone`).
+
+Config (Cloudflare Pages variables, all optional): `VOICE_LIVE=off` hides it
+(the phone hears "not set up"), `AI_LIVE_MODEL` (default `gemini-live-1`),
+`AI_LIVE_VOICE` (a Gemini voice name), `VOICE_LIVE_MAX_SECONDS` (default 300).
+Another provider later: add `server/voice/providers/<name>_live.mjs`, register
+it in `LIVE_PROVIDERS` and add its wire protocol to `PROTOCOLS` in
+`web/live_client.js`.
+
+Known limits of the trial: the free tier lets Google use the audio to improve
+its products; Google hasn't published the free tier's limit on sessions at
+the same time (a developer reported the sixth being refused); off-topic
+answers in a live session don't count toward the off-topic pause; the tool
+list in the log comes from the phone. Test in the field with the workers'
+own voices before relying on it.
