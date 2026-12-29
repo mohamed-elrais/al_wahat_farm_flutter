@@ -3,6 +3,8 @@
 
 String liveSupportJson() => '{"live":false}';
 
+void livePrepare() {}
+
 Future<String> liveStartJson(
         String configJson, void Function(String eventJson) onEvent) async =>
     '{"error":"unsupported"}';

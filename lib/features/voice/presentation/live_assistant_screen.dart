@@ -16,6 +16,7 @@ abstract final class LiveLines {
   static const lost = 'النت فصل. اضغط تاني.';
   static const unsupported = 'الموبايل ده مش بيدعم المحادثة المباشرة.';
   static const openLive = 'جرّب المحادثة المباشرة';
+  static const detail = 'التفاصيل';
 }
 
 /// Asks the server for one live session (VoiceApi.startLive in the app, a
@@ -92,6 +93,16 @@ class _LiveAssistantScreenState extends State<LiveAssistantScreen> {
     if (widget.speech.support.synthesis) await widget.speech.speak(text);
   }
 
+  /// Says the line and shows (without saying) what failed, so the owner can
+  /// tell what went wrong.
+  Future<void> _fail(String line, String? detail) async {
+    if (detail != null && detail.trim().isNotEmpty) {
+      _bubbles.add(_Bubble(
+          fromUser: false, text: '${LiveLines.detail}: ${detail.trim()}'));
+    }
+    await _say(line);
+  }
+
   Future<void> _googleNoticeOnce() async {
     final prefs = await (widget.preferences ?? SharedPreferences.getInstance)();
     if (prefs.getBool(googleNoticeKey) ?? false) return;
@@ -105,6 +116,9 @@ class _LiveAssistantScreenState extends State<LiveAssistantScreen> {
       return;
     }
     if (_phase != _LivePhase.idle) return;
+    // Before any await: iPhone Safari only lets sound start straight from the
+    // tap.
+    widget.live.prepare();
     setState(() => _phase = _LivePhase.connecting);
     await _googleNoticeOnce();
     LiveStart start;
@@ -128,22 +142,25 @@ class _LiveAssistantScreenState extends State<LiveAssistantScreen> {
     if (!mounted) return;
     if (!start.isLive) {
       setState(() => _phase = _LivePhase.idle);
-      await _say(start.answer.isEmpty ? AssistantLines.error : start.answer);
+      await _fail(start.answer.isEmpty ? AssistantLines.error : start.answer,
+          start.detail);
       return;
     }
-    final error =
+    final failure =
         await widget.live.start(start.clientConfig(farmId), _onEvent);
     if (!mounted) return;
-    if (error != null) {
+    if (failure != null) {
       setState(() {
         _open = false;
         _phase = _LivePhase.idle;
       });
-      await _say(error == 'not-allowed'
-          ? AssistantLines.micBlocked
-          : error == 'unsupported'
-              ? LiveLines.unsupported
-              : LiveLines.connectFailed);
+      await _fail(
+          failure.code == 'not-allowed'
+              ? AssistantLines.micBlocked
+              : failure.code == 'unsupported'
+                  ? LiveLines.unsupported
+                  : LiveLines.connectFailed,
+          failure.detail);
       return;
     }
     setState(() {
@@ -209,7 +226,7 @@ class _LiveAssistantScreenState extends State<LiveAssistantScreen> {
         if (reason == 'time') {
           unawaited(_say(LiveLines.timeUp));
         } else if (reason == 'connection_lost' || reason == 'connect') {
-          unawaited(_say(LiveLines.lost));
+          unawaited(_fail(LiveLines.lost, event.data['detail'] as String?));
         }
     }
   }

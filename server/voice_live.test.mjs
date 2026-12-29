@@ -108,20 +108,24 @@ test('live/start opens the log row and returns a one-session token locked to the
   assert.match(json.session.setup.systemInstruction.parts[0].text, /Ahmed, a farm worker/);
   // The key went in the header, never in the URL, and never back to the phone.
   const [google] = supabase.google();
-  assert.equal(google.path, '/v1beta/auth_tokens');
+  assert.equal(google.path, '/v1alpha/auth_tokens');
   assert.equal(google.search, '');
   assert.equal(google.apiKey, 'k');
   assert.ok(!JSON.stringify(json).includes('"k"'));
   assert.equal(google.body.uses, 1);
   assert.equal(google.body.expireTime, new Date(NOW + 330_000).toISOString());
   assert.equal(google.body.newSessionExpireTime, new Date(NOW + 60_000).toISOString());
-  const locked = google.body.liveConnectConstraints;
-  assert.equal(locked.model, 'models/gemini-live-1');
-  assert.deepEqual(locked.config.systemInstruction, json.session.setup.systemInstruction);
+  // The REST shape (as @google/genai sends it): the setup message itself,
+  // with no field mask, so every field in it is locked. Not the SDK-only
+  // liveConnectConstraints, which Google refuses with 400.
+  assert.deepEqual(Object.keys(google.body).sort(), ['bidiGenerateContentSetup', 'expireTime', 'newSessionExpireTime', 'uses']);
+  const locked = google.body.bidiGenerateContentSetup;
+  assert.deepEqual(locked, json.session.setup);
   assert.deepEqual(
-    locked.config.tools[0].functionDeclarations.map((d) => d.name),
+    locked.tools[0].functionDeclarations.map((d) => d.name),
     toolsFor('worker').map((t) => t.name),
   );
+  assert.match(json.session.url, /v1alpha\.GenerativeService\.BidiGenerateContentConstrained$/);
   // Counted as one request toward the daily limit.
   const [begin] = supabase.rpc('voice_begin_request');
   assert.equal(begin.p_heard_text, LIVE_HEARD_TEXT);
@@ -140,6 +144,17 @@ test('live/start: not set up, turned off, over the limit, or Gemini busy', async
   const over = await call('live/start', { farmId: FARM }, { supabase: limited });
   assert.equal(over.json.answer, LINES.dailyLimit);
   assert.deepEqual(limited.google(), []);
+
+  const refused = fake({
+    gemini: () => Response.json({ error: { status: 'INVALID_ARGUMENT', message: 'Invalid JSON payload received. Unknown name "x"' } }, { status: 400 }),
+  });
+  const bad = await call('live/start', { farmId: FARM }, { supabase: refused });
+  assert.equal(bad.json.answer, LINES.error);
+  assert.equal(bad.json.reason, 'provider_refused');
+  // What failed reaches the phone and the log, in Google's words.
+  assert.equal(bad.json.detail, 'Gemini auth_tokens answered 400 INVALID_ARGUMENT: Invalid JSON payload received. Unknown name "x"');
+  assert.equal(refused.rpc('voice_finish_request')[0].p_error, `ModelRequestError: ${bad.json.detail}`);
+  assert.ok(!bad.json.detail.includes('k"'));
 
   const busy = fake({ gemini: () => Response.json({ error: { status: 'RESOURCE_EXHAUSTED' } }, { status: 429 }) });
   const failed = await call('live/start', { farmId: FARM }, { supabase: busy });

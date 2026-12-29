@@ -1,7 +1,6 @@
 import 'dart:convert';
 
-import 'package:al_wahat_farm_flutter/core/live/live_platform.dart'
-    as platform;
+import 'package:al_wahat_farm_flutter/core/live/live_platform.dart' as platform;
 
 /// One event of a live session (web/live_client.js): `state` (listening,
 /// speaking, thinking), `heard` and `said` (what the person and the
@@ -45,14 +44,25 @@ class LiveEvent {
   }
 }
 
+/// Why a live session didn't open: [code] (not-allowed, connect,
+/// unsupported, audio...) and, when known, what the browser or the AI said.
+class LiveFailure {
+  const LiveFailure(this.code, [this.detail]);
+
+  final String code;
+  final String? detail;
+}
+
 /// The live voice session's browser side, kept behind an interface so tests
 /// use a fake.
 abstract class LiveVoice {
   bool get supported;
 
-  /// Starts the session; call it straight from a tap. Returns null when the
-  /// session is open, or an error code (not-allowed, connect, unsupported...).
-  Future<String?> start(
+  /// Call first thing in the tap, before anything is awaited.
+  void prepare();
+
+  /// Starts the session. Returns null when the session is open.
+  Future<LiveFailure?> start(
       Map<String, Object?> config, void Function(LiveEvent event) onEvent);
 
   void stop();
@@ -77,7 +87,10 @@ class BrowserLiveVoice implements LiveVoice {
   }
 
   @override
-  Future<String?> start(Map<String, Object?> config,
+  void prepare() => platform.livePrepare();
+
+  @override
+  Future<LiveFailure?> start(Map<String, Object?> config,
       void Function(LiveEvent event) onEvent) async {
     final result = await platform.liveStartJson(jsonEncode(config), (json) {
       final event = LiveEvent.fromJson(json);
@@ -86,9 +99,11 @@ class BrowserLiveVoice implements LiveVoice {
     try {
       final map = jsonDecode(result);
       if (map is Map && map['ok'] == true) return null;
-      return map is Map ? (map['error'] as String? ?? 'unknown') : 'unknown';
+      if (map is! Map) return const LiveFailure('unknown');
+      return LiveFailure(
+          map['error'] as String? ?? 'unknown', map['detail'] as String?);
     } catch (_) {
-      return 'unknown';
+      return const LiveFailure('unknown');
     }
   }
 

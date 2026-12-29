@@ -576,7 +576,12 @@ async function liveRequest(route, raw, { request, auth, supabaseUrl, env, fetche
         p_output_tokens: null,
       });
       if (finish.error) console.error('voice live finish', finish.error.message);
-      return say(error instanceof ModelUnavailableError ? LINES.unavailable : LINES.error, 'unavailable');
+      // The reason travels to the phone too, so the app can show what failed
+      // (the provider's own words, never the key).
+      return say(error instanceof ModelUnavailableError ? LINES.unavailable : LINES.error, 'unavailable', {
+        reason: error instanceof ModelUnavailableError ? 'provider_unavailable' : 'provider_refused',
+        detail: String(error?.message ?? '').slice(0, 400),
+      });
     }
   }
 

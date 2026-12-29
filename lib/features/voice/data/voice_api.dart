@@ -296,6 +296,9 @@ class LiveStart {
   /// The spoken line when no session was started (limit, not set up...).
   String get answer => json['answer'] as String? ?? '';
 
+  /// What failed, in the AI provider's words, when the server says.
+  String? get detail => json['detail'] as String?;
+
   /// What web/live_client.js gets to start the session.
   Map<String, Object?> clientConfig(String farmId) => <String, Object?>{
         'provider': json['provider'],
