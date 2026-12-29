@@ -222,7 +222,9 @@ How a session works:
    billing or sign-up is needed.
 2. `web/live_client.js` (`window.awfLive`, called through `lib/core/live/`)
    opens the WebSocket to Gemini with the token, streams the microphone as
-   16 kHz PCM and plays Gemini's 24 kHz voice. By default the microphone is
+   16 kHz PCM (the worklet `web/live_mic_worklet.js`, a file on the site
+   because the enforced CSP's `script-src 'self'` refuses a `blob:` worklet)
+   and plays Gemini's 24 kHz voice. By default the microphone is
    not sent while the phone is talking (half duplex), so the loudspeaker
    can't interrupt the answer outdoors (`bargeIn` in the session config).
 3. When Gemini calls a farm tool, the phone posts it to

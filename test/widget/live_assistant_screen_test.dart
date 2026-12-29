@@ -91,6 +91,16 @@ class _FakeLive implements LiveVoice {
   void notify(String text) => notified.add(text);
 }
 
+class _FakeAudioFailure extends _FakeLive {
+  @override
+  Future<LiveFailure?> start(Map<String, Object?> config,
+      void Function(LiveEvent event) onEvent) async {
+    this.config = config;
+    this.onEvent = onEvent;
+    return const LiveFailure('audio', 'SecurityError: Not allowed by CSP');
+  }
+}
+
 LiveStart _session() => LiveStart(
       json: const <String, Object?>{
         'outcome': 'live',
@@ -265,7 +275,7 @@ void main() {
     )));
     await tester.tap(find.byKey(const Key('live-toggle')));
     await tester.pumpAndSettle();
-    expect(speech.spoken, <String>[AssistantLines.micBlocked]);
+    expect(speech.spoken, <String>[LiveLines.micBlocked]);
     // What failed is shown, not said.
     expect(find.text('${LiveLines.detail}: NotAllowedError: Permission denied'),
         findsOneWidget);
@@ -293,6 +303,27 @@ void main() {
             '${LiveLines.detail}: closed 1007: Request contains an invalid argument.'),
         findsOneWidget);
     expect(find.text(LiveLines.tapToStart), findsOneWidget);
+  });
+
+  testWidgets(
+      'sound that fails to start is not called a blocked microphone (iPhone)',
+      (tester) async {
+    _tall(tester);
+    final speech = FakeSpeechService();
+    final live = _FakeAudioFailure();
+    await tester.pumpWidget(_app(LiveAssistantScreen(
+      live: live,
+      speech: speech,
+      startLive: (_) async => _session(),
+      decide: (id, {required bool confirm}) async =>
+          const VoiceAnswer(answer: '', outcome: 'error'),
+    )));
+    await tester.tap(find.byKey(const Key('live-toggle')));
+    await tester.pumpAndSettle();
+    expect(speech.spoken, <String>[LiveLines.audioFailed]);
+    expect(speech.spoken, isNot(contains(LiveLines.micBlocked)));
+    expect(find.text('${LiveLines.detail}: SecurityError: Not allowed by CSP'),
+        findsOneWidget);
   });
 
   testWidgets('a phone without live voice says so and has no button',

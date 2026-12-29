@@ -22,30 +22,9 @@
   var OUT_RATE = 24000; // what the model's voice comes as (16-bit PCM)
   var START_TIMEOUT_MS = 15000;
 
-  // Turns the microphone into 100 ms chunks of 16 kHz 16-bit PCM.
-  var WORKLET =
-    'class AwfMic extends AudioWorkletProcessor {' +
-    '  constructor() { super(); this.ratio = sampleRate / ' + IN_RATE + '; this.pos = 0; this.acc = 0; this.cnt = 0;' +
-    '    this.out = new Int16Array(' + IN_RATE / 10 + '); this.n = 0; }' +
-    '  process(inputs) {' +
-    '    var ch = inputs[0] && inputs[0][0];' +
-    '    if (!ch) return true;' +
-    '    for (var i = 0; i < ch.length; i++) {' +
-    '      this.acc += ch[i]; this.cnt += 1; this.pos += 1;' +
-    '      if (this.pos >= this.ratio) {' +
-    '        this.pos -= this.ratio;' +
-    '        var v = Math.max(-1, Math.min(1, this.acc / this.cnt)); this.acc = 0; this.cnt = 0;' +
-    '        this.out[this.n++] = v < 0 ? v * 0x8000 : v * 0x7fff;' +
-    '        if (this.n === this.out.length) {' +
-    '          this.port.postMessage(this.out.buffer, [this.out.buffer]);' +
-    '          this.out = new Int16Array(' + IN_RATE / 10 + '); this.n = 0;' +
-    '        }' +
-    '      }' +
-    '    }' +
-    '    return true;' +
-    '  }' +
-    '}' +
-    "registerProcessor('awf-mic', AwfMic);";
+  // The microphone worklet is a file on the site (web/live_mic_worklet.js):
+  // the enforced CSP (script-src 'self') refuses a blob: worklet.
+  var WORKLET_URL = 'live_mic_worklet.js';
 
   function toBase64(buffer) {
     var bytes = new Uint8Array(buffer);
@@ -208,35 +187,47 @@
         stop('connect');
       }, START_TIMEOUT_MS);
 
+      function fail(code, error) {
+        clearTimeout(startTimer);
+        var detail = error ? String(error.name || 'Error') + (error.message ? ': ' + error.message : '') : null;
+        done({ error: code, detail: detail });
+        stop(code, detail);
+      }
+
       navigator.mediaDevices
         .getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } })
-        .then(function (stream) {
-          if (s.ended) {
-            stream.getTracks().forEach(function (t) { t.stop(); });
-            return;
-          }
-          s.stream = stream;
-          var url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }));
-          return s.ctx.audioWorklet.addModule(url).then(function () {
-            URL.revokeObjectURL(url);
-            openSocket(s, function (ok, code, detail) {
-              clearTimeout(startTimer);
-              if (ok) {
-                done({ ok: true });
-              } else {
-                done({ error: code || 'connect', detail: detail || null });
-                stop(code || 'connect', detail);
-              }
-            });
-          });
-        })
-        .catch(function (error) {
-          clearTimeout(startTimer);
-          var code = error && (error.name === 'NotAllowedError' || error.name === 'SecurityError') ? 'not-allowed' : 'audio';
-          var detail = error ? String(error.name || '') + (error.message ? ': ' + error.message : '') : null;
-          done({ error: code, detail: detail });
-          stop(code, detail);
-        });
+        .then(
+          function (stream) {
+            if (s.ended) {
+              stream.getTracks().forEach(function (t) { t.stop(); });
+              return;
+            }
+            s.stream = stream;
+            return s.ctx.audioWorklet.addModule(new URL(WORKLET_URL, document.baseURI).href).then(
+              function () {
+                openSocket(s, function (ok, code, detail) {
+                  clearTimeout(startTimer);
+                  if (ok) {
+                    done({ ok: true });
+                  } else {
+                    done({ error: code || 'connect', detail: detail || null });
+                    stop(code || 'connect', detail);
+                  }
+                });
+              },
+              // The microphone works, but the sound code couldn't load: not a
+              // permission problem.
+              function (error) {
+                fail('audio', error);
+              },
+            );
+          },
+          // Only the person (or the phone's settings) refusing the microphone
+          // is a blocked microphone; anything else is reported as it is.
+          function (error) {
+            fail(error && error.name === 'NotAllowedError' ? 'not-allowed' : 'audio', error);
+          },
+        );
     });
   }
 
