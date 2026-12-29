@@ -3,24 +3,29 @@
 // directly over a WebSocket, so the server's only job here is to mint a
 // short-lived token for one session. The API key never leaves the server.
 //
-// REST: POST https://generativelanguage.googleapis.com/v1beta/auth_tokens with
-// the key in the x-goog-api-key header. The token is locked
-// (liveConnectConstraints) to the model and to this session's setup: the
-// farm-only instructions, the person's tools, audio answers in Egyptian
-// Arabic and transcripts of both sides. uses: 1 lets it open one session,
-// newSessionExpireTime gives the phone a minute to open it and expireTime
-// ends it. The phone then opens
-// wss://.../GenerativeService.BidiGenerateContentConstrained?access_token=<token>
+// REST: POST https://generativelanguage.googleapis.com/v1alpha/auth_tokens
+// with the key in the x-goog-api-key header. The body is the REST shape the
+// @google/genai SDK sends (tokens.create): uses, expireTime,
+// newSessionExpireTime and bidiGenerateContentSetup, which is the session's
+// setup message itself (model, generationConfig, systemInstruction, tools,
+// transcription). With a setup and no fieldMask every field in it is
+// locked, so the phone can't change the instructions or the tools.
+// ("liveConnectConstraints" is only the SDK's own name: the REST API refuses
+// it with 400 INVALID_ARGUMENT, which is what broke the first trial, Dec 29.)
+// Ephemeral tokens are a v1alpha feature in the SDK, so the token and the
+// WebSocket both use v1alpha. The phone then opens
+// wss://.../v1alpha.GenerativeService.BidiGenerateContentConstrained?access_token=<token>
 // and sends the same setup as its first message (web/live_client.js).
 
 import { ModelRequestError, ModelUnavailableError } from '../errors.mjs';
-import { GEMINI_ENDPOINT, toGeminiTools } from './gemini.mjs';
+import { toGeminiTools } from './gemini.mjs';
 
 // Stable (GA) Live model, free on the Gemini API free tier (Dec 2026).
 // AI_LIVE_MODEL overrides it.
 export const GEMINI_LIVE_DEFAULT_MODEL = 'gemini-live-1';
+export const GEMINI_TOKEN_URL = 'https://generativelanguage.googleapis.com/v1alpha/auth_tokens';
 export const GEMINI_LIVE_WS_URL =
-  'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained';
+  'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained';
 export const LIVE_LANGUAGE = 'ar-EG';
 
 const TOKEN_TIMEOUT_MS = 15_000;
@@ -53,24 +58,14 @@ export function createGeminiLive({ apiKey, model = GEMINI_LIVE_DEFAULT_MODEL, fe
         uses: 1,
         expireTime: expiresAt.toISOString(),
         newSessionExpireTime: new Date(now.getTime() + 60_000).toISOString(),
-        liveConnectConstraints: {
-          model: setup.model,
-          config: {
-            responseModalities: setup.generationConfig.responseModalities,
-            speechConfig: setup.generationConfig.speechConfig,
-            systemInstruction: setup.systemInstruction,
-            tools: setup.tools,
-            inputAudioTranscription: {},
-            outputAudioTranscription: {},
-          },
-        },
+        bidiGenerateContentSetup: setup,
       };
 
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), TOKEN_TIMEOUT_MS);
       let response;
       try {
-        response = await fetcher(`${GEMINI_ENDPOINT}/auth_tokens`, {
+        response = await fetcher(GEMINI_TOKEN_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
           body: JSON.stringify(request),
@@ -85,7 +80,10 @@ export function createGeminiLive({ apiKey, model = GEMINI_LIVE_DEFAULT_MODEL, fe
       }
       const body = await response.json().catch(() => null);
       if (!response.ok) {
-        const message = `Gemini auth_tokens answered ${response.status}${body?.error?.status ? ` ${body.error.status}` : ''}`;
+        // Google's own reason (which field it refused) goes into the log and
+        // to the phone, so a failure says what is wrong. It never holds the key.
+        const reason = typeof body?.error?.message === 'string' ? body.error.message.replace(/\s+/g, ' ').slice(0, 300) : '';
+        const message = `Gemini auth_tokens answered ${response.status}${body?.error?.status ? ` ${body.error.status}` : ''}${reason ? `: ${reason}` : ''}`;
         if (response.status === 429 || response.status >= 500) {
           throw new ModelUnavailableError(message, { status: response.status });
         }

@@ -125,6 +125,9 @@
   };
 
   var current = null;
+  // An AudioContext made and resumed straight from the tap (prepare): iPhone
+  // Safari keeps a context made after an await silent.
+  var prepared = null;
 
   function support() {
     var ok =
@@ -133,6 +136,19 @@
       typeof window.AudioWorkletNode === 'function' &&
       !!(window.AudioContext || window.webkitAudioContext);
     return JSON.stringify({ live: ok });
+  }
+
+  // Call straight from the tap, before anything is awaited.
+  function prepare() {
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return JSON.stringify({ ok: false });
+    try {
+      if (!prepared || prepared.state === 'closed') prepared = new Ctx();
+      prepared.resume();
+      return JSON.stringify({ ok: true });
+    } catch (e) {
+      return JSON.stringify({ ok: false, detail: String(e && e.message) });
+    }
   }
 
   // config: {provider, session: {url, token, setup}, maxSeconds, toolUrl,
@@ -161,7 +177,7 @@
           /* Dart side gone */
         }
       },
-      ctx: new Ctx(),
+      ctx: prepared && prepared.state !== 'closed' ? prepared : new Ctx(),
       ws: null,
       stream: null,
       mic: null,
@@ -176,6 +192,7 @@
       tools: [],
       timer: null,
     };
+    prepared = null;
     current = s;
     s.ctx.resume();
 
@@ -187,7 +204,7 @@
         resolve(JSON.stringify(result));
       }
       var startTimer = setTimeout(function () {
-        done({ error: 'connect' });
+        done({ error: 'connect', detail: 'no answer from the AI in ' + START_TIMEOUT_MS / 1000 + ' s' });
         stop('connect');
       }, START_TIMEOUT_MS);
 
@@ -202,13 +219,13 @@
           var url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }));
           return s.ctx.audioWorklet.addModule(url).then(function () {
             URL.revokeObjectURL(url);
-            openSocket(s, function (ok, code) {
+            openSocket(s, function (ok, code, detail) {
               clearTimeout(startTimer);
               if (ok) {
                 done({ ok: true });
               } else {
-                done({ error: code || 'connect' });
-                stop(code || 'connect');
+                done({ error: code || 'connect', detail: detail || null });
+                stop(code || 'connect', detail);
               }
             });
           });
@@ -216,8 +233,9 @@
         .catch(function (error) {
           clearTimeout(startTimer);
           var code = error && (error.name === 'NotAllowedError' || error.name === 'SecurityError') ? 'not-allowed' : 'audio';
-          done({ error: code });
-          stop(code);
+          var detail = error ? String(error.name || '') + (error.message ? ': ' + error.message : '') : null;
+          done({ error: code, detail: detail });
+          stop(code, detail);
         });
     });
   }
@@ -233,19 +251,17 @@
     ws.onopen = function () {
       send(s, s.protocol.setup(s.config.session));
     };
-    ws.onerror = function () {
-      if (!readyCalled) {
-        readyCalled = true;
-        onReady(false, 'connect');
-      }
-    };
+    // The close event carries the reason (an error event carries none), so
+    // failures are reported from onclose.
+    ws.onerror = function () {};
     ws.onclose = function (event) {
+      var detail = 'closed ' + (event && event.code) + (event && event.reason ? ': ' + String(event.reason).slice(0, 300) : '');
       if (!readyCalled) {
         readyCalled = true;
-        onReady(false, 'connect');
+        onReady(false, 'connect', detail);
         return;
       }
-      if (!s.ended) stop(event && event.code === 1000 ? 'closed' : 'connection_lost');
+      if (!s.ended) stop(event && event.code === 1000 ? 'closed' : 'connection_lost', detail);
     };
     ws.onmessage = function (event) {
       var data = event.data;
@@ -411,7 +427,7 @@
     send(s, s.protocol.text('[التطبيق] ' + String(text).slice(0, 500)));
   }
 
-  function stop(reason) {
+  function stop(reason, detail) {
     var s = current;
     if (!s || s.ended) return;
     s.ended = true;
@@ -433,15 +449,16 @@
           voiceLogId: s.config.voiceLogId,
           transcript: s.transcript.slice(-40),
           tools: s.tools.slice(-40),
-          error: failed ? String(reason) : null,
+          error: failed ? String(reason) + (detail ? ': ' + String(detail).slice(0, 150) : '') : null,
         }),
       }).catch(function () { /* the log row stays open */ });
     }
-    s.emit({ type: 'ended', reason: reason || 'user' });
+    s.emit({ type: 'ended', reason: reason || 'user', detail: detail || null });
   }
 
   window.awfLive = {
     support: support,
+    prepare: prepare,
     start: start,
     stop: function () { stop('user'); },
     notify: notify,

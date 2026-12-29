@@ -211,7 +211,10 @@ How a session works:
 1. One tap: `POST /api/voice/live/start {farmId}` checks the login and the
    farm, counts one request toward the daily limit (`voice_begin_request`,
    heard text `[جلسة مباشرة]`), then asks Google for an **ephemeral token**
-   (`POST v1beta/auth_tokens` with the server's `GEMINI_API_KEY`): one use,
+   (`POST v1alpha/auth_tokens` with the server's `GEMINI_API_KEY`, body
+   `bidiGenerateContentSetup` = the session's setup, as the @google/genai SDK
+   sends it; the SDK's own name `liveConnectConstraints` is refused by the REST
+   API with 400, which broke the first try on Dec 29): one use,
    one minute to open, the session's length plus 30 s to live, locked to the
    model, the farm-only instructions (`server/voice/live.mjs`
    `liveInstructions`), the person's tools, audio answers in `ar-EG` and
@@ -239,6 +242,12 @@ Config (Cloudflare Pages variables, all optional): `VOICE_LIVE=off` hides it
 Another provider later: add `server/voice/providers/<name>_live.mjs`, register
 it in `LIVE_PROVIDERS` and add its wire protocol to `PROTOCOLS` in
 `web/live_client.js`.
+
+When something fails, the phone says a short line and the screen shows
+"التفاصيل:" with what failed: Google's own reason for a refused token, or the
+WebSocket's close code and reason. The same goes into `voice_log.error`. On
+iPhone Safari the sound is made ready in the tap itself (`awfLive.prepare`),
+because Safari keeps sound started after an await silent.
 
 Known limits of the trial: the free tier lets Google use the audio to improve
 its products; Google hasn't published the free tier's limit on sessions at

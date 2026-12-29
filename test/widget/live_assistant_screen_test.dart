@@ -53,6 +53,7 @@ class _FakeLive implements LiveVoice {
   @override
   final bool supported;
   final String? startError;
+  int prepares = 0;
   Map<String, Object?>? config;
   void Function(LiveEvent event)? onEvent;
   final List<String> notified = <String>[];
@@ -68,11 +69,16 @@ class _FakeLive implements LiveVoice {
       ));
 
   @override
-  Future<String?> start(Map<String, Object?> config,
+  void prepare() => prepares += 1;
+
+  @override
+  Future<LiveFailure?> start(Map<String, Object?> config,
       void Function(LiveEvent event) onEvent) async {
     this.config = config;
     this.onEvent = onEvent;
-    return startError;
+    return startError == null
+        ? null
+        : LiveFailure(startError!, 'NotAllowedError: Permission denied');
   }
 
   @override
@@ -132,9 +138,11 @@ void main() {
     expect(live.config!['toolUrl'],
         'https://al-wahat-farm.pages.dev/api/voice/live/tool');
     expect(live.config!['bargeIn'], isFalse);
+    expect(live.prepares, 1);
     expect(find.text(LiveLines.listening), findsOneWidget);
 
-    live.emit(<String, Object?>{'type': 'heard', 'text': 'شيل ٣', 'final': false});
+    live.emit(
+        <String, Object?>{'type': 'heard', 'text': 'شيل ٣', 'final': false});
     await tester.pump();
     expect(find.text('شيل ٣'), findsOneWidget);
     live.emit(<String, Object?>{
@@ -211,6 +219,38 @@ void main() {
     expect(speech.spoken, <String>['خلصت أسئلة النهارده. جرب بكرة.']);
   });
 
+  testWidgets('a refused session shows what the AI said was wrong',
+      (tester) async {
+    _tall(tester);
+    final live = _FakeLive();
+    final speech = FakeSpeechService();
+    await tester.pumpWidget(_app(LiveAssistantScreen(
+      live: live,
+      speech: speech,
+      startLive: (_) async => LiveStart(
+        json: const <String, Object?>{
+          'answer': 'حصلت مشكلة. جرب تاني.',
+          'outcome': 'unavailable',
+          'reason': 'provider_refused',
+          'detail': 'Gemini auth_tokens answered 400 INVALID_ARGUMENT',
+        },
+        accessToken: 'TEST-login',
+        toolUrl: Uri.parse('https://x/tool'),
+        endUrl: Uri.parse('https://x/end'),
+      ),
+      decide: (id, {required bool confirm}) async =>
+          const VoiceAnswer(answer: '', outcome: 'error'),
+    )));
+    await tester.tap(find.byKey(const Key('live-toggle')));
+    await tester.pumpAndSettle();
+    expect(live.config, isNull);
+    expect(speech.spoken, <String>['حصلت مشكلة. جرب تاني.']);
+    expect(
+        find.text(
+            '${LiveLines.detail}: Gemini auth_tokens answered 400 INVALID_ARGUMENT'),
+        findsOneWidget);
+  });
+
   testWidgets('a blocked microphone and a lost connection are said',
       (tester) async {
     _tall(tester);
@@ -226,6 +266,9 @@ void main() {
     await tester.tap(find.byKey(const Key('live-toggle')));
     await tester.pumpAndSettle();
     expect(speech.spoken, <String>[AssistantLines.micBlocked]);
+    // What failed is shown, not said.
+    expect(find.text('${LiveLines.detail}: NotAllowedError: Permission denied'),
+        findsOneWidget);
 
     final live = _FakeLive();
     await tester.pumpWidget(_app(LiveAssistantScreen(
@@ -238,9 +281,17 @@ void main() {
     )));
     await tester.tap(find.byKey(const Key('live-toggle')));
     await tester.pumpAndSettle();
-    live.emit(<String, Object?>{'type': 'ended', 'reason': 'connection_lost'});
+    live.emit(<String, Object?>{
+      'type': 'ended',
+      'reason': 'connection_lost',
+      'detail': 'closed 1007: Request contains an invalid argument.'
+    });
     await tester.pumpAndSettle();
     expect(speech.spoken.last, LiveLines.lost);
+    expect(
+        find.text(
+            '${LiveLines.detail}: closed 1007: Request contains an invalid argument.'),
+        findsOneWidget);
     expect(find.text(LiveLines.tapToStart), findsOneWidget);
   });
 

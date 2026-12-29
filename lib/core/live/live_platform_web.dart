@@ -11,9 +11,15 @@ Object? get _live => js_util.getProperty<Object?>(html.window, 'awfLive');
 String liveSupportJson() {
   final live = _live;
   if (live == null) return '{"live":false}';
-  return js_util.callMethod<Object?>(live, 'support', <Object?>[])
-          as String? ??
+  return js_util.callMethod<Object?>(live, 'support', <Object?>[]) as String? ??
       '{"live":false}';
+}
+
+/// Makes the sound ready straight from the tap, before anything is awaited
+/// (iPhone Safari keeps sound made later silent).
+void livePrepare() {
+  final live = _live;
+  if (live != null) js_util.callMethod<Object?>(live, 'prepare', <Object?>[]);
 }
 
 /// Must run straight from a tap, so the browser lets it use the microphone
