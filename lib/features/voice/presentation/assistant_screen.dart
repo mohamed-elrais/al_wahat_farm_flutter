@@ -4,6 +4,7 @@ import 'package:al_wahat_farm_flutter/app/theme/app_tokens.dart';
 import 'package:al_wahat_farm_flutter/app/theme/app_visuals.dart';
 import 'package:al_wahat_farm_flutter/core/errors/operation_failure.dart';
 import 'package:al_wahat_farm_flutter/core/l10n/l10n.dart';
+import 'package:al_wahat_farm_flutter/core/live/live_voice.dart';
 import 'package:al_wahat_farm_flutter/core/speech/speech_service.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/option_visuals.dart';
 import 'package:al_wahat_farm_flutter/core/widgets/paper_background.dart';
@@ -15,6 +16,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+part 'live_assistant_screen.dart';
 
 /// Sends one question to the assistant (VoiceApi.ask in the app, a fake in
 /// tests).
@@ -63,6 +66,7 @@ class _Bubble {
 class AssistantScreen extends StatefulWidget {
   const AssistantScreen({
     this.speech = const BrowserSpeechService(),
+    this.live = const BrowserLiveVoice(),
     this.ask,
     this.decide,
     this.preferences,
@@ -70,6 +74,9 @@ class AssistantScreen extends StatefulWidget {
   });
 
   final SpeechService speech;
+
+  /// Only asked whether the phone can do the live trial, to show its button.
+  final LiveVoice live;
 
   /// Defaults to [VoiceApi.forSupabase].
   final VoiceAsk? ask;
@@ -297,6 +304,18 @@ class _AssistantScreenState extends State<AssistantScreen> {
                           child: Text(l10n.assistantTitle,
                               style: theme.textTheme.headlineSmall),
                         ),
+                        if (widget.live.supported)
+                          IconButton(
+                            key: const Key('assistant-open-live'),
+                            tooltip: LiveLines.openLive,
+                            onPressed: _busy
+                                ? null
+                                : () {
+                                    widget.speech.cancelSpeech();
+                                    context.push('/more/assistant/live');
+                                  },
+                            icon: const Icon(Icons.graphic_eq),
+                          ),
                         if (_phase == _Phase.speaking)
                           IconButton(
                             key: const Key('assistant-stop-speaking'),

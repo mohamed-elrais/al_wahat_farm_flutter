@@ -182,7 +182,32 @@ class VoiceApi {
   Future<VoiceAnswer> cancel(String actionId) =>
       _post('cancel', <String, Object?>{'actionId': actionId});
 
+  /// Live trial: asks the server for one live session (a short-lived token
+  /// for the AI provider, VOICE_ASSISTANT.md "7. Live trial"). The answer is
+  /// either `outcome: live` with the session, or a spoken line (limit, not
+  /// set up, unavailable) like [ask]'s.
+  Future<LiveStart> startLive(String farmId) async {
+    final sent = await _send('live/start', <String, Object?>{'farmId': farmId});
+    return LiveStart(
+      json: sent.json,
+      accessToken: sent.accessToken,
+      toolUrl: _base.resolve('live/tool'),
+      endUrl: _base.resolve('live/end'),
+    );
+  }
+
   Future<VoiceAnswer> _post(String route, Map<String, Object?> body) async {
+    final sent = await _send(route, body);
+    try {
+      return VoiceAnswer.fromJson(sent.json);
+    } catch (error) {
+      throw OperationFailure(OperationFailureKind.unexpected,
+          'The assistant answered something unexpected.',
+          cause: error);
+    }
+  }
+
+  Future<_Sent> _send(String route, Map<String, Object?> body) async {
     final token = await _accessToken();
     if (token == null) {
       throw const OperationFailure(
@@ -217,14 +242,19 @@ class VoiceApi {
     }
     final status = response.statusCode;
     if (status == 200) {
+      final Object? decoded;
       try {
-        return VoiceAnswer.fromJson(jsonDecode(utf8.decode(response.bodyBytes))
-            as Map<String, Object?>);
+        decoded = jsonDecode(utf8.decode(response.bodyBytes));
       } catch (error) {
         throw OperationFailure(OperationFailureKind.unexpected,
             'The assistant answered something unexpected.',
             cause: error);
       }
+      if (decoded is! Map<String, Object?>) {
+        throw const OperationFailure(OperationFailureKind.unexpected,
+            'The assistant answered something unexpected.');
+      }
+      return _Sent(decoded, token);
     }
     final kind = switch (status) {
       401 || 403 => OperationFailureKind.authorization,
@@ -235,4 +265,47 @@ class VoiceApi {
     throw OperationFailure(kind, 'The assistant refused the request.',
         cause: 'HTTP $status');
   }
+}
+
+class _Sent {
+  const _Sent(this.json, this.accessToken);
+
+  final Map<String, Object?> json;
+  final String accessToken;
+}
+
+/// The server's answer to a live session request, with what the browser
+/// needs to call the farm tools during the session.
+class LiveStart {
+  const LiveStart({
+    required this.json,
+    required this.accessToken,
+    required this.toolUrl,
+    required this.endUrl,
+  });
+
+  final Map<String, Object?> json;
+
+  /// The person's own app login, for live/tool and live/end.
+  final String accessToken;
+  final Uri toolUrl;
+  final Uri endUrl;
+
+  bool get isLive => json['outcome'] == 'live' && json['session'] is Map;
+
+  /// The spoken line when no session was started (limit, not set up...).
+  String get answer => json['answer'] as String? ?? '';
+
+  /// What web/live_client.js gets to start the session.
+  Map<String, Object?> clientConfig(String farmId) => <String, Object?>{
+        'provider': json['provider'],
+        'session': json['session'],
+        'maxSeconds': json['maxSeconds'],
+        'voiceLogId': json['voiceLogId'],
+        'farmId': farmId,
+        'toolUrl': toolUrl.toString(),
+        'endUrl': endUrl.toString(),
+        'accessToken': accessToken,
+        'bargeIn': false,
+      };
 }
