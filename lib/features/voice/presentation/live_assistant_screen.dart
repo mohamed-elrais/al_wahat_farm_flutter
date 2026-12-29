@@ -15,6 +15,10 @@ abstract final class LiveLines {
   static const timeUp = 'خلص وقت المكالمة. اضغط تاني لو محتاج حاجة.';
   static const lost = 'النت فصل. اضغط تاني.';
   static const unsupported = 'الموبايل ده مش بيدعم المحادثة المباشرة.';
+  static const micBlocked =
+      'الميكروفون مقفول. اسمح بيه للموقع من إعدادات المتصفح.';
+  static const audioFailed =
+      'الصوت ما اشتغلش على الموبايل ده. جرب تاني أو استخدم الزرار العادي.';
   static const openLive = 'جرّب المحادثة المباشرة';
   static const detail = 'التفاصيل';
 }
@@ -155,11 +159,14 @@ class _LiveAssistantScreenState extends State<LiveAssistantScreen> {
         _phase = _LivePhase.idle;
       });
       await _fail(
-          failure.code == 'not-allowed'
-              ? AssistantLines.micBlocked
-              : failure.code == 'unsupported'
-                  ? LiveLines.unsupported
-                  : LiveLines.connectFailed,
+          switch (failure.code) {
+            // Only the person or the phone refusing the microphone.
+            'not-allowed' => LiveLines.micBlocked,
+            'unsupported' => LiveLines.unsupported,
+            // The microphone worked but the phone's sound code didn't start.
+            'audio' => LiveLines.audioFailed,
+            _ => LiveLines.connectFailed,
+          },
           failure.detail);
       return;
     }
