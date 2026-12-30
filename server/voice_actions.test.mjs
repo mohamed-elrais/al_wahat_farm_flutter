@@ -44,7 +44,7 @@ class FakeBucket {
   }
 }
 
-function fakeSupabase({ role = 'owner', tasks = [], claim, cancelled = 1, sections = [], items = ITEMS, categories = CATEGORIES } = {}) {
+function fakeSupabase({ role = 'owner', tasks = [], claim, cancelled = 1, sections = [], items = ITEMS, categories = CATEGORIES, members = [] } = {}) {
   const calls = [];
   const fetcher = async (input, init = {}) => {
     const url = new URL(typeof input === 'string' ? input : input.url);
@@ -90,7 +90,11 @@ function fakeSupabase({ role = 'owner', tasks = [], claim, cancelled = 1, sectio
       farm_sections: sections,
     };
     if (table) {
-      const rows = tables[table] ?? [];
+      // list_farms: the caller's memberships, then everyone on the farm.
+      const rows =
+        table === 'farm_memberships' && url.search.includes('farm_id=in.')
+          ? members.map((m) => ({ farm_id: FARM, ...m }))
+          : tables[table] ?? [];
       if (headers.get('Accept') === 'application/vnd.pgrst.object+json') {
         return rows.length ? Response.json(rows[0]) : Response.json({ code: 'PGRST116' }, { status: 406 });
       }
@@ -409,7 +413,14 @@ const FARM_CATEGORIES = [
   { id: 'cP', code: 'insecticide', name: 'Insecticides', applies_to_operation: 'pest_control' },
   { id: 'cH', code: 'herbicide', name: 'Herbicides', applies_to_operation: 'harmful_weed_control' },
 ];
-const farmStore = (extra = {}) => fakeSupabase({ items: FARM_ITEMS, categories: FARM_CATEGORIES, ...extra });
+const MEMBERS = [
+  { profile_id: ME, role: 'owner', profile: { full_name: 'Mohamed Elrais' } },
+  { profile_id: 'p-hassan', role: 'worker', profile: { full_name: 'Hassan Al-Hawara' } },
+  { profile_id: 'p-ahmed', role: 'agricultural_engineer', profile: { full_name: 'Ahmed Abdullah' } },
+  { profile_id: 'p-hossam', role: 'owner', profile: { full_name: 'Hossam Alrayes' } },
+  { profile_id: 'p-tantawy', role: 'observer_owner', profile: { full_name: 'Mohamed Tantawy' } },
+];
+const farmStore = (extra = {}) => fakeSupabase({ items: FARM_ITEMS, categories: FARM_CATEGORIES, members: MEMBERS, ...extra });
 
 test('a watering schedule is said back in full and offered, not made', async () => {
   // NOW is Dec 28 at 10:00 in Cairo, so 8 AM today has passed: it starts tomorrow.
@@ -546,6 +557,27 @@ test('a dose in grams for a product kept in kilograms; bags; spraying every 2 we
   assert.match(json.answer, /١٠٠٠ مللي كل مرة للمكان كله، رش على الخوص/);
 });
 
+test('a schedule goes only to the people named', async () => {
+  const supabase = farmStore();
+  const model = scriptedModel([schedule({ times: 3, startTime: '08:00', durationMinutes: 30, workers: ['حسن'] })]);
+  const { json } = await call('ask', askBody('خليها تروح لحسن بس'), { supabase, model });
+  assert.equal(
+    json.answer,
+    'هعمل جدول ري كل المزرعة: كل يوم الساعة ٨ الصبح لمدة نص ساعة، ٣ مرات، من التلات ٢٩ ديسمبر لحد الخميس ٣١ ديسمبر، والمهام هتروح لحسن. موافق؟',
+  );
+  assert.deepEqual(offeredArgs(supabase).defaultAssigneeProfileIds, ['p-hassan']);
+  assert.match(json.actions[0].title, /\nحسن$/);
+
+  // Two people, one by the name as listed; the observer owner can't take tasks.
+  const two = farmStore();
+  await call('ask', askBody('لحسن وأحمد'), {
+    supabase: two,
+    model: scriptedModel([schedule({ times: 1, startTime: '20:00', durationMinutes: 30, workers: ['Hassan', 'أحمد'] })]),
+  });
+  assert.deepEqual(offeredArgs(two).defaultAssigneeProfileIds, ['p-hassan', 'p-ahmed']);
+  assert.match(two.rpc('voice_offer_actions')[0].p_actions[0].summary, /والمهام هتروح لHassan وأحمد/);
+});
+
 test('schedules: who may, and what must be asked first', async () => {
   const water = { times: 3, startTime: '08:00', durationMinutes: 30 };
   const feed = { kind: 'fertilization', times: 3, startTime: '08:00', product: 'بوتا فولفيك', dose: 2, doseUnit: 'kilogram', dosePer: 'feddan' };
@@ -568,6 +600,8 @@ test('schedules: who may, and what must be asked first', async () => {
     ['owner', { ...feed, product: 'تفراس' }, /تفراس 48% مبيد حشائش \(جليفوسات\) is in the store for مكافحة حشائش, not تسميد/],
     ['owner', { ...feed, product: 'مضخة' }, /No تسميد product in the store matches/],
     ['owner', { ...feed, weekdays: ['someday'] }, /which days of the week/],
+    ['owner', { ...water, workers: ['سعيد'] }, /Nobody on the farm who can take tasks matches/],
+    ['owner', { ...water, workers: ['طنطاوي'] }, /Nobody on the farm who can take tasks matches/],
   ]) {
     const supabase = farmStore({ role });
     const model = scriptedModel([schedule(args), { text: 'ok' }]);
