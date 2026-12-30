@@ -258,45 +258,68 @@ answers in a live session don't count toward the off-topic pause; the tool
 list in the log comes from the phone. Test in the field with the workers'
 own voices before relying on it.
 
-## 8. Watering schedules by voice
+## 8. Schedules by voice
 
 The owner asked on Dec 30 for "اعملي جدول ري للـ٣ أيام الجايين يبتدي الساعة
 ٨ الصبح لمدة نص ساعة" in the live call; the assistant refused and sent him to
-the app. Now the owner and the agricultural engineer can make a watering
-schedule by voice, in the live call and the questions assistant alike.
+the app. Watering came first (app PR 16); the same day he asked for every
+kind of schedule. Now the owner and the agricultural engineer can make any
+schedule the Schedules page makes, by voice, in the live call and the
+questions assistant alike: watering (ري), fertilizing (تسميد), insect
+spraying, disease spraying and weed control.
 
-The model calls `propose_watering_schedule` (`server/voice/schedule.mjs`)
-with the number of waterings (`times`) or a last day (`endsOn`), the start
-time (`startTime`, 24-hour), the length of each watering
-(`durationMinutes`), optionally every how many days (`everyDays`, 1 to 12),
-a first day (`startsOn`) and section names. The server, not the model,
-fills in the rest:
+The model calls `propose_schedule` (`server/voice/schedule.mjs`) with the
+kind, the start time (`startTime`, 24-hour), how many times (`times`) or a
+last day (`endsOn`), and how often: every N days (`everyDays`, 1 to 12) or
+on named weekdays every N weeks (`weekdays`, `everyWeeks`). Watering needs
+the length of each watering (`durationMinutes`); every other kind needs the
+product (`product`), the dose (`dose`, `doseUnit`) and whether it is per tree,
+per feddan or for the whole place each time (`dosePer`), and may say how it
+is applied (`method`: with the water, soil, foliar spray, by hand). The dose
+is only ever the one the person said: the model is told never to suggest one,
+and the tool refuses without it. The server, not the model, fills in the
+rest:
 
 - No first day said: today if the start time hasn't passed yet in Cairo,
   otherwise tomorrow. A day in the past is refused.
-- "٣ أيام" with every 2 days means 3 waterings, so the last day is the 5th
-  day; a last day that falls between waterings moves back to the last
-  watering. One year at most (the database's rule).
+- `times` counts runs: "٣ أيام" with every 2 days ends on the 5th day, and
+  "٤ مرات كل سبت" ends on the 4th Saturday. A last day that falls between
+  runs moves back to the last run. One year at most (the database's rule).
+  Run days mirror `private.plan_runs_on` (weekly: ISO weekdays, every N weeks
+  from the week of the first run).
 - Sections are matched by their code as people say it ("قطاع بي",
   "سكشن إيه", "B"); none said means the whole farm.
-- One irrigation schedule, as on More > Schedules: active, daily (or once
-  for a single watering), nobody chosen, so each day's task goes to all
-  workers; the hourly job creates today's and tomorrow's tasks.
+- The product is matched like stock items, only among products whose
+  category is for that kind (the database's rule); a product of another kind
+  gets "X is in the store for weed control, not fertilizing". A dose in grams
+  for a product kept in kilograms (or millilitres for litres) is converted to
+  the product's unit, which the database requires; a dose in another kind of
+  unit is refused with the product's unit. Pieces are said as the store names
+  them (the item's "الوحدة" attribute, for example شيكارة).
+- One schedule, as on More > Schedules: active, daily, weekly or once,
+  nobody chosen, so each day's task goes to all workers; the hourly job
+  creates today's and tomorrow's tasks, and skips a day when the store has
+  too little (the Schedules page shows it).
 
 The phone says the whole schedule back, for example
-"هعمل جدول ري كل المزرعة: كل يوم الساعة ٨ الصبح لمدة نص ساعة، ٣ مرات، من
-التلات ٢٩ ديسمبر لحد الخميس ٣١ ديسمبر، والمهام هتروح لكل العمال. موافق؟",
-and shows the watering picture with where, the dates, and the time and length
-on three lines, with the big green and red buttons. Only the green button
-runs the connector's `create_operation_plan` with the offer's op_id; it then
-says "تمام، جدول الري اتعمل. مهام الري هتوصل للعمال خلال ساعة.". A worker
-hears that the owner or the engineer can do it (the database refuses anyone
-else too).
+"هعمل جدول تسميد كل المزرعة: كل أسبوع يوم السبت الساعة ٧ الصبح، بـبوتافولفيك
+٢ كيلو للفدان، حقن مع الري، ٤ مرات، من السبت ٢ يناير لحد السبت ٢٣ يناير،
+والمهام هتروح لكل العمال، وفي المخزن ١٦ كيلو. موافق؟", and shows the
+product's photo (or the kind's picture) with the kind and where, the product
+and dose, the dates, and the time and how often, one per line, with the big
+green and red buttons. Only the green button runs the connector's
+`create_operation_plan` with the offer's op_id; it then says
+"تمام، الجدول اتعمل. المهام هتوصل للعمال خلال ساعة.". A worker hears that
+the owner or the engineer can do it (the database refuses anyone else too).
 
 The voice change list in the database (`voice_pending_actions.tool`) gained
 `create_operation_plan` (Supabase migration
-`20261230070726_voice_watering_schedules.sql`); it must be applied before the
-app that offers it.
+`20261230070726_voice_watering_schedules.sql`, applied Dec 30); the other
+kinds need no further database change.
+
+The connector's `create_operation_plan` and `update_operation_plan` took
+`daysOfWeek` as 0 to 6, but the database stores ISO weekdays (1 Monday to
+7 Sunday), so 0 was refused and Sunday couldn't be given; they now take 1 to 7.
 
 The instructions also stop sending people to the app for changes that can't
 be made by voice: the assistant says it can't be done by voice yet, names the

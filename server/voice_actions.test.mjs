@@ -44,7 +44,7 @@ class FakeBucket {
   }
 }
 
-function fakeSupabase({ role = 'owner', tasks = [], claim, cancelled = 1, sections = [] } = {}) {
+function fakeSupabase({ role = 'owner', tasks = [], claim, cancelled = 1, sections = [], items = ITEMS, categories = CATEGORIES } = {}) {
   const calls = [];
   const fetcher = async (input, init = {}) => {
     const url = new URL(typeof input === 'string' ? input : input.url);
@@ -84,8 +84,8 @@ function fakeSupabase({ role = 'owner', tasks = [], claim, cancelled = 1, sectio
     const table = /^\/rest\/v1\/(\w+)$/.exec(url.pathname)?.[1];
     const tables = {
       farm_memberships: [{ role, farm: { id: FARM, name: 'TEST Farm', timezone: 'Africa/Cairo' }, profile: { full_name: 'Mohamed Elrais' } }],
-      inventory_items: ITEMS,
-      inventory_categories: CATEGORIES,
+      inventory_items: items,
+      inventory_categories: categories,
       tasks,
       farm_sections: sections,
     };
@@ -390,9 +390,26 @@ test('section summary answers which section has the most offshoots', async () =>
   assert.match(result.note, /has not been counted yet/);
 });
 
-// --- Watering schedules by voice --------------------------------------------
+// --- Schedules by voice ------------------------------------------------------
 
-const schedule = (args) => ({ toolCalls: [{ id: 'p', name: 'propose_watering_schedule', args }] });
+const schedule = (args) => ({ toolCalls: [{ id: 'p', name: 'propose_schedule', args }] });
+const offeredArgs = (supabase) => supabase.rpc('voice_offer_actions')[0].p_actions[0].args;
+
+const FARM_ITEMS = [
+  ...ITEMS,
+  { id: 'fPF', category_id: 'cF', name: 'بوتافولفيك', unit: 'kilogram', quantity: 16, minimum_stock: null, image_path: `${ME}/${FARM}/inventory/pota.jpg`, attributes: { 'الاسم التجاري': 'بوتا فولفيك بلاس Pota Fulvic plas' } },
+  { id: 'fNS', category_id: 'cF', name: 'نيو اسبرنتين بورون 2% (عبوة 1 لتر)', unit: 'liter', quantity: 3, minimum_stock: null, image_path: null, attributes: { 'الاسم التجاري': 'نيو اسبرنتين New Sprintene' } },
+  { id: 'fUR', category_id: 'cF', name: 'يوريا ٤٦٪', unit: 'piece', quantity: 47, minimum_stock: null, image_path: null, attributes: { 'الوحدة': 'شيكارة' } },
+  { id: 'pFS', category_id: 'cP', name: 'فول ستوب', unit: 'milliliter', quantity: 6000, minimum_stock: null, image_path: null, attributes: { 'الاسم التجاري': 'فول ستوب Full Stop 10% SC' } },
+  { id: 'hTF', category_id: 'cH', name: 'تفراس 48% مبيد حشائش (جليفوسات)', unit: 'liter', quantity: 24, minimum_stock: null, image_path: null, attributes: {} },
+];
+const FARM_CATEGORIES = [
+  ...CATEGORIES,
+  { id: 'cF', code: 'fertilizer', name: 'Fertilizers', applies_to_operation: 'fertilization' },
+  { id: 'cP', code: 'insecticide', name: 'Insecticides', applies_to_operation: 'pest_control' },
+  { id: 'cH', code: 'herbicide', name: 'Herbicides', applies_to_operation: 'harmful_weed_control' },
+];
+const farmStore = (extra = {}) => fakeSupabase({ items: FARM_ITEMS, categories: FARM_CATEGORIES, ...extra });
 
 test('a watering schedule is said back in full and offered, not made', async () => {
   // NOW is Dec 28 at 10:00 in Cairo, so 8 AM today has passed: it starts tomorrow.
@@ -409,17 +426,17 @@ test('a watering schedule is said back in full and offered, not made', async () 
     'هعمل جدول ري كل المزرعة: كل يوم الساعة ٨ الصبح لمدة نص ساعة، ٣ مرات، من التلات ٢٩ ديسمبر لحد الخميس ٣١ ديسمبر، والمهام هتروح لكل العمال. موافق؟',
   );
   const [action] = json.actions;
-  assert.equal(action.kind, 'watering_schedule');
+  assert.equal(action.kind, 'schedule');
   assert.equal(action.taskType, 'irrigation');
   assert.equal(action.quantity, null);
-  assert.match(action.title, /كل المزرعة/);
+  assert.match(action.title, /ري كل المزرعة/);
 
   const [offer] = supabase.rpc('voice_offer_actions');
   assert.equal(offer.p_actions[0].tool, 'create_operation_plan');
   assert.deepEqual(offer.p_actions[0].args, {
     farmId: FARM,
     operationType: 'irrigation',
-    title: 'ري كل المزرعة - 08:00',
+    title: 'ري - كل المزرعة - 08:00',
     scheduleType: 'daily',
     startsOn: '2026-12-29',
     endsOn: '2026-12-31',
@@ -448,15 +465,15 @@ test('a later time starts today; every other day, an end day and named sections'
     json.answer,
     'هعمل جدول ري قطاع B وقطاع E: يوم آه ويوم لأ الساعة ٤ ونص العصر لمدة ساعة، مرتين، من الاتنين ٢٨ ديسمبر لحد الأربع ٣٠ ديسمبر، والمهام هتروح لكل العمال. موافق؟',
   );
-  let args = supabase.rpc('voice_offer_actions')[0].p_actions[0].args;
+  let args = offeredArgs(supabase);
   assert.deepEqual([args.startsOn, args.endsOn, args.repeatEvery, args.targets], ['2026-12-28', '2026-12-30', 2, [{ sectionId: 's2' }, { sectionId: 's3' }]]);
-  assert.equal(args.title, 'ري قطاع B وقطاع E - 16:30');
+  assert.equal(args.title, 'ري - قطاع B وقطاع E - 16:30');
 
   // An end day instead of a count; the last day lands on a watering day.
   supabase = fakeSupabase();
   model = scriptedModel([schedule({ startsOn: '2027-01-01', endsOn: '2027-01-06', everyDays: 2, startTime: '7', durationMinutes: 45 })]);
   ({ json } = await call('ask', askBody('من أول يناير لحد ٦ يناير'), { supabase, model }));
-  args = supabase.rpc('voice_offer_actions')[0].p_actions[0].args;
+  args = offeredArgs(supabase);
   assert.deepEqual([args.startsOn, args.endsOn, args.scheduledStartTime], ['2027-01-01', '2027-01-05', '07:00:00']);
   assert.match(json.answer, /٣ مرات/);
 
@@ -464,46 +481,122 @@ test('a later time starts today; every other day, an end day and named sections'
   supabase = fakeSupabase();
   model = scriptedModel([schedule({ times: 1, startTime: '20:00', durationMinutes: 120 })]);
   ({ json } = await call('ask', askBody('ري النهارده بالليل'), { supabase, model }));
-  args = supabase.rpc('voice_offer_actions')[0].p_actions[0].args;
+  args = offeredArgs(supabase);
   assert.deepEqual([args.scheduleType, args.startsOn, args.endsOn], ['once', '2026-12-28', '2026-12-28']);
   assert.equal(json.answer, 'هعمل جدول ري كل المزرعة: الساعة ٨ بالليل لمدة ساعتين، مرة واحدة، يوم الاتنين ٢٨ ديسمبر، والمهام هتروح لكل العمال. موافق؟');
 });
 
-test('watering schedules: who may, and what must be asked first', async () => {
+test('a fertilizing schedule says the product, the dose and the stock back', async () => {
+  const supabase = farmStore();
+  const model = scriptedModel([
+    schedule({ kind: 'fertilization', weekdays: ['saturday'], times: 4, startTime: '07:00', product: 'بوتا فولفيك', dose: 2, doseUnit: 'kilogram', dosePer: 'feddan', method: 'fertigation' }),
+  ]);
+  const { json } = await call('ask', askBody('جدول تسميد كل سبت بوتا فولفيك ٢ كيلو للفدان مع الري'), { supabase, model });
+  assert.equal(json.outcome, 'confirm');
+  assert.equal(
+    json.answer,
+    'هعمل جدول تسميد كل المزرعة: كل أسبوع يوم السبت الساعة ٧ الصبح، بـبوتافولفيك ٢ كيلو للفدان، حقن مع الري، ٤ مرات، من السبت ٢ يناير لحد السبت ٢٣ يناير، والمهام هتروح لكل العمال، وفي المخزن ١٦ كيلو. موافق؟',
+  );
+  const [action] = json.actions;
+  assert.equal(action.taskType, 'fertilization');
+  assert.match(action.photoUrl, /pota\.jpg/);
+  assert.match(action.title, /بوتافولفيك: ٢ كيلو للفدان/);
+  const args = offeredArgs(supabase);
+  assert.deepEqual(
+    [args.operationType, args.scheduleType, args.daysOfWeek, args.repeatEvery, args.startsOn, args.endsOn],
+    ['fertilization', 'weekly', [6], 1, '2027-01-02', '2027-01-23'],
+  );
+  assert.deepEqual(
+    [args.inventoryItemId, args.applicationRate, args.rateBasis, args.rateUnit, args.applicationMethod, args.plannedDurationMinutes],
+    ['fPF', 2, 'per_feddan', 'kilogram', 'fertigation', undefined],
+  );
+  assert.equal(args.title, 'تسميد بوتافولفيك - كل المزرعة - 07:00');
+});
+
+test('a dose in grams for a product kept in kilograms; bags; spraying every 2 weeks on two days', async () => {
+  let supabase = farmStore();
+  let model = scriptedModel([
+    schedule({ kind: 'fertilization', everyDays: 3, times: 2, startTime: '09:00', product: 'بوتا فولفيك', dose: 250, doseUnit: 'gram', dosePer: 'tree' }),
+  ]);
+  let { json } = await call('ask', askBody('بوتا فولفيك ربع كيلو للنخلة'), { supabase, model });
+  let args = offeredArgs(supabase);
+  assert.deepEqual([args.applicationRate, args.rateUnit, args.rateBasis, args.repeatEvery], [0.25, 'kilogram', 'per_tree', 3]);
+  assert.match(json.answer, /بـبوتافولفيك ٠٫٢٥ كيلو للنخلة/);
+  assert.match(json.answer, /وفي المخزن ١٦ كيلو/);
+
+  // A product counted in bags is said in bags.
+  supabase = farmStore();
+  model = scriptedModel([
+    schedule({ kind: 'fertilization', times: 1, startTime: '09:00', product: 'يوريا', dose: 2, doseUnit: 'piece', dosePer: 'feddan' }),
+  ]);
+  ({ json } = await call('ask', askBody('يوريا شيكارتين للفدان'), { supabase, model }));
+  assert.match(json.answer, /بـيوريا ٤٦٪ ٢ شيكارة للفدان/);
+  assert.match(json.answer, /وفي المخزن ٤٧ شيكارة/);
+
+  supabase = farmStore();
+  model = scriptedModel([
+    schedule({ kind: 'pest_control', weekdays: ['tuesday', 'saturday'], everyWeeks: 2, times: 4, startTime: '06:00', durationMinutes: 90, product: 'فول ستوب', dose: 1, doseUnit: 'liter', dosePer: 'each_time', method: 'foliar_spray' }),
+  ]);
+  ({ json } = await call('ask', askBody('رش فول ستوب كل أسبوعين التلات والسبت'), { supabase, model }));
+  args = offeredArgs(supabase);
+  // Dec 28 is a Monday: Tue 29 and Sat Jan 2, then two weeks later Jan 12 and 16.
+  assert.deepEqual([args.scheduleType, args.daysOfWeek, args.repeatEvery, args.startsOn, args.endsOn], ['weekly', [2, 6], 2, '2026-12-29', '2027-01-16']);
+  assert.deepEqual([args.inventoryItemId, args.applicationRate, args.rateBasis, args.applicationMethod, args.plannedDurationMinutes], ['pFS', 1000, 'absolute', 'foliar_spray', 90]);
+  assert.match(json.answer, /كل أسبوعين أيام التلات والسبت/);
+  assert.match(json.answer, /١٠٠٠ مللي كل مرة للمكان كله، رش على الخوص/);
+});
+
+test('schedules: who may, and what must be asked first', async () => {
+  const water = { times: 3, startTime: '08:00', durationMinutes: 30 };
+  const feed = { kind: 'fertilization', times: 3, startTime: '08:00', product: 'بوتا فولفيك', dose: 2, doseUnit: 'kilogram', dosePer: 'feddan' };
   for (const [role, args, expected] of [
-    ['worker', { times: 3, startTime: '08:00', durationMinutes: 30 }, /Only the owner or the agricultural engineer can make watering schedules/],
-    ['observer_owner', { times: 3, startTime: '08:00', durationMinutes: 30 }, /can look at the farm but not change it/],
-    ['owner', { times: 3, durationMinutes: 30 }, /Ask what time/],
-    ['owner', { times: 3, startTime: '08:00' }, /Ask how long/],
-    ['owner', { startTime: '08:00', durationMinutes: 30 }, /how many days/],
-    ['owner', { times: 3, startTime: '08:00', durationMinutes: 30, startsOn: '2026-12-01' }, /start day has passed/],
-    ['owner', { times: 400, startTime: '08:00', durationMinutes: 30 }, /one year at most/],
-    ['owner', { times: 3, startTime: '08:00', durationMinutes: 30, everyDays: 20 }, /every 1 to 12 days/],
-    ['owner', { times: 3, startTime: '08:00', durationMinutes: 30, sections: ['قطاع Z'] }, /No section matches/],
+    ['worker', water, /Only the owner or the agricultural engineer can make schedules/],
+    ['observer_owner', water, /can look at the farm but not change it/],
+    ['owner', { ...water, startTime: undefined }, /Ask what time/],
+    ['owner', { ...water, durationMinutes: undefined }, /Ask how long each watering/],
+    ['owner', { ...water, times: undefined }, /how many times/],
+    ['owner', { ...water, startsOn: '2026-12-01' }, /start day has passed/],
+    ['owner', { ...water, times: 400 }, /one year at most/],
+    ['owner', { ...water, everyDays: 20 }, /every 1 to 12 days/],
+    ['owner', { ...water, sections: ['قطاع Z'] }, /No section matches/],
+    ['owner', { ...water, product: 'يوريا' }, /watering schedule has no product/],
+    ['owner', { ...feed, product: undefined }, /Ask which product/],
+    ['owner', { ...feed, dose: undefined }, /never suggest one/],
+    ['owner', { ...feed, doseUnit: undefined }, /unit/],
+    ['owner', { ...feed, dosePer: undefined }, /per tree, per feddan/],
+    ['owner', { ...feed, doseUnit: 'liter' }, /counted in kilogram/],
+    ['owner', { ...feed, product: 'تفراس' }, /تفراس 48% مبيد حشائش \(جليفوسات\) is in the store for مكافحة حشائش, not تسميد/],
+    ['owner', { ...feed, product: 'مضخة' }, /No تسميد product in the store matches/],
+    ['owner', { ...feed, weekdays: ['someday'] }, /which days of the week/],
   ]) {
-    const supabase = fakeSupabase({ role });
+    const supabase = farmStore({ role });
     const model = scriptedModel([schedule(args), { text: 'ok' }]);
-    await call('ask', askBody('جدول ري'), { supabase, model });
+    await call('ask', askBody('جدول'), { supabase, model });
     const toolTurn = model.requests[1].messages.at(-1);
     assert.match(JSON.stringify(toolTurn), expected, `${role} ${JSON.stringify(args)}`);
     assert.deepEqual(supabase.rpc('voice_offer_actions'), []);
   }
 });
 
-test('the green button makes the watering schedule with its op_id', async () => {
+test('the green button makes the schedule with its op_id', async () => {
   const args = {
     farmId: FARM,
-    operationType: 'irrigation',
-    title: 'ري كل المزرعة - 08:00',
-    scheduleType: 'daily',
-    startsOn: '2026-12-29',
-    endsOn: '2026-12-31',
-    scheduledStartTime: '08:00:00',
-    plannedDurationMinutes: 30,
+    operationType: 'fertilization',
+    title: 'تسميد بوتافولفيك - كل المزرعة - 07:00',
+    scheduleType: 'weekly',
+    startsOn: '2027-01-02',
+    endsOn: '2027-01-23',
+    scheduledStartTime: '07:00:00',
+    daysOfWeek: [6],
     repeatEvery: 1,
     status: 'active',
     description: 'اتعمل بالمساعد الصوتي.',
     targets: [{}],
+    inventoryItemId: 'fPF',
+    applicationRate: 2,
+    rateBasis: 'per_feddan',
+    rateUnit: 'kilogram',
+    applicationMethod: 'fertigation',
     defaultAssigneeProfileIds: [],
     taskGrouping: 'per_target',
   };
@@ -511,15 +604,14 @@ test('the green button makes the watering schedule with its op_id', async () => 
   const { json } = await call('confirm', { actionId: ACTION_1 }, { supabase });
   assert.deepEqual(json, { answer: ACTION_LINES.scheduleDone, outcome: 'done' });
   const [plan] = supabase.rpc('create_operation_plan');
-  assert.equal(plan.p_farm_id, FARM);
-  assert.equal(plan.p_operation_type, 'irrigation');
-  assert.equal(plan.p_status, 'active');
-  assert.equal(plan.p_schedule_type, 'daily');
-  assert.equal(plan.p_starts_on, '2026-12-29');
-  assert.equal(plan.p_ends_on, '2026-12-31');
-  assert.equal(plan.p_scheduled_start_time, '08:00:00');
-  assert.equal(plan.p_planned_duration_minutes, 30);
-  assert.equal(plan.p_repeat_every, 1);
+  assert.deepEqual(
+    [plan.p_farm_id, plan.p_operation_type, plan.p_status, plan.p_schedule_type, plan.p_starts_on, plan.p_ends_on, plan.p_scheduled_start_time, plan.p_planned_duration_minutes, plan.p_days_of_week, plan.p_repeat_every],
+    [FARM, 'fertilization', 'active', 'weekly', '2027-01-02', '2027-01-23', '07:00:00', null, [6], 1],
+  );
+  assert.deepEqual(
+    [plan.p_inventory_item_id, plan.p_application_rate, plan.p_rate_basis, plan.p_rate_unit, plan.p_application_method],
+    ['fPF', 2, 'per_feddan', 'kilogram', 'fertigation'],
+  );
   assert.deepEqual(plan.p_targets, [{}]);
   assert.deepEqual(plan.p_default_assignee_profile_ids, []);
   assert.equal(supabase.rpc('voice_settle_action')[0].p_ok, true);
