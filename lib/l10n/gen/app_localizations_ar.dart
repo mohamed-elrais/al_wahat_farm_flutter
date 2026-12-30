@@ -1389,6 +1389,33 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String inspectionOffshootsNow(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count فسيلة',
+      many: '$count فسيلة',
+      few: '$count فسائل',
+      two: 'فسيلتان',
+      one: 'فسيلة واحدة',
+      zero: 'لا فسائل',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get inspectionTreeNow => 'حالة النخلة الآن';
+
+  @override
+  String get inspectionTreeNowUnknown => 'تظهر بيانات النخلة بعد تحميل المزرعة مرة مع الإنترنت.';
+
+  @override
+  String get inspectionTreeNowNoIssues => 'لا مشكلات مفتوحة';
+
+  @override
+  String get inspectionTreeNowLastInspected => 'آخر فحص';
+
+  @override
   String get treeEdit => 'تعديل';
 
   @override

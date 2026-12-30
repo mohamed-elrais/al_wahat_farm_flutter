@@ -1374,6 +1374,30 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String inspectionOffshootsNow(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count offshoots',
+      one: '1 offshoot',
+      zero: 'No offshoots',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get inspectionTreeNow => 'The tree now';
+
+  @override
+  String get inspectionTreeNowUnknown => 'The tree\'s details show once the farm has loaded with internet.';
+
+  @override
+  String get inspectionTreeNowNoIssues => 'No open issues';
+
+  @override
+  String get inspectionTreeNowLastInspected => 'Last inspected';
+
+  @override
   String get treeEdit => 'Edit';
 
   @override

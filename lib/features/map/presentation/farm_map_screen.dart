@@ -534,9 +534,28 @@ class _FarmMapScreenState extends State<FarmMapScreen> {
             : () => issueController.listTreeHistory(tree.id),
         loadPhotos:
             photos == null || !isLive ? null : () => photos.list(tree.id),
-        loadOffshoots: records == null || !isLive || !seesOffshoots
-            ? null
-            : () => records.latestOffshoots(tree.id),
+        // Offline, the last count kept on the phone; online, the server's,
+        // or the phone's if the server can't be reached.
+        loadOffshoots:
+            !seesOffshoots || (records == null && offshootCounts == null)
+                ? null
+                : () async {
+                    final kept = offshootCounts?.counts[tree.id];
+                    if (records == null || !isLive) return kept;
+                    try {
+                      final server = await records.latestOffshoots(tree.id);
+                      // A count made on this phone and not synced yet is newer.
+                      if (kept != null &&
+                          (server == null ||
+                              kept.countedAt.isAfter(server.countedAt))) {
+                        return kept;
+                      }
+                      return server;
+                    } catch (_) {
+                      if (kept != null) return kept;
+                      rethrow;
+                    }
+                  },
         // Kept on the phone after it loads once, so it opens offline too.
         loadOffshootHistory: records == null || !seesOffshoots
             ? null
