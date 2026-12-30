@@ -97,6 +97,14 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
       OperationalContextScope.maybeOf(context)?.selectedMembership.role ==
       FarmRole.owner;
 
+  /// The owner and the observer owner see offshoot counts.
+  bool get _seesOffshoots =>
+      OperationalContextScope.maybeOf(context)
+          ?.selectedMembership
+          .role
+          .seesOwnerData ??
+      false;
+
   final TaskEvidencePicker _evidencePicker = DeviceTaskEvidencePicker();
   InspectionDraftStore? _draftStore;
   Timer? _draftDebounce;
@@ -916,6 +924,9 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
                   _offshoots.containsKey(item.routeItem.treeId),
               grade: _grades[item.routeItem.treeId],
               offshoots: _offshoots[item.routeItem.treeId],
+              health: _treeRecord(item.routeItem.treeId)?.healthStatus,
+              currentGrade: _currentGrade(item.routeItem.treeId),
+              lastOffshoots: _lastOffshoots(item.routeItem.treeId),
               onReport: () => _openIssueSheet(item.routeItem, session),
             ),
           ),
@@ -995,6 +1006,9 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
                           onNotesChanged: (_) => _scheduleDraftSave(),
                           grade: _grades[treeId],
                           currentGrade: _currentGrade(treeId),
+                          tree: _treeRecord(treeId),
+                          seesOffshoots: _seesOffshoots,
+                          lastOffshoots: _lastOffshoots(treeId),
                           onGrade: (grade) => setSheet(() => setState(() {
                                 _touched = true;
                                 if (_grades[treeId] == grade) {
@@ -1302,14 +1316,23 @@ class _InspectionRunnerScreenState extends State<InspectionRunnerScreen> {
     }
   }
 
-  /// The tree's grade as the farm knows it.
-  TreeGrade? _currentGrade(String treeId) {
+  /// The tree as the farm knows it. The farm is kept on the phone, so this
+  /// works offline too.
+  FarmTreeRecord? _treeRecord(String treeId) {
     final hierarchy = FarmHierarchyScope.maybeOf(context)?.hierarchy;
     for (final tree in hierarchy?.trees ?? const <FarmTreeRecord>[]) {
-      if (tree.id == treeId) return tree.grade;
+      if (tree.id == treeId) return tree;
     }
     return null;
   }
+
+  /// The tree's grade as the farm knows it.
+  TreeGrade? _currentGrade(String treeId) => _treeRecord(treeId)?.grade;
+
+  /// The tree's last offshoot count, for the owner and the observer owner.
+  /// The counts are kept on the phone, so this works offline too.
+  TreeOffshootCount? _lastOffshoots(String treeId) =>
+      _seesOffshoots ? OffshootScope.maybeOf(context)?.counts[treeId] : null;
 
   String _photoKey(String treeId, TreeIssueType type) =>
       '$treeId|${type.wireValue}';
@@ -1552,6 +1575,9 @@ class _TreeTile extends StatelessWidget {
     required this.onReport,
     this.grade,
     this.offshoots,
+    this.health,
+    this.currentGrade,
+    this.lastOffshoots,
   });
 
   final InspectionRouteItem item;
@@ -1559,6 +1585,12 @@ class _TreeTile extends StatelessWidget {
   /// A grade and an offshoot count picked at this station, not saved yet.
   final TreeGrade? grade;
   final int? offshoots;
+
+  /// The tree as it is now, from the farm kept on the phone: its health,
+  /// its grade and, for the owner, its last offshoot count.
+  final TreeHealthStatus? health;
+  final TreeGrade? currentGrade;
+  final TreeOffshootCount? lastOffshoots;
   final int selectedCount;
   final int originalCount;
 
@@ -1614,6 +1646,17 @@ class _TreeTile extends StatelessWidget {
                 ),
                 style: theme.textTheme.bodySmall,
               ),
+            if (health case final health?)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: OptionLabel(
+                  health.visual,
+                  health.localizedLabel(l10n),
+                  key: Key('inspection-tile-health-${item.treeId}'),
+                  size: 20,
+                  maxLines: 1,
+                ),
+              ),
             if (grade case final grade?)
               Padding(
                 padding: const EdgeInsets.only(top: 2),
@@ -1624,6 +1667,17 @@ class _TreeTile extends StatelessWidget {
                   size: 20,
                   maxLines: 1,
                 ),
+              )
+            else if (currentGrade case final current?)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: OptionLabel(
+                  current.visual,
+                  current.localizedLabel(l10n),
+                  key: Key('inspection-tile-grade-now-${item.treeId}'),
+                  size: 20,
+                  maxLines: 1,
+                ),
               ),
             if (offshoots case final offshoots?)
               Text(
@@ -1631,6 +1685,12 @@ class _TreeTile extends StatelessWidget {
                 key: Key('inspection-tile-offshoots-${item.treeId}'),
                 style: theme.textTheme.bodySmall
                     ?.copyWith(fontWeight: FontWeight.w700),
+              )
+            else if (lastOffshoots case final last?)
+              Text(
+                l10n.inspectionOffshootsNow(last.count),
+                key: Key('inspection-tile-offshoots-now-${item.treeId}'),
+                style: theme.textTheme.bodySmall,
               ),
             if (originalCount > 0)
               Text(
@@ -1686,6 +1746,140 @@ class _TreeTile extends StatelessWidget {
   }
 }
 
+/// What the farm knows about the tree right now, read from the phone so it
+/// shows offline too: health, grade, the owner's last offshoot count, open
+/// issues and the last inspection.
+class _TreeNowCard extends StatelessWidget {
+  const _TreeNowCard({
+    required this.tree,
+    required this.openIssues,
+    required this.seesOffshoots,
+    required this.lastOffshoots,
+    super.key,
+  });
+
+  final FarmTreeRecord? tree;
+  final int openIssues;
+  final bool seesOffshoots;
+  final TreeOffshootCount? lastOffshoots;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final material = MaterialLocalizations.of(context);
+    final tree = this.tree;
+    final grade = tree?.grade;
+    final gradeSetAt = tree?.gradeSetAt;
+    final lastInspected = tree?.lastInspectedAt;
+    final last = lastOffshoots;
+    String date(DateTime value) => material.formatShortDate(value.toLocal());
+
+    Widget row(String label, Widget value, {Key? key}) => Padding(
+          key: key,
+          padding: const EdgeInsets.only(top: 6),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: <Widget>[
+              SizedBox(
+                width: 96,
+                child: Text(
+                  label,
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(color: AppColors.muted),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(child: value),
+            ],
+          ),
+        );
+    Widget text(String value) => Text(
+          value,
+          style:
+              theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+        );
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: const Color(0xFFF1EADC),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(l10n.inspectionTreeNow, style: theme.textTheme.titleSmall),
+            if (tree == null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  l10n.inspectionTreeNowUnknown,
+                  style: theme.textTheme.bodySmall,
+                ),
+              )
+            else ...<Widget>[
+              row(
+                l10n.treeDetailHealth,
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: OptionLabel(
+                    tree.healthStatus.visual,
+                    tree.healthStatus.localizedLabel(l10n),
+                    size: 20,
+                    maxLines: 2,
+                  ),
+                ),
+                key: const Key('inspection-tree-now-health'),
+              ),
+              row(
+                l10n.treeGrade,
+                grade == null
+                    ? text(l10n.treeGradeNone)
+                    : Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: OptionLabel(
+                          grade.visual,
+                          gradeSetAt == null
+                              ? grade.localizedLabel(l10n)
+                              : '${grade.localizedLabel(l10n)} · '
+                                  '${date(gradeSetAt)}',
+                          size: 20,
+                          maxLines: 2,
+                        ),
+                      ),
+                key: const Key('inspection-tree-now-grade'),
+              ),
+            ],
+            if (seesOffshoots)
+              row(
+                l10n.treeOffshoots,
+                text(last == null
+                    ? l10n.treeOffshootsNone
+                    : l10n.treeOffshootsLast(last.count, date(last.countedAt))),
+                key: const Key('inspection-tree-now-offshoots'),
+              ),
+            row(
+              l10n.inspectionIssuesHeading,
+              text(openIssues == 0
+                  ? l10n.inspectionTreeNowNoIssues
+                  : l10n.inspectionExistingIssues(openIssues)),
+              key: const Key('inspection-tree-now-issues'),
+            ),
+            if (lastInspected != null)
+              row(
+                l10n.inspectionTreeNowLastInspected,
+                text(date(lastInspected)),
+                key: const Key('inspection-tree-now-inspected'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _IssueEditor extends StatelessWidget {
   const _IssueEditor({
     required this.item,
@@ -1703,9 +1897,20 @@ class _IssueEditor extends StatelessWidget {
     required this.onGrade,
     required this.offshoots,
     required this.onOffshoots,
+    this.tree,
+    this.seesOffshoots = false,
+    this.lastOffshoots,
   });
 
   final InspectionRouteItem item;
+
+  /// The tree as the farm knows it now, from the phone; null before the
+  /// farm has loaded once.
+  final FarmTreeRecord? tree;
+
+  /// Whether this person sees offshoot counts, and the tree's last one.
+  final bool seesOffshoots;
+  final TreeOffshootCount? lastOffshoots;
   final Map<TreeIssueType, IssueSeverity> selected;
   final Map<TreeIssueType, IssueSeverity> original;
   final TextEditingController notes;
@@ -1741,6 +1946,14 @@ class _IssueEditor extends StatelessWidget {
             style: theme.textTheme.titleMedium,
           ),
           const SizedBox(height: 8),
+          _TreeNowCard(
+            key: Key('inspection-tree-now-${item.treeId}'),
+            tree: tree,
+            openIssues: original.length,
+            seesOffshoots: seesOffshoots,
+            lastOffshoots: lastOffshoots,
+          ),
+          const SizedBox(height: 14),
           // Optional: nothing is picked by default, so skipping costs no tap.
           Row(
             children: <Widget>[

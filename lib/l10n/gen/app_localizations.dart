@@ -2559,6 +2559,36 @@ abstract class AppLocalizations {
   /// **'{count, plural, =0{No new offshoots} =1{1 new offshoot} other{{count} new offshoots}}'**
   String inspectionOffshootsPicked(int count);
 
+  /// No description provided for @inspectionOffshootsNow.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No offshoots} =1{1 offshoot} other{{count} offshoots}}'**
+  String inspectionOffshootsNow(int count);
+
+  /// No description provided for @inspectionTreeNow.
+  ///
+  /// In en, this message translates to:
+  /// **'The tree now'**
+  String get inspectionTreeNow;
+
+  /// No description provided for @inspectionTreeNowUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'The tree\'s details show once the farm has loaded with internet.'**
+  String get inspectionTreeNowUnknown;
+
+  /// No description provided for @inspectionTreeNowNoIssues.
+  ///
+  /// In en, this message translates to:
+  /// **'No open issues'**
+  String get inspectionTreeNowNoIssues;
+
+  /// No description provided for @inspectionTreeNowLastInspected.
+  ///
+  /// In en, this message translates to:
+  /// **'Last inspected'**
+  String get inspectionTreeNowLastInspected;
+
   /// No description provided for @treeEdit.
   ///
   /// In en, this message translates to:

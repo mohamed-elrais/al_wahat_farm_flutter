@@ -27,6 +27,8 @@ import 'package:al_wahat_farm_flutter/features/map/domain/farm_map_data.dart';
 import 'package:al_wahat_farm_flutter/features/farm/domain/farm_hierarchy.dart';
 import 'package:al_wahat_farm_flutter/features/sync/data/outbox_store.dart';
 import 'package:al_wahat_farm_flutter/features/trees/data/tree_record_repository.dart';
+import 'package:al_wahat_farm_flutter/features/trees/domain/offshoot_summary.dart';
+import 'package:al_wahat_farm_flutter/features/trees/presentation/offshoot_controller.dart';
 import 'package:al_wahat_farm_flutter/features/trees/presentation/tree_detail_sheet.dart';
 import 'package:al_wahat_farm_flutter/features/sync/data/pending_photo_store.dart';
 import 'package:al_wahat_farm_flutter/features/tasks/domain/task_evidence.dart';
@@ -97,6 +99,15 @@ class _Grades implements TreeRecordRepository {
   }
 
   final List<String?> offshootSessions = <String?>[];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
+
+class _OfflineOffshoots implements TreeRecordRepository {
+  @override
+  Future<Map<String, TreeOffshootCount>> farmOffshoots(String farmId) async =>
+      throw const SocketException('offline');
 
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
@@ -788,7 +799,8 @@ void main() {
         ],
       );
 
-  testWidgets('an owner inspecting can count new offshoots, sent after the '
+  testWidgets(
+      'an owner inspecting can count new offshoots, sent after the '
       'station', (tester) async {
     phone(tester);
     final station = aisleThree + 2;
@@ -870,6 +882,127 @@ void main() {
     expect(records.offshoots, isEmpty);
   });
 
+  // Dec 30: offline in Section C the walk showed neither a tree's health
+  // nor its offshoots. Both come from what the phone keeps.
+  testWidgets(
+      'offline, the walk shows each tree as it is now: health, '
+      'grade and the owner\'s last offshoot count', (tester) async {
+    phone(tester);
+    final station = aisleThree + 2;
+    final tree = walk.station(station).first;
+    final countedAt = DateTime.utc(2026, 12, 20, 9);
+    final hierarchy = _snapshot.hierarchy;
+    final snapshot = FarmHierarchySnapshot(
+      hierarchy: FarmHierarchy(
+        farmId: hierarchy.farmId,
+        sections: hierarchy.sections,
+        zones: hierarchy.zones,
+        trees: <FarmTreeRecord>[
+          for (final record in hierarchy.trees)
+            record.id == tree.treeId
+                ? record
+                    .withHealth(TreeHealthStatus.stunted)
+                    .withGrade(TreeGrade.good, countedAt)
+                : record,
+        ],
+        plantingPits: hierarchy.plantingPits,
+      ),
+      source: FarmHierarchySource.cache,
+    );
+    // The counts the phone kept from the last time it was online; the
+    // server can't be reached now.
+    final cache = InMemoryCacheStore();
+    await cache.write(
+      '${privateCachePrefix}offshoots:farm',
+      jsonEncode(<String, Object?>{
+        tree.treeId: <String, Object?>{
+          'offshoot_count': 4,
+          'counted_at': countedAt.toIso8601String(),
+        },
+      }),
+    );
+    final offshoots = OffshootController(
+      repository: _OfflineOffshoots(),
+      farmId: 'farm',
+      cache: cache,
+    );
+    addTearDown(offshoots.dispose);
+    await tester.runAsync(offshoots.load);
+    expect(offshoots.error, isNotNull);
+
+    await tester.pumpWidget(OperationalContextScope(
+      contextData: inspectorAs(FarmRole.owner),
+      child: _app(
+        _Repository(_detailsAt(station)),
+        wrap: (runner) => TreeRecordScope(
+          repository: _Grades(),
+          child: OffshootScope(
+            controller: offshoots,
+            child: FarmHierarchyScope(snapshot: snapshot, child: runner),
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    // On the tree's card at the station.
+    expect(
+      find.descendant(
+        of: find.byKey(Key('inspection-tile-health-${tree.treeId}')),
+        matching: find.text('Stunted'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(Key('inspection-tile-grade-now-${tree.treeId}')),
+        findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(
+              find.byKey(Key('inspection-tile-offshoots-now-${tree.treeId}')))
+          .data,
+      '4 offshoots',
+    );
+
+    // And in full when the tree is opened.
+    await tester.tap(find.byKey(Key('inspection-report-${tree.treeId}')));
+    await tester.pumpAndSettle();
+    final now = find.byKey(Key('inspection-tree-now-${tree.treeId}'));
+    expect(now, findsOneWidget);
+    Finder inNow(String key, Finder matching) => find.descendant(
+        of: find.descendant(of: now, matching: find.byKey(Key(key))),
+        matching: matching);
+    expect(inNow('inspection-tree-now-health', find.text('Stunted')),
+        findsOneWidget);
+    expect(inNow('inspection-tree-now-grade', find.textContaining('Good')),
+        findsOneWidget);
+    expect(inNow('inspection-tree-now-offshoots', find.textContaining('4 on ')),
+        findsOneWidget);
+    expect(find.byKey(const Key('inspection-tree-now-issues')), findsOneWidget);
+  });
+
+  testWidgets('the tree now card leaves offshoots out for other inspectors',
+      (tester) async {
+    phone(tester);
+    final station = aisleThree + 2;
+    await tester.pumpWidget(OperationalContextScope(
+      contextData: inspectorAs(FarmRole.agriculturalEngineer),
+      child: _app(
+        _Repository(_detailsAt(station)),
+        wrap: (runner) =>
+            FarmHierarchyScope(snapshot: _snapshot, child: runner),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final tree = walk.station(station).first;
+    expect(find.byKey(Key('inspection-tile-health-${tree.treeId}')),
+        findsOneWidget);
+    await tester.tap(find.byKey(Key('inspection-report-${tree.treeId}')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('inspection-tree-now-health')), findsOneWidget);
+    expect(
+        find.byKey(const Key('inspection-tree-now-offshoots')), findsNothing);
+  });
+
   testWidgets('offshoots are hidden from inspectors who are not the owner',
       (tester) async {
     phone(tester);
@@ -886,8 +1019,8 @@ void main() {
     await tester.tap(find.byKey(Key('inspection-report-${tree.treeId}')));
     await tester.pumpAndSettle();
     expect(find.byKey(Key('inspection-grade-${tree.treeId}')), findsOneWidget);
-    expect(find.byKey(Key('inspection-offshoots-${tree.treeId}')),
-        findsNothing);
+    expect(
+        find.byKey(Key('inspection-offshoots-${tree.treeId}')), findsNothing);
   });
 
   testWidgets('a manager watching another inspector sees the walk map',
