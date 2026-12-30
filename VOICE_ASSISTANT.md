@@ -295,7 +295,7 @@ else too).
 
 The voice change list in the database (`voice_pending_actions.tool`) gained
 `create_operation_plan` (Supabase migration
-`20261230090000_voice_watering_schedules.sql`); it must be applied before the
+`20261230070726_voice_watering_schedules.sql`); it must be applied before the
 app that offers it.
 
 The instructions also stop sending people to the app for changes that can't
