@@ -203,6 +203,59 @@ void main() {
     expect(find.text(LiveLines.tapToStart), findsOneWidget);
   });
 
+  testWidgets('a watering schedule is offered with its lines and no number',
+      (tester) async {
+    _tall(tester);
+    final live = _FakeLive();
+    final decided = <String>[];
+    await tester.pumpWidget(_app(LiveAssistantScreen(
+      live: live,
+      speech: FakeSpeechService(),
+      startLive: (_) async => _session(),
+      decide: (id, {required bool confirm}) async {
+        decided.add('$id:$confirm');
+        return const VoiceAnswer(
+            answer: 'تمام، جدول الري اتعمل.', outcome: 'confirmed');
+      },
+    )));
+    await tester.tap(find.byKey(const Key('live-toggle')));
+    await tester.pumpAndSettle();
+    const title = 'كل المزرعة\nالتلات ٢٩ ديسمبر ← الخميس ٣١ ديسمبر\n'
+        '٠٨:٠٠ · نص ساعة · كل يوم';
+    live.emit(<String, Object?>{
+      'type': 'offer',
+      'answer': 'هعمل جدول ري كل المزرعة. موافق؟',
+      'expiresAt': DateTime.now()
+          .add(const Duration(minutes: 2))
+          .toUtc()
+          .toIso8601String(),
+      'actions': <Object?>[
+        <String, Object?>{
+          'id': 'action-9',
+          'kind': 'watering_schedule',
+          'title': title,
+          'summary': 'هعمل جدول ري كل المزرعة. موافق؟',
+          'quantity': null,
+          'taskType': 'irrigation',
+          'photoUrl': null,
+        },
+      ],
+    });
+    await tester.pump();
+    expect(find.byKey(const Key('assistant-confirm-panel')), findsOneWidget);
+    expect(find.text(title), findsOneWidget);
+    expect(find.byKey(const Key('assistant-quantity-action-9')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('assistant-confirm-action-9')));
+    await tester.pumpAndSettle();
+    expect(decided, <String>['action-9:true']);
+    expect(live.notified, <String>['تمام، جدول الري اتعمل.']);
+
+    await tester.tap(find.byKey(const Key('live-toggle')));
+    await tester.pumpAndSettle();
+    expect(live.stops, 1);
+  });
+
   testWidgets('no session (daily limit) is said with the phone voice',
       (tester) async {
     _tall(tester);

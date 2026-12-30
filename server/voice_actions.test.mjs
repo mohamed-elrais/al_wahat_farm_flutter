@@ -5,6 +5,7 @@ import test from 'node:test';
 
 import { handleVoiceRequest, resetBurstLimits } from './voice.mjs';
 import { ACTION_LINES, arabicNumber, stockSummary } from './voice/actions.mjs';
+import { spokenDuration, spokenTime } from './voice/schedule.mjs';
 import { matchItems, searchTokens } from './voice/matching.mjs';
 
 const SUPABASE = 'https://ref.supabase.co';
@@ -43,7 +44,7 @@ class FakeBucket {
   }
 }
 
-function fakeSupabase({ role = 'owner', tasks = [], claim, cancelled = 1 } = {}) {
+function fakeSupabase({ role = 'owner', tasks = [], claim, cancelled = 1, sections = [] } = {}) {
   const calls = [];
   const fetcher = async (input, init = {}) => {
     const url = new URL(typeof input === 'string' ? input : input.url);
@@ -73,6 +74,7 @@ function fakeSupabase({ role = 'owner', tasks = [], claim, cancelled = 1 } = {})
     if (rpc === 'record_inventory_transaction') return Response.json('tx-1');
     if (rpc === 'voice_record_stock_out') return Response.json('tx-2');
     if (rpc === 'start_assigned_task' || rpc === 'complete_task') return new Response(null, { status: 204 });
+    if (rpc === 'create_operation_plan') return Response.json('plan-1');
     if (rpc === 'photo_path_access') {
       return Response.json(body.p_paths.map((path) => ({ path, can_view: true, can_write: false })));
     }
@@ -85,7 +87,7 @@ function fakeSupabase({ role = 'owner', tasks = [], claim, cancelled = 1 } = {})
       inventory_items: ITEMS,
       inventory_categories: CATEGORIES,
       tasks,
-      farm_sections: [],
+      farm_sections: sections,
     };
     if (table) {
       const rows = tables[table] ?? [];
@@ -386,4 +388,151 @@ test('section summary answers which section has the most offshoots', async () =>
     { code: 'D', name: 'D', trees: 1, notHealthy: 0, openProblems: 0, offshoots: 0, treesWithOffshootCount: 0 },
   ]);
   assert.match(result.note, /has not been counted yet/);
+});
+
+// --- Watering schedules by voice --------------------------------------------
+
+const schedule = (args) => ({ toolCalls: [{ id: 'p', name: 'propose_watering_schedule', args }] });
+
+test('a watering schedule is said back in full and offered, not made', async () => {
+  // NOW is Dec 28 at 10:00 in Cairo, so 8 AM today has passed: it starts tomorrow.
+  const supabase = fakeSupabase();
+  const model = scriptedModel([schedule({ times: 3, startTime: '08:00', durationMinutes: 30 })]);
+  const { json } = await call(
+    'ask',
+    askBody('أنا عايزك تعمليلي جدول ري لل3 أيام الجايين يبتدي الساعة 8 الصبح لمدة نص ساعة'),
+    { supabase, model },
+  );
+  assert.equal(json.outcome, 'confirm');
+  assert.equal(
+    json.answer,
+    'هعمل جدول ري كل المزرعة: كل يوم الساعة ٨ الصبح لمدة نص ساعة، ٣ مرات، من التلات ٢٩ ديسمبر لحد الخميس ٣١ ديسمبر، والمهام هتروح لكل العمال. موافق؟',
+  );
+  const [action] = json.actions;
+  assert.equal(action.kind, 'watering_schedule');
+  assert.equal(action.taskType, 'irrigation');
+  assert.equal(action.quantity, null);
+  assert.match(action.title, /كل المزرعة/);
+
+  const [offer] = supabase.rpc('voice_offer_actions');
+  assert.equal(offer.p_actions[0].tool, 'create_operation_plan');
+  assert.deepEqual(offer.p_actions[0].args, {
+    farmId: FARM,
+    operationType: 'irrigation',
+    title: 'ري كل المزرعة - 08:00',
+    scheduleType: 'daily',
+    startsOn: '2026-12-29',
+    endsOn: '2026-12-31',
+    scheduledStartTime: '08:00:00',
+    plannedDurationMinutes: 30,
+    repeatEvery: 1,
+    status: 'active',
+    description: 'اتعمل بالمساعد الصوتي.',
+    targets: [{}],
+    defaultAssigneeProfileIds: [],
+    taskGrouping: 'per_target',
+  });
+  assert.deepEqual(supabase.rpc('create_operation_plan'), []);
+});
+
+test('a later time starts today; every other day, an end day and named sections', async () => {
+  const sections = [
+    { id: 's1', code: 'A', name: 'Section A', sort_order: 1, is_active: true, irrigation_zones: [] },
+    { id: 's2', code: 'B', name: 'Section B', sort_order: 2, is_active: true, irrigation_zones: [] },
+    { id: 's3', code: 'E', name: 'Section E', sort_order: 3, is_active: true, irrigation_zones: [] },
+  ];
+  let supabase = fakeSupabase({ sections });
+  let model = scriptedModel([schedule({ times: 2, startTime: '16:30', durationMinutes: 60, everyDays: 2, sections: ['قطاع بي', 'B', 'سكشن إي'] })]);
+  let { json } = await call('ask', askBody('ري قطاع ب يوم آه ويوم لأ'), { supabase, model });
+  assert.equal(
+    json.answer,
+    'هعمل جدول ري قطاع B وقطاع E: يوم آه ويوم لأ الساعة ٤ ونص العصر لمدة ساعة، مرتين، من الاتنين ٢٨ ديسمبر لحد الأربع ٣٠ ديسمبر، والمهام هتروح لكل العمال. موافق؟',
+  );
+  let args = supabase.rpc('voice_offer_actions')[0].p_actions[0].args;
+  assert.deepEqual([args.startsOn, args.endsOn, args.repeatEvery, args.targets], ['2026-12-28', '2026-12-30', 2, [{ sectionId: 's2' }, { sectionId: 's3' }]]);
+  assert.equal(args.title, 'ري قطاع B وقطاع E - 16:30');
+
+  // An end day instead of a count; the last day lands on a watering day.
+  supabase = fakeSupabase();
+  model = scriptedModel([schedule({ startsOn: '2027-01-01', endsOn: '2027-01-06', everyDays: 2, startTime: '7', durationMinutes: 45 })]);
+  ({ json } = await call('ask', askBody('من أول يناير لحد ٦ يناير'), { supabase, model }));
+  args = supabase.rpc('voice_offer_actions')[0].p_actions[0].args;
+  assert.deepEqual([args.startsOn, args.endsOn, args.scheduledStartTime], ['2027-01-01', '2027-01-05', '07:00:00']);
+  assert.match(json.answer, /٣ مرات/);
+
+  // One watering is a once schedule.
+  supabase = fakeSupabase();
+  model = scriptedModel([schedule({ times: 1, startTime: '20:00', durationMinutes: 120 })]);
+  ({ json } = await call('ask', askBody('ري النهارده بالليل'), { supabase, model }));
+  args = supabase.rpc('voice_offer_actions')[0].p_actions[0].args;
+  assert.deepEqual([args.scheduleType, args.startsOn, args.endsOn], ['once', '2026-12-28', '2026-12-28']);
+  assert.equal(json.answer, 'هعمل جدول ري كل المزرعة: الساعة ٨ بالليل لمدة ساعتين، مرة واحدة، يوم الاتنين ٢٨ ديسمبر، والمهام هتروح لكل العمال. موافق؟');
+});
+
+test('watering schedules: who may, and what must be asked first', async () => {
+  for (const [role, args, expected] of [
+    ['worker', { times: 3, startTime: '08:00', durationMinutes: 30 }, /Only the owner or the agricultural engineer can make watering schedules/],
+    ['observer_owner', { times: 3, startTime: '08:00', durationMinutes: 30 }, /can look at the farm but not change it/],
+    ['owner', { times: 3, durationMinutes: 30 }, /Ask what time/],
+    ['owner', { times: 3, startTime: '08:00' }, /Ask how long/],
+    ['owner', { startTime: '08:00', durationMinutes: 30 }, /how many days/],
+    ['owner', { times: 3, startTime: '08:00', durationMinutes: 30, startsOn: '2026-12-01' }, /start day has passed/],
+    ['owner', { times: 400, startTime: '08:00', durationMinutes: 30 }, /one year at most/],
+    ['owner', { times: 3, startTime: '08:00', durationMinutes: 30, everyDays: 20 }, /every 1 to 12 days/],
+    ['owner', { times: 3, startTime: '08:00', durationMinutes: 30, sections: ['قطاع Z'] }, /No section matches/],
+  ]) {
+    const supabase = fakeSupabase({ role });
+    const model = scriptedModel([schedule(args), { text: 'ok' }]);
+    await call('ask', askBody('جدول ري'), { supabase, model });
+    const toolTurn = model.requests[1].messages.at(-1);
+    assert.match(JSON.stringify(toolTurn), expected, `${role} ${JSON.stringify(args)}`);
+    assert.deepEqual(supabase.rpc('voice_offer_actions'), []);
+  }
+});
+
+test('the green button makes the watering schedule with its op_id', async () => {
+  const args = {
+    farmId: FARM,
+    operationType: 'irrigation',
+    title: 'ري كل المزرعة - 08:00',
+    scheduleType: 'daily',
+    startsOn: '2026-12-29',
+    endsOn: '2026-12-31',
+    scheduledStartTime: '08:00:00',
+    plannedDurationMinutes: 30,
+    repeatEvery: 1,
+    status: 'active',
+    description: 'اتعمل بالمساعد الصوتي.',
+    targets: [{}],
+    defaultAssigneeProfileIds: [],
+    taskGrouping: 'per_target',
+  };
+  const supabase = fakeSupabase({ claim: { status: 'run', tool: 'create_operation_plan', op_id: OP, args } });
+  const { json } = await call('confirm', { actionId: ACTION_1 }, { supabase });
+  assert.deepEqual(json, { answer: ACTION_LINES.scheduleDone, outcome: 'done' });
+  const [plan] = supabase.rpc('create_operation_plan');
+  assert.equal(plan.p_farm_id, FARM);
+  assert.equal(plan.p_operation_type, 'irrigation');
+  assert.equal(plan.p_status, 'active');
+  assert.equal(plan.p_schedule_type, 'daily');
+  assert.equal(plan.p_starts_on, '2026-12-29');
+  assert.equal(plan.p_ends_on, '2026-12-31');
+  assert.equal(plan.p_scheduled_start_time, '08:00:00');
+  assert.equal(plan.p_planned_duration_minutes, 30);
+  assert.equal(plan.p_repeat_every, 1);
+  assert.deepEqual(plan.p_targets, [{}]);
+  assert.deepEqual(plan.p_default_assignee_profile_ids, []);
+  assert.equal(supabase.rpc('voice_settle_action')[0].p_ok, true);
+});
+
+test('spoken times and lengths', () => {
+  assert.equal(spokenTime(8 * 60), '٨ الصبح');
+  assert.equal(spokenTime(6 * 60 + 15), '٦ وربع الصبح');
+  assert.equal(spokenTime(13 * 60), '١ الضهر');
+  assert.equal(spokenTime(17 * 60 + 30), '٥ ونص العصر');
+  assert.equal(spokenTime(21 * 60 + 10), '٩ و١٠ دقيقة بالليل');
+  assert.equal(spokenTime(0), '١٢ بالليل');
+  assert.deepEqual([15, 30, 45, 60, 90, 120, 180].map(spokenDuration), [
+    'ربع ساعة', 'نص ساعة', '٤٥ دقيقة', 'ساعة', 'ساعة ونص', 'ساعتين', '٣ ساعات',
+  ]);
 });

@@ -20,7 +20,8 @@ class VoiceTurn {
       };
 }
 
-/// A change the assistant offers (stock in or out, start or finish a task).
+/// A change the assistant offers (stock in or out, start or finish a task,
+/// a watering schedule).
 /// Nothing happens until the person presses the green button.
 class VoiceAction {
   const VoiceAction({
@@ -38,7 +39,8 @@ class VoiceAction {
 
   final String id;
 
-  /// stock_out, stock_in, start_task or complete_task.
+  /// stock_out, stock_in, start_task, complete_task or watering_schedule
+  /// (title: where, the dates, then the time and length, one per line).
   final String kind;
   final String title;
 

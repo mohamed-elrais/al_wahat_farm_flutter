@@ -257,3 +257,49 @@ the same time (a developer reported the sixth being refused); off-topic
 answers in a live session don't count toward the off-topic pause; the tool
 list in the log comes from the phone. Test in the field with the workers'
 own voices before relying on it.
+
+## 8. Watering schedules by voice
+
+The owner asked on Dec 30 for "اعملي جدول ري للـ٣ أيام الجايين يبتدي الساعة
+٨ الصبح لمدة نص ساعة" in the live call; the assistant refused and sent him to
+the app. Now the owner and the agricultural engineer can make a watering
+schedule by voice, in the live call and the questions assistant alike.
+
+The model calls `propose_watering_schedule` (`server/voice/schedule.mjs`)
+with the number of waterings (`times`) or a last day (`endsOn`), the start
+time (`startTime`, 24-hour), the length of each watering
+(`durationMinutes`), optionally every how many days (`everyDays`, 1 to 12),
+a first day (`startsOn`) and section names. The server, not the model,
+fills in the rest:
+
+- No first day said: today if the start time hasn't passed yet in Cairo,
+  otherwise tomorrow. A day in the past is refused.
+- "٣ أيام" with every 2 days means 3 waterings, so the last day is the 5th
+  day; a last day that falls between waterings moves back to the last
+  watering. One year at most (the database's rule).
+- Sections are matched by their code as people say it ("قطاع بي",
+  "سكشن إيه", "B"); none said means the whole farm.
+- One irrigation schedule, as on More > Schedules: active, daily (or once
+  for a single watering), nobody chosen, so each day's task goes to all
+  workers; the hourly job creates today's and tomorrow's tasks.
+
+The phone says the whole schedule back, for example
+"هعمل جدول ري كل المزرعة: كل يوم الساعة ٨ الصبح لمدة نص ساعة، ٣ مرات، من
+التلات ٢٩ ديسمبر لحد الخميس ٣١ ديسمبر، والمهام هتروح لكل العمال. موافق؟",
+and shows the watering picture with where, the dates, and the time and length
+on three lines, with the big green and red buttons. Only the green button
+runs the connector's `create_operation_plan` with the offer's op_id; it then
+says "تمام، جدول الري اتعمل. مهام الري هتوصل للعمال خلال ساعة.". A worker
+hears that the owner or the engineer can do it (the database refuses anyone
+else too).
+
+The voice change list in the database (`voice_pending_actions.tool`) gained
+`create_operation_plan` (Supabase migration
+`20261230090000_voice_watering_schedules.sql`); it must be applied before the
+app that offers it.
+
+The instructions also stop sending people to the app for changes that can't
+be made by voice: the assistant says it can't be done by voice yet, names the
+owner or the engineer if asked who can, and, when someone says a way doesn't
+work, believes them instead of repeating it. Changing or stopping a schedule
+by voice is not built.
