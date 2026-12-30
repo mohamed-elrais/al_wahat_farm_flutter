@@ -7,14 +7,17 @@
 // makes the change, by running exactly the offered connector tool with the
 // offered op_id as the person. A spoken "yes" never does.
 //
-// Day-one changes: stock in and out (record_inventory) and start and finish
-// a task (start_task, complete_task). No tree problem reports by voice.
+// Changes: stock in and out (record_inventory), start and finish a task
+// (start_task, complete_task) and, for the owner and the engineer, a watering
+// schedule (create_operation_plan, ./schedule.mjs). No tree problem reports
+// by voice.
 // Taking stock out runs public.voice_record_stock_out, which checks the offer
 // itself and lets workers do it too (only this way, with the green button).
 
 import { handlePhotoRequest } from '../photos.mjs';
 import { READ_TOOLS, ToolError, WRITE_TOOLS } from '../mcp_tools.mjs';
 import { matchItems } from './matching.mjs';
+import { WATERING_SCHEDULE_TOOL } from './schedule.mjs';
 
 const readTool = Object.fromEntries(READ_TOOLS.map((tool) => [tool.name, tool]));
 const writeTool = Object.fromEntries(WRITE_TOOLS.map((tool) => [tool.name, tool]));
@@ -42,6 +45,8 @@ export const ACTION_LINES = {
   wrongStatus: 'المهمة مش في الحالة اللي تسمح بده.',
   pickOne: 'لقيت أكتر من صنف. اختار الصورة الصح، أو دوس الأحمر.',
   gone: 'الطلب ده مش موجود.',
+  scheduleDone: 'تمام، جدول الري اتعمل. مهام الري هتوصل للعمال خلال ساعة.',
+  badDates: 'التاريخ مش مظبوط. قول الطلب تاني بيوم تاني.',
 };
 
 const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
@@ -259,7 +264,11 @@ export const PROPOSE_TOOLS = [
       return [await taskProposal(ctx, args, 'complete')];
     },
   },
+  WATERING_SCHEDULE_TOOL,
 ];
+
+// The connector tools a confirmed offer may run, and nothing else.
+export const VOICE_CHANGE_TOOLS = new Set(['record_inventory', 'start_task', 'complete_task', 'create_operation_plan']);
 
 async function taskProposal(ctx, args, kind) {
   if (!TASK_ROLES.has(ctx.role)) {
@@ -321,6 +330,7 @@ function failureLine(message) {
     return ACTION_LINES.notAllowed;
   }
   if (/status|can be started|cannot be completed/i.test(text)) return ACTION_LINES.wrongStatus;
+  if (/start date|end date|one year|past/i.test(text)) return ACTION_LINES.badDates;
   return ACTION_LINES.failed;
 }
 
@@ -357,7 +367,7 @@ export async function confirm(ctx, actionId) {
   let ok = false;
   let result = null;
   let errorText = null;
-  if (!tool || !['record_inventory', 'start_task', 'complete_task'].includes(state.tool)) {
+  if (!tool || !VOICE_CHANGE_TOOLS.has(state.tool)) {
     errorText = `Tool ${state.tool} is not a voice change`;
   } else {
     try {
@@ -378,7 +388,7 @@ export async function confirm(ctx, actionId) {
   });
   if (settle.error) console.error('voice settle', settle.error.message);
   return ok
-    ? { answer: ACTION_LINES.done, outcome: 'done' }
+    ? { answer: state.tool === 'create_operation_plan' ? ACTION_LINES.scheduleDone : ACTION_LINES.done, outcome: 'done' }
     : { answer: failureLine(errorText), outcome: 'failed' };
 }
 
