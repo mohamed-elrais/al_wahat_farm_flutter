@@ -203,7 +203,7 @@ void main() {
     expect(find.text(LiveLines.tapToStart), findsOneWidget);
   });
 
-  testWidgets('a watering schedule is offered with its lines and no number',
+  testWidgets('a schedule is offered with its lines and no number',
       (tester) async {
     _tall(tester);
     final live = _FakeLive();
@@ -232,7 +232,7 @@ void main() {
       'actions': <Object?>[
         <String, Object?>{
           'id': 'action-9',
-          'kind': 'watering_schedule',
+          'kind': 'schedule',
           'title': title,
           'summary': 'هعمل جدول ري كل المزرعة. موافق؟',
           'quantity': null,

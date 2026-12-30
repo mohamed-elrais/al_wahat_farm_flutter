@@ -1328,7 +1328,8 @@ const writeTools = [
       endsOn: date().optional(),
       scheduledStartTime: time().optional(),
       plannedDurationMinutes: z.number().int().min(1).max(1440).optional(),
-      daysOfWeek: z.array(z.number().int().min(0).max(6)).max(7).optional(),
+      // ISO weekdays, as the database checks: 1 Monday ... 7 Sunday.
+      daysOfWeek: z.array(z.number().int().min(1).max(7)).max(7).optional(),
       repeatEvery: z.number().int().min(1).max(52).default(1),
       instructions: z.record(z.string(), z.unknown()).optional(),
       targets: z.array(targetInput()).min(1).max(500).default([{}]),
@@ -1386,7 +1387,8 @@ const writeTools = [
       endsOn: date().optional(),
       scheduledStartTime: time().optional(),
       plannedDurationMinutes: z.number().int().min(1).max(1440).optional(),
-      daysOfWeek: z.array(z.number().int().min(0).max(6)).max(7).optional(),
+      // ISO weekdays, as the database checks: 1 Monday ... 7 Sunday.
+      daysOfWeek: z.array(z.number().int().min(1).max(7)).max(7).optional(),
       repeatEvery: z.number().int().min(1).max(52).optional(),
       instructions: z.record(z.string(), z.unknown()).optional(),
       inventoryItemId: id().optional(),

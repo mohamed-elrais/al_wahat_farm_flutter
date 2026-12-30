@@ -8,8 +8,8 @@
 // offered op_id as the person. A spoken "yes" never does.
 //
 // Changes: stock in and out (record_inventory), start and finish a task
-// (start_task, complete_task) and, for the owner and the engineer, a watering
-// schedule (create_operation_plan, ./schedule.mjs). No tree problem reports
+// (start_task, complete_task) and, for the owner and the engineer, a
+// schedule of any kind (create_operation_plan, ./schedule.mjs). No tree problem reports
 // by voice.
 // Taking stock out runs public.voice_record_stock_out, which checks the offer
 // itself and lets workers do it too (only this way, with the green button).
@@ -17,7 +17,7 @@
 import { handlePhotoRequest } from '../photos.mjs';
 import { READ_TOOLS, ToolError, WRITE_TOOLS } from '../mcp_tools.mjs';
 import { matchItems } from './matching.mjs';
-import { WATERING_SCHEDULE_TOOL } from './schedule.mjs';
+import { SCHEDULE_TOOL } from './schedule.mjs';
 
 const readTool = Object.fromEntries(READ_TOOLS.map((tool) => [tool.name, tool]));
 const writeTool = Object.fromEntries(WRITE_TOOLS.map((tool) => [tool.name, tool]));
@@ -45,7 +45,7 @@ export const ACTION_LINES = {
   wrongStatus: 'المهمة مش في الحالة اللي تسمح بده.',
   pickOne: 'لقيت أكتر من صنف. اختار الصورة الصح، أو دوس الأحمر.',
   gone: 'الطلب ده مش موجود.',
-  scheduleDone: 'تمام، جدول الري اتعمل. مهام الري هتوصل للعمال خلال ساعة.',
+  scheduleDone: 'تمام، الجدول اتعمل. المهام هتوصل للعمال خلال ساعة.',
   badDates: 'التاريخ مش مظبوط. قول الطلب تاني بيوم تاني.',
 };
 
@@ -264,7 +264,11 @@ export const PROPOSE_TOOLS = [
       return [await taskProposal(ctx, args, 'complete')];
     },
   },
-  WATERING_SCHEDULE_TOOL,
+  {
+    ...SCHEDULE_TOOL,
+    // The product's photo goes on the card, signed as for stock changes.
+    propose: (ctx, args) => SCHEDULE_TOOL.propose({ ...ctx, photoLinks: (paths) => photoLinks(ctx, paths) }, args),
+  },
 ];
 
 // The connector tools a confirmed offer may run, and nothing else.
