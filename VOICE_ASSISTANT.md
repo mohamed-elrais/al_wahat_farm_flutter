@@ -296,8 +296,14 @@ rest:
   the product's unit, which the database requires; a dose in another kind of
   unit is refused with the product's unit. Pieces are said as the store names
   them (the item's "الوحدة" attribute, for example شيكارة).
+- People: names said (`workers`, "خليها لحسن بس") are matched against the
+  farm's owners, engineer and workers, whose names are stored in Latin
+  letters, by their consonants (حسن and Hassan are both "hsn"); they become
+  the schedule's chosen people. Added Dec 30 after the owner asked on a call
+  for a watering schedule for Hassan only and the assistant said it couldn't.
 - One schedule, as on More > Schedules: active, daily, weekly or once,
-  nobody chosen, so each day's task goes to all workers; the hourly job
+  the people named or else nobody chosen, so each day's task goes to all
+  workers; the hourly job
   creates today's and tomorrow's tasks, and skips a day when the store has
   too little (the Schedules page shows it).
 

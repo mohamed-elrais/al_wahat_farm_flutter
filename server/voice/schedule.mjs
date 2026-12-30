@@ -6,7 +6,7 @@
 // change: the phone says the whole schedule back, product and dose included,
 // and only the big green button makes it. The schedule is the same as one
 // made on the Schedules page (More > Schedules): active, whole farm or the
-// sections said, tasks for all workers (nobody chosen), created by the
+// sections said, tasks for the people named or else all workers, created by the
 // hourly job for today and tomorrow. The dose is only ever the one the
 // person said; the assistant never suggests one.
 //
@@ -318,6 +318,81 @@ function spokenWeekly(days, every) {
   return `كل ${ar(every)} أسابيع ${list}`;
 }
 
+// --- Who gets the tasks ------------------------------------------------------
+
+// People's names are stored in Latin letters ("Hassan Al-Hawara") and said in
+// Arabic ("حسن"), so both are reduced to their consonants: حسن and Hassan are
+// both "hsn", ابراهيم and Ibrahim "brhm".
+const AR_SOUNDS = {
+  'ب': 'b', 'ت': 't', 'ث': 's', 'ج': 'g', 'ح': 'h', 'خ': 'kh', 'د': 'd', 'ذ': 'z',
+  'ر': 'r', 'ز': 'z', 'س': 's', 'ش': 'sh', 'ص': 's', 'ض': 'd', 'ط': 't', 'ظ': 'z',
+  'غ': 'gh', 'ف': 'f', 'ق': 'k', 'ك': 'k', 'ل': 'l', 'م': 'm', 'ن': 'n', 'ه': 'h',
+};
+
+export function nameSkeleton(word) {
+  const text = normalizeArabic(word).replace(/\s+/g, '');
+  if (!text) return '';
+  if (/[\u0600-\u06ff]/.test(text)) {
+    return [...text]
+      .map((c, i) => (i === 0 && c === 'ي' ? 'y' : i === 0 && c === 'و' ? 'w' : AR_SOUNDS[c] ?? ''))
+      .join('')
+      .replace(/(.)\1+/g, '$1');
+  }
+  return text
+    .replace(/ph/g, 'f')
+    .replace(/[cq]/g, 'k')
+    .replace(/j/g, 'g')
+    .replace(/x/g, 'ks')
+    .replace(/[^a-z]/g, '')
+    .replace(/^([yw])|[aeiouyw]/g, (m, first) => first ?? '')
+    .replace(/(.)\1+/g, '$1');
+}
+
+const ASSIGNABLE_ROLES = new Set(['owner', 'agricultural_engineer', 'worker']);
+
+export function matchPeople(members, word) {
+  const said = nameSkeleton(word);
+  const plain = normalizeArabic(word);
+  if (!said && !plain) return [];
+  return members.filter((m) => {
+    const full = String(m.name ?? '');
+    const parts = full.split(/[\s-]+/).filter(Boolean);
+    return (
+      normalizeArabic(full) === plain ||
+      parts.some((p) => normalizeArabic(p) === plain) ||
+      (said.length >= 2 && (nameSkeleton(full) === said || parts.some((p) => nameSkeleton(p) === said)))
+    );
+  });
+}
+
+async function findWorkers(ctx, words) {
+  const wanted = (Array.isArray(words) ? words : [])
+    .filter((w) => typeof w === 'string' && w.trim())
+    .map((w) => w.trim())
+    .slice(0, 20);
+  if (!wanted.length) return [];
+  const farms = await readTool.list_farms.run(ctx, {});
+  const members = (farms.find((f) => f.id === ctx.farm.id)?.members ?? []).filter((m) => ASSIGNABLE_ROLES.has(m.role));
+  const found = [];
+  for (const word of wanted) {
+    const matches = matchPeople(members, word);
+    if (!matches.length) {
+      throw new ToolError(
+        `Nobody on the farm who can take tasks matches "${word}". They are: ${members.map((m) => m.name).join(' | ')}. Ask who, or give the name as listed.`,
+      );
+    }
+    if (matches.length > 1) {
+      throw new ToolError(`More than one person matches "${word}": ${matches.map((m) => m.name).join(' | ')}. Ask which one.`);
+    }
+    if (!found.some((f) => f.member.profileId === matches[0].profileId)) found.push({ word, member: matches[0] });
+  }
+  return found;
+}
+
+// How a person is said: the Arabic word that was said, else the first name.
+const personLabel = ({ word, member }) =>
+  /[\u0600-\u06ff]/.test(word) ? word : String(member.name ?? word).split(/\s+/)[0];
+
 // --- The tool the model sees ---------------------------------------------------
 
 export const SCHEDULE_TOOL = {
@@ -344,6 +419,11 @@ export const SCHEDULE_TOOL = {
         type: 'array',
         items: { type: 'string' },
         description: 'Section names or codes as said, only when some sections were named; empty for the whole farm',
+      },
+      workers: {
+        type: 'array',
+        items: { type: 'string' },
+        description: 'Only when the person said who does it ("خليها لحسن بس"): the names as said. Empty means all workers. To change who on a schedule just offered, call this tool again with the same details and these names.',
       },
       product: { type: 'string', description: 'Not for watering: the product name as said' },
       dose: { type: 'number', description: 'Not for watering: the amount as said' },
@@ -454,6 +534,8 @@ export const SCHEDULE_TOOL = {
     }
 
     const sections = await findSections(ctx, args.sections);
+    const workers = await findWorkers(ctx, args.workers);
+    const who = workers.length ? workers.map(personLabel).join(' و') : 'كل العمال';
     const where = sections.length ? sections.map(sectionLabel).join(' و') : 'كل المزرعة';
     const dates = count === 1 ? `يوم ${spokenDate(first)}` : `من ${spokenDate(first)} لحد ${spokenDate(last)}`;
     const pattern =
@@ -468,7 +550,7 @@ export const SCHEDULE_TOOL = {
     const stockWords = product ? `، وفي المخزن ${amount(Number(product.quantity) || 0)} ${unitWord}` : '';
     const summary =
       `هعمل جدول ${word} ${where}: ${pattern}الساعة ${spokenTime(startMinutes)}${lasts}${doseWords}، ` +
-      `${spokenCount(count)}، ${dates}، والمهام هتروح لكل العمال${stockWords}. موافق؟`;
+      `${spokenCount(count)}، ${dates}، والمهام هتروح ل${who}${stockWords}. موافق؟`;
 
     const title = `${SCHEDULE_KINDS[kind].name}${product ? ` ${product.name}` : ''} - ${where} - ${clock(startMinutes)}`;
     let photoUrl = null;
@@ -501,7 +583,7 @@ export const SCHEDULE_TOOL = {
                 ...(method ? { applicationMethod: method.value } : {}),
               }
             : {}),
-          defaultAssigneeProfileIds: [],
+          defaultAssigneeProfileIds: workers.map((w) => w.member.profileId),
           taskGrouping: 'per_target',
         },
         summary,
@@ -512,7 +594,8 @@ export const SCHEDULE_TOOL = {
             `${SCHEDULE_KINDS[kind].name} ${where}\n` +
             (product ? `${product.name}: ${amount(rate)} ${unitWord} ${per.word}\n` : '') +
             `${count === 1 ? spokenDate(first) : `${spokenDate(first)} ← ${spokenDate(last)}`}\n` +
-            `${ar(clock(startMinutes))}${duration ? ` · ${spokenDuration(duration)}` : ''}${count === 1 ? '' : ` · ${weekly ? spokenWeekly(days, every) : spokenPattern(every)}`}`,
+            `${ar(clock(startMinutes))}${duration ? ` · ${spokenDuration(duration)}` : ''}${count === 1 ? '' : ` · ${weekly ? spokenWeekly(days, every) : spokenPattern(every)}`}` +
+            (workers.length ? `\n${who}` : ''),
           quantity: null,
           taskType: kind,
           photoUrl,
